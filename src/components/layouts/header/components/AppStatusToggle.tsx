@@ -23,6 +23,7 @@ import { apiClient } from "@/lib/axios";
 import { toast } from "sonner";
 import { Loader2, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useLocale } from "@/lib/i18n";
+import { CityBusyDialog } from "./CityBusyDialog";
 
 type AppClosurePreset = {
   id: "maintenance" | "friday_prayer" | "high_demand" | "custom";
@@ -91,9 +92,9 @@ export function AppStatusToggle() {
   const [maintenanceCityIds, setMaintenanceCityIds] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [busyCityIds, setBusyCityIds] = useState<number[]>([]);
-  const [busyMessageAr, setBusyMessageAr] = useState("");
   const [showBusy, setShowBusy] = useState(false);
-  const [busyNext, setBusyNext] = useState(false);
+  // City admin: their city id + whether orders are paused there.
+  const [managedCityId, setManagedCityId] = useState<number | null>(null);
 
   // City admin: no app-wide switches, just "أدمن مدينة X".
   const [cityAdminName, setCityAdminName] = useState<string | null>(null);
@@ -109,6 +110,12 @@ export function AppStatusToggle() {
         setCityAdminName(
           (typeof n === "string" ? n : n?.[locale] ?? n?.ar ?? n?.en) || `#${meUser.managedCityId}`
         );
+        setManagedCityId(Number(meUser.managedCityId));
+        const own = await apiClient
+          .get("/api/settings/app-status", { params: { cityId: meUser.managedCityId } })
+          .catch(() => null);
+        const ownData = own?.data?.data ?? own?.data ?? {};
+        setBusy(Boolean(ownData?.busy?.active));
         return;
       }
       const res = await apiClient.get("/api/settings/app-status");
@@ -118,7 +125,6 @@ export function AppStatusToggle() {
       setMaintenanceCityIds(Array.isArray(cfg.maintenanceCityIds) ? cfg.maintenanceCityIds : []);
       setBusy(Boolean(cfg.busyMode));
       setBusyCityIds(Array.isArray(cfg.busyCityIds) ? cfg.busyCityIds : []);
-      setBusyMessageAr(cfg.busyMessage?.ar ?? "");
     } catch {
       // silent fail — don't break the dashboard
     } finally {
@@ -208,29 +214,6 @@ export function AppStatusToggle() {
     }
   };
 
-  const confirmBusy = async () => {
-    setShowBusy(false);
-    setIsPending(true);
-    try {
-      await apiClient.patch("/api/settings/app-status", {
-        busyMode: busyNext,
-        busyCityIds: busyNext ? busyCityIds : [],
-        busyMessageAr: busyNext ? busyMessageAr : "",
-        busyMessageEn: busyNext ? busyMessageAr : "",
-      });
-      setBusy(busyNext);
-      toast.success(
-        busyNext
-          ? locale === "ar" ? "🟠 كل حاجة بقت مشغولة" : "🟠 Everything is now busy"
-          : locale === "ar" ? "🟢 رجع الشغل طبيعي" : "🟢 Back to normal"
-      );
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || (locale === "ar" ? "فشل التحديث" : "Update failed"));
-    } finally {
-      setIsPending(false);
-    }
-  };
-
   const statusLabel = isMaintenance
     ? locale === "ar"
       ? "مغلق للصيانة"
@@ -251,11 +234,41 @@ export function AppStatusToggle() {
     ? "التطبيق مفتوح — اضغط للإغلاق للصيانة"
     : "App open — click to close for maintenance";
 
+  // Busy = orders paused: every city, some cities (count), or none.
+  const pausedCount = busy ? busyCityIds.length : 0;
+  const busyLabel = !busy
+    ? locale === "ar" ? "مشغول" : "Busy"
+    : cityAdminName
+    ? locale === "ar" ? "مشغول ✓" : "Busy ✓"
+    : pausedCount === 0
+    ? locale === "ar" ? "مشغول: كل المدن" : "Busy: all cities"
+    : locale === "ar" ? `مشغول: ${pausedCount} مدينة` : `Busy: ${pausedCount} cities`;
+  const busyButtonClass = `ms-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${
+    busy
+      ? "border-amber-400 bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
+      : "border-border text-muted-foreground hover:bg-muted/50"
+  }`;
+
   if (cityAdminName) {
     return (
-      <span className="rounded-full border border-sky-300 bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
-        {locale === "ar" ? `أدمن مدينة: ${cityAdminName}` : `City admin: ${cityAdminName}`}
-      </span>
+      <>
+        <div className="flex items-center gap-1.5">
+          <span className="rounded-full border border-sky-300 bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
+            {locale === "ar" ? `أدمن مدينة: ${cityAdminName}` : `City admin: ${cityAdminName}`}
+          </span>
+          {/* Pause / resume orders in their own city only */}
+          <button type="button" onClick={() => setShowBusy(true)} className={busyButtonClass}>
+            {busyLabel}
+          </button>
+        </div>
+        <CityBusyDialog
+          open={showBusy}
+          onOpenChange={setShowBusy}
+          locale={locale}
+          onlyCityId={managedCityId}
+          onChanged={fetchStatus}
+        />
+      </>
     );
   }
 
@@ -294,17 +307,10 @@ export function AppStatusToggle() {
               <button
                 type="button"
                 disabled={isLoading || isPending}
-                onClick={() => {
-                  setBusyNext(!busy);
-                  setShowBusy(true);
-                }}
-                className={`ms-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${
-                  busy
-                    ? "border-amber-400 bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
-                    : "border-border text-muted-foreground hover:bg-muted/50"
-                }`}
+                onClick={() => setShowBusy(true)}
+                className={busyButtonClass}
               >
-                {busy ? (locale === "ar" ? "مشغول ✓" : "Busy ✓") : locale === "ar" ? "مشغول" : "Busy"}
+                {busyLabel}
               </button>
             </div>
           </TooltipTrigger>
@@ -464,54 +470,7 @@ export function AppStatusToggle() {
           </div>
         </DialogContent>
       </Dialog>
-      <Dialog open={showBusy} onOpenChange={setShowBusy}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              {busyNext
-                ? locale === "ar" ? "تشغيل وضع \"مشغول\"" : "Turn on busy mode"
-                : locale === "ar" ? "إيقاف وضع \"مشغول\"" : "Turn off busy mode"}
-            </DialogTitle>
-            <DialogDescription className="text-sm leading-relaxed pt-1">
-              {busyNext
-                ? locale === "ar"
-                  ? "كل المطاعم والمارت والكشك والمندوب الخاص هيظهروا مشغولين ومفيش طلبات جديدة. العميل يقدر يتفرج ويتابع طلبه ويكلم الدعم بس."
-                  : "Every store, Mart, Kiosk and courier shows as busy and no new orders are taken. Customers can still browse, track orders and contact support."
-                : locale === "ar"
-                ? "الطلبات هترجع تشتغل عادي."
-                : "Orders will be accepted again."}
-            </DialogDescription>
-          </DialogHeader>
-          {busyNext && (
-            <div className="space-y-4 py-2">
-              <CityPicker locale={locale} value={busyCityIds} onChange={setBusyCityIds} />
-              <div className="grid gap-1.5">
-                <Label className="text-xs">
-                  {locale === "ar" ? "رسالة تظهر تحت كلمة \"مشغول\" (اختياري)" : "Message under \"Busy\" (optional)"}
-                </Label>
-                <Textarea
-                  rows={2}
-                  value={busyMessageAr}
-                  onChange={(e) => setBusyMessageAr(e.target.value)}
-                  placeholder={locale === "ar" ? "مثال: ضغط طلبات عالي، جرّب كمان نص ساعة" : "e.g. High demand, try again in 30 minutes"}
-                />
-              </div>
-            </div>
-          )}
-          <div className="flex gap-3 justify-end mt-4">
-            <DialogClose asChild>
-              <Button variant="outline" size="sm">{locale === "ar" ? "إلغاء" : "Cancel"}</Button>
-            </DialogClose>
-            <Button
-              size="sm"
-              onClick={confirmBusy}
-              className={busyNext ? "bg-amber-600 hover:bg-amber-700 text-white" : "bg-emerald-600 hover:bg-emerald-700 text-white"}
-            >
-              {busyNext ? (locale === "ar" ? "شغّل \"مشغول\"" : "Turn on") : locale === "ar" ? "رجّع الشغل" : "Turn off"}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <CityBusyDialog open={showBusy} onOpenChange={setShowBusy} locale={locale} onChanged={fetchStatus} />
     </>
   );
 }
