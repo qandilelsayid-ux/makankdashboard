@@ -9,7 +9,48 @@ export type ShippingOrderStatus =
   | "CANCELLED";
 
 export type ShippingType = "GOVERNORATE" | "VILLAGE";
+export type DeliveryMode = "INSTANT" | "SCHEDULED";
 export type PaymentType = "CASH_ON_PICKUP" | "CASH_ON_DELIVERY";
+export type WeekdayKey =
+  | "SATURDAY"
+  | "SUNDAY"
+  | "MONDAY"
+  | "TUESDAY"
+  | "WEDNESDAY"
+  | "THURSDAY"
+  | "FRIDAY";
+
+export const WEEKDAY_OPTIONS: Array<{ key: WeekdayKey; label: string }> = [
+  { key: "SATURDAY", label: "السبت" },
+  { key: "SUNDAY", label: "الأحد" },
+  { key: "MONDAY", label: "الاثنين" },
+  { key: "TUESDAY", label: "الثلاثاء" },
+  { key: "WEDNESDAY", label: "الأربعاء" },
+  { key: "THURSDAY", label: "الخميس" },
+  { key: "FRIDAY", label: "الجمعة" },
+];
+
+export interface UpcomingDispatchDate {
+  date: string;
+  dayKey: WeekdayKey;
+  dayNameAr: string;
+  dayNameEn: string;
+  labelAr: string;
+  labelEn: string;
+}
+
+export interface ShippingScheduleConfig {
+  id: number | null;
+  cityId?: number | null;
+  shippingType: ShippingType;
+  isScheduledEnabled: boolean;
+  dispatchDays: WeekdayKey[];
+  dispatchDaysAr?: string;
+  cutoffHour: number;
+  notesAr?: string | null;
+  notesEn?: string | null;
+  upcomingDates?: UpcomingDispatchDate[];
+}
 
 export interface CityRef {
   id: number;
@@ -71,7 +112,11 @@ export interface ShippingRoute {
   fromCenter?: string | null;
   toCenter?: string | null;
   price: number;
+  instantEnabled?: boolean;
+  scheduledEnabled?: boolean;
+  scheduledPrice?: number | null;
   estimatedDelivery?: string | null;
+  scheduledEstimatedDelivery?: string | null;
   cargoDescription?: string | null;
   maxWeightKg?: number | null;
   extraPricePerKg?: number | null;
@@ -85,6 +130,9 @@ export interface ShippingOrder {
   customerId: number;
   cityId?: number | null;
   shippingType: ShippingType;
+  deliveryMode?: DeliveryMode;
+  scheduledDispatchDate?: string | null;
+  scheduledDayKey?: WeekdayKey | string | null;
   senderName: string;
   senderPhone: string;
   pickupGovernorate: string;
@@ -172,6 +220,28 @@ export function formatCityLabel(city?: CityRef | null): string {
 
 export function shippingTypeLabel(type?: ShippingType): string {
   return type === "VILLAGE" ? "شحن قرى" : "شحن محافظات";
+}
+
+export function deliveryModeLabel(mode?: DeliveryMode | string | null): string {
+  return mode === "SCHEDULED" ? "شحن بالحجز" : "شحن فوري";
+}
+
+export function formatScheduledDispatchAr(
+  dateStr?: string | null,
+  dayKey?: string | null,
+): string {
+  const dayLabel =
+    WEEKDAY_OPTIONS.find((d) => d.key === String(dayKey || "").toUpperCase())
+      ?.label || "";
+  if (!dateStr) return dayLabel;
+  const parsed = new Date(dateStr);
+  if (Number.isNaN(parsed.getTime())) return dayLabel;
+  const formatted = parsed.toLocaleDateString("ar-EG", {
+    timeZone: "Africa/Cairo",
+    day: "numeric",
+    month: "short",
+  });
+  return dayLabel ? `${dayLabel} (${formatted})` : formatted;
 }
 
 export function formatOptionWeight(opt: Pick<ShippingOption, "minWeightKg" | "maxWeightKg" | "weightLabel">): string {

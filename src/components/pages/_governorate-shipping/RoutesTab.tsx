@@ -28,16 +28,19 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Pencil, Plus, RefreshCw, Trash2, Truck } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Calendar, Pencil, Plus, RefreshCw, Save, Trash2, Truck, Zap } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   formatCityLabel,
   ShippingGovernorate,
   ShippingRoute,
+  ShippingScheduleConfig,
   ShippingType,
   shippingTypeLabel,
   ShippingVillage,
+  WEEKDAY_OPTIONS,
+  WeekdayKey,
 } from "./types";
 
 interface RoutesTabProps {
@@ -57,6 +60,81 @@ export function RoutesTab({
 }: RoutesTabProps) {
   const [typeFilter, setTypeFilter] = useState<"ALL" | ShippingType>("ALL");
 
+  // Weekly Scheduled Dispatch Config state (per city + shippingType)
+  const [scheduleType, setScheduleType] = useState<ShippingType>("GOVERNORATE");
+  const [schedEnabled, setSchedEnabled] = useState<boolean>(true);
+  const [schedDays, setSchedDays] = useState<WeekdayKey[]>(["SATURDAY", "TUESDAY"]);
+  const [schedCutoffHour, setSchedCutoffHour] = useState<string>("14");
+  const [schedNotesAr, setSchedNotesAr] = useState<string>("");
+
+  const {
+    data: scheduleRes,
+    isLoading: isScheduleLoading,
+    refetch: refetchSchedule,
+  } = useQuery({
+    queryKey: ["governorateShippingSchedule", effectiveCityId, scheduleType],
+    queryFn: async () => {
+      const params: Record<string, string> = { shippingType: scheduleType };
+      if (effectiveCityId) params.cityId = String(effectiveCityId);
+      return fetchHelper({
+        endPoint: ["governorateShipping", "govShippingAdmin", "govShippingSchedule"],
+        method: "GET",
+        params,
+      });
+    },
+  });
+
+  const scheduleData: ShippingScheduleConfig | null = useMemo(
+    () => (scheduleRes?.data ? (scheduleRes.data as ShippingScheduleConfig) : null),
+    [scheduleRes],
+  );
+
+  useEffect(() => {
+    if (!scheduleData) return;
+    setSchedEnabled(Boolean(scheduleData.isScheduledEnabled));
+    setSchedDays(
+      Array.isArray(scheduleData.dispatchDays) && scheduleData.dispatchDays.length > 0
+        ? scheduleData.dispatchDays
+        : ["SATURDAY", "TUESDAY"],
+    );
+    setSchedCutoffHour(String(scheduleData.cutoffHour ?? 14));
+    setSchedNotesAr(scheduleData.notesAr || "");
+  }, [scheduleData]);
+
+  const toggleDay = (day: WeekdayKey) => {
+    setSchedDays((prev) =>
+      prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day],
+    );
+  };
+
+  const saveScheduleMutation = useMutation({
+    mutationFn: async () => {
+      const body: Record<string, any> = {
+        shippingType: scheduleType,
+        isScheduledEnabled: schedEnabled,
+        dispatchDays: schedDays,
+        cutoffHour: Number(schedCutoffHour || 14),
+        notesAr: schedNotesAr.trim(),
+      };
+      if (effectiveCityId) body.cityId = effectiveCityId;
+      return fetchHelper({
+        endPoint: ["governorateShipping", "govShippingAdmin", "govShippingSchedule"],
+        method: "PUT",
+        body,
+      });
+    },
+    onSuccess: (res: any) => {
+      if (res?.success === false) {
+        toast.error(res?.message || "فشل حفظ جدول أيام الشحن بالحجز");
+        return;
+      }
+      toast.success("تم حفظ أيام ومواعيد الشحن بالحجز بنجاح");
+      refetchSchedule();
+    },
+    onError: (err: any) =>
+      toast.error(err?.message || "فشل حفظ جدول أيام الشحن بالحجز"),
+  });
+
   // Modal state (shared Add & Edit)
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRoute, setEditingRoute] = useState<ShippingRoute | null>(null);
@@ -68,8 +146,12 @@ export function RoutesTab({
   const [toLoc, setToLoc] = useState("");
   const [fromCenter, setFromCenter] = useState("");
   const [toCenter, setToCenter] = useState("");
+  const [instantEnabled, setInstantEnabled] = useState<boolean>(true);
   const [price, setPrice] = useState<string>("80");
   const [estimatedDelivery, setEstimatedDelivery] = useState("خلال 24 ساعة");
+  const [scheduledEnabled, setScheduledEnabled] = useState<boolean>(false);
+  const [scheduledPrice, setScheduledPrice] = useState<string>("");
+  const [scheduledEstimatedDelivery, setScheduledEstimatedDelivery] = useState("");
   const [cargoDescription, setCargoDescription] = useState("");
   const [maxWeightKg, setMaxWeightKg] = useState("");
   const [extraPricePerKg, setExtraPricePerKg] = useState("0");
@@ -135,10 +217,14 @@ export function RoutesTab({
     setToLoc("");
     setFromCenter("");
     setToCenter("");
+    setInstantEnabled(true);
     setPrice(chosenType === "VILLAGE" ? "35" : "80");
     setEstimatedDelivery(
       chosenType === "VILLAGE" ? "خلال ساعتين" : "خلال 24-48 ساعة",
     );
+    setScheduledEnabled(false);
+    setScheduledPrice(chosenType === "VILLAGE" ? "20" : "50");
+    setScheduledEstimatedDelivery("");
     setCargoDescription("");
     setMaxWeightKg("");
     setExtraPricePerKg("0");
@@ -153,8 +239,14 @@ export function RoutesTab({
     setToLoc(route.toGovernorate);
     setFromCenter(route.fromCenter || "");
     setToCenter(route.toCenter || "");
+    setInstantEnabled(route.instantEnabled !== false);
     setPrice(String(route.price));
     setEstimatedDelivery(route.estimatedDelivery || "");
+    setScheduledEnabled(Boolean(route.scheduledEnabled));
+    setScheduledPrice(
+      route.scheduledPrice != null ? String(route.scheduledPrice) : "",
+    );
+    setScheduledEstimatedDelivery(route.scheduledEstimatedDelivery || "");
     setCargoDescription(route.cargoDescription || "");
     setMaxWeightKg(route.maxWeightKg != null ? String(route.maxWeightKg) : "");
     setExtraPricePerKg(
@@ -165,14 +257,31 @@ export function RoutesTab({
 
   const saveMutation = useMutation({
     mutationFn: async () => {
+      if (!instantEnabled && !scheduledEnabled) {
+        throw new Error("يجب تفعيل الشحن الفوري أو الشحن بالحجز على الأقل");
+      }
+      if (scheduledEnabled && (!scheduledPrice.trim() || Number(scheduledPrice) < 0)) {
+        throw new Error("يرجى إدخال سعر الشحن بالحجز");
+      }
+
       const payload: Record<string, any> = {
         shippingType: formType,
         fromGovernorate: fromLoc,
         toGovernorate: toLoc,
         fromCenter: formType === "GOVERNORATE" && fromCenter ? fromCenter : undefined,
         toCenter: formType === "GOVERNORATE" && toCenter ? toCenter : undefined,
+        instantEnabled,
         price: Number(price || 0),
         estimatedDelivery: estimatedDelivery.trim() || undefined,
+        scheduledEnabled,
+        scheduledPrice:
+          scheduledEnabled && scheduledPrice.trim()
+            ? Number(scheduledPrice)
+            : undefined,
+        scheduledEstimatedDelivery:
+          scheduledEnabled && scheduledEstimatedDelivery.trim()
+            ? scheduledEstimatedDelivery.trim()
+            : undefined,
         cargoDescription: cargoDescription.trim() || undefined,
         maxWeightKg: maxWeightKg.trim() ? Number(maxWeightKg) : undefined,
         extraPricePerKg: extraPricePerKg.trim() ? Number(extraPricePerKg) : 0,
@@ -196,6 +305,7 @@ export function RoutesTab({
             toCenter: formType === "GOVERNORATE" ? toCenter : "",
             cargoDescription: cargoDescription.trim(),
             estimatedDelivery: estimatedDelivery.trim(),
+            scheduledEstimatedDelivery: scheduledEstimatedDelivery.trim(),
           },
         });
       }
@@ -252,12 +362,151 @@ export function RoutesTab({
 
   return (
     <div className="space-y-6">
+      {/* Weekly Dispatch Schedule Card (for Scheduled / Batch Shipping) */}
+      <Card className="border-emerald-200/80 dark:border-emerald-900/50 bg-emerald-50/30 dark:bg-emerald-950/10">
+        <CardHeader className="pb-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <CardTitle className="text-base flex items-center gap-2 text-emerald-900 dark:text-emerald-200">
+              <Calendar className="w-5 h-5 text-emerald-600" />
+              <span>جدول أيام الشحن بالحجز (تجميعي أسبوعي)</span>
+            </CardTitle>
+            <p className="text-xs text-muted-foreground mt-1">
+              حدّد يوم أو يومين في الأسبوع لخروج طلبات «الشحن بالحجز» (مثل السبت والثلاثاء) وساعة إغلاق حجز نفس اليوم
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              value={scheduleType}
+              onValueChange={(v) => setScheduleType(v as ShippingType)}
+            >
+              <SelectTrigger className="w-[155px] h-9 text-xs bg-white dark:bg-background">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="GOVERNORATE">شحن محافظات</SelectItem>
+                <SelectItem value="VILLAGE">شحن قرى</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <div className="flex items-center gap-2 rounded-lg border bg-white dark:bg-background px-3 py-1.5">
+              <span className="text-xs font-bold">تفعيل الحجز</span>
+              <Switch
+                checked={schedEnabled}
+                onCheckedChange={setSchedEnabled}
+              />
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent className="space-y-4">
+          {isScheduleLoading ? (
+            <div className="text-xs text-muted-foreground py-2">جاري تحميل جدول المواعيد...</div>
+          ) : (
+            <>
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-xs font-bold">أيام خروج الأوردرات في الأسبوع:</label>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setSchedDays(["SATURDAY", "TUESDAY"])}
+                      className="text-[11px] px-2 py-0.5 rounded border border-emerald-300 bg-white hover:bg-emerald-50 text-emerald-800 font-semibold"
+                    >
+                      افتراضي: سبت وتلات
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSchedDays(["SATURDAY"])}
+                      className="text-[11px] px-2 py-0.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 font-semibold"
+                    >
+                      يوم واحد (السبت)
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {WEEKDAY_OPTIONS.map((day) => {
+                    const active = schedDays.includes(day.key);
+                    return (
+                      <button
+                        key={day.key}
+                        type="button"
+                        onClick={() => toggleDay(day.key)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
+                          active
+                            ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
+                            : "bg-white dark:bg-background text-gray-600 border-gray-200 hover:border-emerald-300"
+                        }`}
+                      >
+                        {day.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold">آخر موعد لاستلام طلبات نفس اليوم (الساعة بتوقيت مصر):</label>
+                  <Input
+                    type="number"
+                    min="0"
+                    max="24"
+                    value={schedCutoffHour}
+                    onChange={(e) => setSchedCutoffHour(e.target.value)}
+                    className="bg-white dark:bg-background"
+                  />
+                </div>
+
+                <div className="space-y-1 md:col-span-2 flex flex-col sm:flex-row gap-2 sm:items-end">
+                  <div className="flex-1 space-y-1">
+                    <label className="text-xs font-bold">ملاحظة تظهر للعملاء (اختياري):</label>
+                    <Input
+                      value={schedNotesAr}
+                      onChange={(e) => setSchedNotesAr(e.target.value)}
+                      placeholder="مثال: الشحن الاقتصادي يخرج أيام السبت والثلاثاء الساعة 2 ظهراً"
+                      className="bg-white dark:bg-background"
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={saveScheduleMutation.isPending || (schedEnabled && schedDays.length === 0)}
+                    onClick={() => saveScheduleMutation.mutate()}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 h-9 shrink-0"
+                  >
+                    <Save className="w-4 h-4" />
+                    <span>{saveScheduleMutation.isPending ? "جاري الحفظ..." : "حفظ المواعيد"}</span>
+                  </Button>
+                </div>
+              </div>
+
+              {scheduleData?.upcomingDates && scheduleData.upcomingDates.length > 0 && schedEnabled && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px] text-emerald-800 dark:text-emerald-300">
+                  <span className="font-bold">أقرب رحلات متاحة:</span>
+                  {scheduleData.upcomingDates.slice(0, 3).map((d) => (
+                    <Badge
+                      key={d.date}
+                      variant="outline"
+                      className="bg-white/80 dark:bg-background border-emerald-200 text-emerald-800 text-[10px]"
+                    >
+                      {d.labelAr}
+                    </Badge>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <CardTitle className="text-base">مصفوفة الأسعار والمسارات (محافظات وقرى)</CardTitle>
             <p className="text-xs text-muted-foreground mt-1">
-              حدّد أسعار المسارات لكل من شحن المحافظات بمراكزها وشحن القرى، مع إمكانية تحديد أقصى وزن ونوع الحمولة لكل مسار
+              حدّد أسعار المسارات لكل من الشحن الفوري والشحن بالحجز، مع أقصى وزن ونوع الحمولة لكل مسار
             </p>
           </div>
 
@@ -312,7 +561,7 @@ export function RoutesTab({
                     <TableHead>النوع والمدينة</TableHead>
                     <TableHead>من</TableHead>
                     <TableHead>إلى</TableHead>
-                    <TableHead>السعر الأساسي</TableHead>
+                    <TableHead>الأسعار (فوري / بالحجز)</TableHead>
                     <TableHead>الحمولة والوزن</TableHead>
                     <TableHead>المدة</TableHead>
                     <TableHead>تفعيل</TableHead>
@@ -322,6 +571,9 @@ export function RoutesTab({
                 <TableBody>
                   {routesList.map((route) => {
                     const isVillage = route.shippingType === "VILLAGE";
+                    const hasInstant = route.instantEnabled !== false;
+                    const hasScheduled =
+                      Boolean(route.scheduledEnabled) && route.scheduledPrice != null;
                     return (
                       <TableRow key={route.id}>
                         <TableCell>
@@ -356,12 +608,33 @@ export function RoutesTab({
                           )}
                         </TableCell>
                         <TableCell>
-                          <div className="font-bold text-sm text-primary">{route.price} ج.م</div>
-                          {Number(route.extraPricePerKg) > 0 && (
-                            <div className="text-[10px] text-muted-foreground">
-                              +{route.extraPricePerKg} ج.م/كجم
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-1 text-xs">
+                              <Zap className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                              {hasInstant ? (
+                                <span className="font-bold text-primary">
+                                  فوري: {route.price} ج.م
+                                </span>
+                              ) : (
+                                <span className="text-muted-foreground line-through">فوري معطل</span>
+                              )}
                             </div>
-                          )}
+                            <div className="flex items-center gap-1 text-xs">
+                              <Calendar className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                              {hasScheduled ? (
+                                <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                                  بالحجز: {route.scheduledPrice} ج.م
+                                </span>
+                              ) : (
+                                <span className="text-[11px] text-muted-foreground">حجز غير مفعل</span>
+                              )}
+                            </div>
+                            {Number(route.extraPricePerKg) > 0 && (
+                              <div className="text-[10px] text-muted-foreground">
+                                +{route.extraPricePerKg} ج.م/كجم
+                              </div>
+                            )}
+                          </div>
                         </TableCell>
                         <TableCell className="max-w-[190px]">
                           {route.cargoDescription && (
@@ -623,25 +896,76 @@ export function RoutesTab({
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-xs font-bold">سعر المسار الأساسي (ج.م):</label>
-                <Input
-                  type="number"
-                  min="0"
-                  value={price}
-                  onChange={(e) => setPrice(e.target.value)}
+            {/* Dual Mode Pricing: Instant vs Scheduled */}
+            <div className="p-3 rounded-lg border bg-amber-50/40 dark:bg-amber-950/10 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300">
+                  <Zap className="w-4 h-4 text-amber-500" />
+                  <span>الشحن الفوري</span>
+                </div>
+                <Switch
+                  checked={instantEnabled}
+                  onCheckedChange={setInstantEnabled}
                 />
               </div>
 
-              <div className="space-y-1">
-                <label className="text-xs font-bold">مدة التوصيل المتوقعة:</label>
-                <Input
-                  value={estimatedDelivery}
-                  onChange={(e) => setEstimatedDelivery(e.target.value)}
-                  placeholder="مثال: خلال 24 ساعة"
+              {instantEnabled && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold">سعر الشحن الفوري (ج.م):</label>
+                    <Input
+                      type="number"
+                      min="0"
+                      value={price}
+                      onChange={(e) => setPrice(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold">المدة المتوقعة للفوري:</label>
+                    <Input
+                      value={estimatedDelivery}
+                      onChange={(e) => setEstimatedDelivery(e.target.value)}
+                      placeholder="مثال: خلال 24 ساعة"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="p-3 rounded-lg border bg-emerald-50/40 dark:bg-emerald-950/10 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                  <Calendar className="w-4 h-4 text-emerald-600" />
+                  <span>الشحن بالحجز (أيام الخروج المحددة أسبوعياً)</span>
+                </div>
+                <Switch
+                  checked={scheduledEnabled}
+                  onCheckedChange={setScheduledEnabled}
                 />
               </div>
+
+              {scheduledEnabled && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold">سعر الشحن بالحجز (ج.م):</label>
+                    <Input
+                      type="number"
+                      min="0"
+                      value={scheduledPrice}
+                      onChange={(e) => setScheduledPrice(e.target.value)}
+                      placeholder="مثال: 50"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold">وصف موعد الحجز (اختياري):</label>
+                    <Input
+                      value={scheduledEstimatedDelivery}
+                      onChange={(e) => setScheduledEstimatedDelivery(e.target.value)}
+                      placeholder="شحن مجمّع أيام السبت والثلاثاء"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="p-3 rounded-lg border bg-muted/30 space-y-3">
@@ -684,7 +1008,14 @@ export function RoutesTab({
           <DialogFooter>
             <Button
               className="w-full"
-              disabled={!fromLoc || !toLoc || fromLoc === toLoc || saveMutation.isPending}
+              disabled={
+                !fromLoc ||
+                !toLoc ||
+                fromLoc === toLoc ||
+                (!instantEnabled && !scheduledEnabled) ||
+                (scheduledEnabled && (!scheduledPrice.trim() || Number(scheduledPrice) < 0)) ||
+                saveMutation.isPending
+              }
               onClick={() => saveMutation.mutate()}
             >
               {editingRoute ? "حفظ التعديلات" : "حفظ المسار"}

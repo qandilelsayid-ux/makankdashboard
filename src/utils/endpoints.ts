@@ -171,6 +171,7 @@ export const endpoints = {
   govShippingAdmin: "/admin",
   govShippingOrders: "/orders",
   govShippingRoutes: "/routes",
+  govShippingSchedule: "/schedule",
   govShippingGovs: "/governorates",
   govShippingCenters: "/centers",
   govShippingVillages: "/villages",

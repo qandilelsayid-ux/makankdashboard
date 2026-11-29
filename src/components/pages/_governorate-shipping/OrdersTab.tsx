@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/table";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Calendar,
   Clock,
   ExternalLink,
   Eye,
@@ -35,12 +36,15 @@ import {
   RefreshCw,
   Search,
   User,
+  Zap,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
+  deliveryModeLabel,
   Driver,
   formatCityLabel,
+  formatScheduledDispatchAr,
   ShippingOrder,
   ShippingOrderStatus,
   shippingTypeLabel,
@@ -55,6 +59,7 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [shippingTypeFilter, setShippingTypeFilter] = useState<string>("ALL");
+  const [deliveryModeFilter, setDeliveryModeFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [page] = useState<number>(1);
 
@@ -74,6 +79,7 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
       page,
       statusFilter,
       shippingTypeFilter,
+      deliveryModeFilter,
       searchQuery,
       effectiveCityId,
     ],
@@ -84,6 +90,7 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
       };
       if (statusFilter !== "ALL") params.status = statusFilter;
       if (shippingTypeFilter !== "ALL") params.shippingType = shippingTypeFilter;
+      if (deliveryModeFilter !== "ALL") params.deliveryMode = deliveryModeFilter;
       if (searchQuery.trim()) params.search = searchQuery.trim();
       if (effectiveCityId) params.cityId = String(effectiveCityId);
 
@@ -216,6 +223,17 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
               </SelectContent>
             </Select>
 
+            <Select value={deliveryModeFilter} onValueChange={setDeliveryModeFilter}>
+              <SelectTrigger className="w-[165px]">
+                <SelectValue placeholder="نظام التوصيل" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">فوري + بالحجز</SelectItem>
+                <SelectItem value="INSTANT">شحن فوري</SelectItem>
+                <SelectItem value="SCHEDULED">شحن بالحجز</SelectItem>
+              </SelectContent>
+            </Select>
+
             <Select value={statusFilter} onValueChange={setStatusFilter}>
               <SelectTrigger className="w-[170px]">
                 <SelectValue placeholder="تصفية بالحالة" />
@@ -305,6 +323,31 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                               }
                             >
                               {shippingTypeLabel(order.shippingType)}
+                            </Badge>
+                            <Badge
+                              variant="outline"
+                              className={
+                                order.deliveryMode === "SCHEDULED"
+                                  ? "text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200 gap-1"
+                                  : "text-[10px] bg-amber-50 text-amber-700 border-amber-200 gap-1"
+                              }
+                            >
+                              {order.deliveryMode === "SCHEDULED" ? (
+                                <>
+                                  <Calendar className="w-2.5 h-2.5" />
+                                  <span>
+                                    بالحجز
+                                    {order.scheduledDispatchDate
+                                      ? ` • ${formatScheduledDispatchAr(order.scheduledDispatchDate, order.scheduledDayKey)}`
+                                      : ""}
+                                  </span>
+                                </>
+                              ) : (
+                                <>
+                                  <Zap className="w-2.5 h-2.5" />
+                                  <span>فوري</span>
+                                </>
+                              )}
                             </Badge>
                             {order.City && (
                               <Badge variant="outline" className="text-[10px]">
@@ -443,6 +486,20 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                     <span>تفاصيل الشحنة #{selectedOrder.orderNumber}</span>
                     <Badge variant="outline" className="text-xs">
                       {shippingTypeLabel(selectedOrder.shippingType)}
+                    </Badge>
+                    <Badge
+                      variant="outline"
+                      className={
+                        selectedOrder.deliveryMode === "SCHEDULED"
+                          ? "text-xs bg-emerald-50 text-emerald-700 border-emerald-200"
+                          : "text-xs bg-amber-50 text-amber-700 border-amber-200"
+                      }
+                    >
+                      {deliveryModeLabel(selectedOrder.deliveryMode)}
+                      {selectedOrder.deliveryMode === "SCHEDULED" &&
+                      selectedOrder.scheduledDispatchDate
+                        ? ` (${formatScheduledDispatchAr(selectedOrder.scheduledDispatchDate, selectedOrder.scheduledDayKey)})`
+                        : ""}
                     </Badge>
                   </span>
                   <Badge
