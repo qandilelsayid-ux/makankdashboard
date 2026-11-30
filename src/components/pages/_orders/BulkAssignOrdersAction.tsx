@@ -147,7 +147,7 @@ export default function BulkAssignOrdersAction({
             <div className="min-w-[240px] space-y-2">
               <div className="text-sm font-medium text-foreground">{t("Delivery")}</div>
               <SelectPaginated
-                apiUrl={["delivery"]}
+                apiUrl={["assignDrivers"]}
                 name="bulkDeliveryId"
                 value={deliveryId}
                 onChange={value => setDeliveryId(String(value))}

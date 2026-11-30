@@ -121,7 +121,7 @@ export default function AssignOrderDeliveryDialog({
               {t("Delivery")}
             </div>
             <SelectPaginated
-              apiUrl={["delivery"]}
+              apiUrl={["assignDrivers"]}
               name="deliveryId"
               value={deliveryId?.toString() ?? ""}
               onChange={value => setDeliveryId(value as string)}

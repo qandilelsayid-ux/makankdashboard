@@ -114,6 +114,8 @@ export const endpoints = {
   deliveryRegister: "/api/delivery/register",
   deliveryAll: "/api/delivery/all",
   delivery: "/api/delivery",
+  // Drivers for the assign-order dialogs (orders permission, not the drivers page).
+  assignDrivers: "/api/assign-drivers",
   deliveryDashboard: "/dashboard",
   assign: "/assign",
   reply: "/reply",

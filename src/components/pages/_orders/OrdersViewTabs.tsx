@@ -50,7 +50,7 @@ const getDefaultFilters = (t: ReturnType<typeof useTranslations>): FormInput[] =
   {
     name: "deliveryId",
     type: "selectPaginated",
-    apiUrl: ["delivery"]
+    apiUrl: ["assignDrivers"]
   },
   {
     name: "userId",
