@@ -10,11 +10,18 @@ export type LoyaltyTransactionType =
   | "REDEEM"
   | "ADMIN_ADJUST";
 
+export type CourierLoyaltyRules = Record<"PURCHASE" | "ONLINE" | "PHARMACY", {
+  earnPoints: boolean;
+  countTowardMilestones: boolean;
+  useRewards: boolean;
+}>;
+
 export type LoyaltySettings = {
   enabled: boolean;
   pointsPerOrder: number;
   bonusEveryOrders: number;
   bonusPoints: number;
+  courierRules?: CourierLoyaltyRules;
 };
 
 export type LoyaltyReward = {

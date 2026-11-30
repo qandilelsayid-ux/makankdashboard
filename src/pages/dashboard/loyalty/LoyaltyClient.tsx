@@ -33,6 +33,7 @@ import {
   extractTotal,
   formatDate,
   localized,
+  type CourierLoyaltyRules,
   type LoyaltyDiscountType,
   type LoyaltyReward,
   type LoyaltyRewardType,
@@ -56,6 +57,7 @@ function SettingsTab() {
     staleTime: 0
   });
   const settings: LoyaltySettings | null = data?.data ?? null;
+  const { enabled, pointsPerOrder, bonusEveryOrders, bonusPoints } = settings ?? {};
 
   const [form, setForm] = useState({
     enabled: false,
@@ -66,14 +68,14 @@ function SettingsTab() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!settings) return;
+    if (enabled === undefined) return;
     setForm({
-      enabled: Boolean(settings.enabled),
-      pointsPerOrder: String(settings.pointsPerOrder ?? 0),
-      bonusEveryOrders: String(settings.bonusEveryOrders ?? 0),
-      bonusPoints: String(settings.bonusPoints ?? 0)
+      enabled,
+      pointsPerOrder: String(pointsPerOrder ?? 0),
+      bonusEveryOrders: String(bonusEveryOrders ?? 0),
+      bonusPoints: String(bonusPoints ?? 0)
     });
-  }, [settings]);
+  }, [enabled, pointsPerOrder, bonusEveryOrders, bonusPoints]);
 
   const save = async (next = form) => {
     setSaving(true);
@@ -99,7 +101,7 @@ function SettingsTab() {
   const bonus = Number(form.bonusPoints) || 0;
   const perOrder = Number(form.pointsPerOrder) || 0;
 
-  return (
+  const pointsSettingsCard = (
     <Card>
       <CardHeader>
         <CardTitle>{t("loyaltySettingsTitle")}</CardTitle>
@@ -170,6 +172,105 @@ function SettingsTab() {
 
         <div>
           <Button onClick={() => save()} disabled={saving}>
+            <Save className="me-2 h-4 w-4" />
+            {t("Save")}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+
+  return (
+    <div className="grid gap-4">
+      {pointsSettingsCard}
+      {settings?.courierRules && (
+        <CourierSettingsCard rules={settings.courierRules} reload={refetch} />
+      )}
+    </div>
+  );
+}
+
+const courierServices = [
+  { kind: "PURCHASE", label: "loyaltyCourierPurchase" },
+  { kind: "ONLINE", label: "loyaltyCourierOnline" },
+  { kind: "PHARMACY", label: "loyaltyCourierPharmacy" }
+] as const;
+
+const courierControls = [
+  { field: "earnPoints", label: "loyaltyCourierEarnPoints" },
+  { field: "countTowardMilestones", label: "loyaltyCourierCountMilestones" },
+  { field: "useRewards", label: "loyaltyCourierUseRewards" }
+] as const;
+
+function CourierSettingsCard({
+  rules,
+  reload
+}: {
+  rules: CourierLoyaltyRules;
+  reload: () => Promise<unknown>;
+}) {
+  const t = useTranslations();
+  const [changes, setChanges] = useState<Partial<CourierLoyaltyRules>>({});
+  const [saving, setSaving] = useState(false);
+
+  async function save() {
+    setSaving(true);
+    try {
+      const response = await fetchHelper<LoyaltySettings>({
+        endPoint: ["loyalty", "loyaltySettings"],
+        method: "PATCH",
+        body: { courierRules: changes },
+        redirectOnUnauthorized: false,
+        silent: true
+      });
+      if (!response.success) {
+        toast.error(response.message || t("loyaltyCourierSaveFailed"));
+        return;
+      }
+      await reload();
+      setChanges({});
+      toast.success(t("Success"));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("loyaltyCourierTitle")}</CardTitle>
+        <CardDescription>{t("loyaltyCourierHint")}</CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-4">
+        <div className="grid gap-4 lg:grid-cols-3">
+          {courierServices.map(({ kind, label }) => {
+            const rule = changes[kind] ?? rules[kind];
+            return (
+              <fieldset key={kind} className="grid gap-3 rounded-lg border p-4">
+                <legend className="px-1 font-medium">{t(label)}</legend>
+                {courierControls.map(({ field, label: controlLabel }) => {
+                  const id = `courier-loyalty-${kind}-${field}`;
+                  return (
+                    <div key={field} className="flex items-center justify-between gap-3">
+                      <Label htmlFor={id}>{t(controlLabel)}</Label>
+                      <Switch
+                        id={id}
+                        checked={rule[field]}
+                        disabled={saving}
+                        onCheckedChange={checked => setChanges(current => ({
+                          ...current,
+                          [kind]: { ...(current[kind] ?? rules[kind]), [field]: checked }
+                        }))}
+                      />
+                    </div>
+                  );
+                })}
+              </fieldset>
+            );
+          })}
+        </div>
+        <div>
+          <Button onClick={save} disabled={saving || Object.keys(changes).length === 0}>
             <Save className="me-2 h-4 w-4" />
             {t("Save")}
           </Button>

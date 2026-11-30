@@ -59,6 +59,7 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
     (userProfile?.Role?.default === true || userProfile?.default === true)
   );
   const customDeliveryStations = (data as any)?.Stations ?? (data as any)?.stations ?? [];
+  const isCustomCourierOrder = (data as any)?.type === "CUSTOM_DELIVERY";
   const hasCustomDeliveryInfo =
     data?.invoice?.customDelivery ||
     customDeliveryStations.length > 0 ||
@@ -74,14 +75,18 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
   const serviceFee = rawTax || rawGlobalCommission || rawServiceFee || calculatedDiff;
   const orderTip = Number((data as any)?.tip ?? (data as any)?.financialBreakdown?.tip ?? (data as any)?.invoice?.summary?.tip ?? (data as any)?.invoice?.tip ?? 0);
   const totalShipping = Number(data?.shipping ?? 0);
-  const baseShipping = Math.max(0, totalShipping - orderTip);
+  const baseShipping = isCustomCourierOrder ? totalShipping : Math.max(0, totalShipping - orderTip);
+  const courierDeliveryDiscount = isCustomCourierOrder
+    ? Number((data as any)?.deliveryDiscount ?? (data?.invoice?.summary as any)?.deliveryDiscount ?? 0)
+    : 0;
   const priceAfterDiscount = (data as any)?.priceAfterDiscount;
   const priceAfterTax = (data as any)?.priceAfterTax;
   const rewardId = (data as any)?.rewardId ?? (data as any)?.fortuneRewardId;
   const hasFreeDeliveryReward = Boolean(
     (data as any)?.freeDeliveryReward ||
     (data as any)?.isFreeDeliveryReward ||
-    (data as any)?.rewardType === "FREE_DELIVERY"
+    (data as any)?.rewardType === "FREE_DELIVERY" ||
+    (isCustomCourierOrder && (data?.invoice?.summary as any)?.freeDelivery)
   );
 
   // Detailed pricing breakdown
@@ -356,7 +361,7 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
                   <div className="flex justify-between font-semibold text-slate-800 dark:text-slate-200 pt-1.5 border-t border-amber-200/60 dark:border-amber-800/40">
                     <span className="text-xs text-muted-foreground">- {t("totalDeliveryFee") || "إجمالي مستحق التوصيل للمندوب"}</span>
                     <span className="font-bold">
-                      <PriceAmount value={totalShipping} />
+                      <PriceAmount value={isCustomCourierOrder ? totalShipping + orderTip : totalShipping} />
                     </span>
                   </div>
                 </div>
@@ -378,6 +383,12 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
                       <PriceAmount value={totalShipping} />
                     </div>
                   </div>
+                </div>
+              )}
+              {courierDeliveryDiscount > 0 && (
+                <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
+                  <span>{t("loyaltyCourierDeliveryDiscount")}</span>
+                  <span className="font-medium"><PriceAmount value={-courierDeliveryDiscount} /></span>
                 </div>
               )}
               {serviceFee > 0 && (
