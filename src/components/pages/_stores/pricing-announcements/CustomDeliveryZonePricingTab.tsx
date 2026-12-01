@@ -59,6 +59,8 @@ interface CustomZoneItem {
   priceAfterDiscount?: number | null;
   // Does this courier run in the zone? (false = customers can't order there)
   enabled?: boolean;
+  // Can a pickup be in this zone? (false = deliveries only)
+  pickupEnabled?: boolean;
 }
 
 interface CustomDeliveryPricesResponse {
@@ -101,6 +103,8 @@ export default function CustomDeliveryZonePricingTab({ scope = "custom" }: { sco
   const [editedDiscountPrices, setEditedDiscountPrices] = useState<Record<number, string>>({});
   // Coverage per zone, separate from the price.
   const [enabledZones, setEnabledZones] = useState<Record<number, boolean>>({});
+  // Pickup switch per zone (a zone can take deliveries but not be a pickup point).
+  const [pickupZones, setPickupZones] = useState<Record<number, boolean>>({});
 
   // Quick Uniform Tools
   const [uniformPriceInput, setUniformPriceInput] = useState<string>("");
@@ -129,6 +133,7 @@ export default function CustomDeliveryZonePricingTab({ scope = "custom" }: { sco
       setEditedPrices(prices);
       setEditedDiscountPrices(discounts);
       setEnabledZones(Object.fromEntries(rawZones.map((z) => [z.zoneId, z.enabled !== false])));
+      setPickupZones(Object.fromEntries(rawZones.map((z) => [z.zoneId, z.pickupEnabled !== false])));
     }
   }, [rawData, rawZones, serverDefaultPrice]);
 
@@ -235,6 +240,7 @@ export default function CustomDeliveryZonePricingTab({ scope = "custom" }: { sco
           price,
           priceAfterDiscount: price != null ? priceAfterDiscount : null,
           enabled: enabledZones[z.zoneId] !== false,
+          pickupEnabled: pickupZones[z.zoneId] !== false,
         };
       });
 
@@ -529,13 +535,14 @@ export default function CustomDeliveryZonePricingTab({ scope = "custom" }: { sco
               <TableHead className="w-44 text-center">{locale === "ar" ? "السعر بعد الخصم (اختياري)" : "Price After Discount"}</TableHead>
               <TableHead className="text-center">{locale === "ar" ? "حالة التسعير" : "Status"}</TableHead>
               <TableHead className="text-center">{ar ? "متاح للعملاء" : "Available"}</TableHead>
+              <TableHead className="text-center">{ar ? "استلام منها" : "Pickup here"}</TableHead>
               <TableHead className="w-16 text-center"></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filteredZones.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={9} className="text-center py-10 text-muted-foreground">
+                <TableCell colSpan={10} className="text-center py-10 text-muted-foreground">
                   {locale === "ar" ? "لا توجد مناطق مطابقة للبحث." : "No zones match the filter."}
                 </TableCell>
               </TableRow>
@@ -546,6 +553,7 @@ export default function CustomDeliveryZonePricingTab({ scope = "custom" }: { sco
                 const currentDiscount = editedDiscountPrices[z.zoneId] ?? "";
                 const hasCustomPrice = currentPrice !== "" && Number(currentPrice) > 0;
                 const isEnabled = enabledZones[z.zoneId] !== false;
+                const isPickup = pickupZones[z.zoneId] !== false;
 
                 return (
                   <TableRow
@@ -655,6 +663,23 @@ export default function CustomDeliveryZonePricingTab({ scope = "custom" }: { sco
                         />
                         <span className={`text-[10px] font-semibold ${isEnabled ? "text-green-600" : "text-destructive"}`}>
                           {isEnabled ? (ar ? "متاح" : "On") : ar ? "مقفول" : "Off"}
+                        </span>
+                      </div>
+                    </TableCell>
+
+                    {/* Pickup: can the courier pick up from this zone? */}
+                    <TableCell className="text-center">
+                      <div className="flex flex-col items-center gap-1">
+                        <Switch
+                          checked={isEnabled && isPickup}
+                          disabled={!isEnabled}
+                          onCheckedChange={(checked) =>
+                            setPickupZones((prev) => ({ ...prev, [z.zoneId]: checked }))
+                          }
+                          aria-label={ar ? `استلام ${serviceName} من ${getZoneName(z.name)}` : `Pickup in zone`}
+                        />
+                        <span className={`text-[10px] font-semibold ${isEnabled && isPickup ? "text-green-600" : "text-muted-foreground"}`}>
+                          {!isEnabled ? (ar ? "—" : "—") : isPickup ? (ar ? "استلام ✓" : "Pickup ✓") : ar ? "توصيل بس" : "Delivery only"}
                         </span>
                       </div>
                     </TableCell>

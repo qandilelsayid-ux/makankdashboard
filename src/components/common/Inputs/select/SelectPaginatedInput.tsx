@@ -16,6 +16,9 @@ import {
 
 // Define the Option type for clarity
 
+// Rows per request; scrolling to the bottom loads the next page.
+const PAGE_SIZE = 1000;
+
 export default function SelectPaginated({
   isMulti = false,
   value,
@@ -157,7 +160,10 @@ export default function SelectPaginated({
               {},
             ),
             ...(searchTerm ? { [searchTermKey]: searchTerm } : {}),
-            limit: "1000",
+            limit: String(PAGE_SIZE),
+            // Next page on scroll. It used to re-ask page 1 every time, so a
+            // list never went past its first PAGE_SIZE items.
+            page: String(currentPage),
             ...searchFilters?.reduce((acc, curr) => ({ ...acc, [curr.key]: curr.value }), {}),
           },
         });
@@ -194,8 +200,8 @@ export default function SelectPaginated({
           setPage(currentPage + 1);
         }
 
-        // Check if we have more data to load
-        setHasMore(newOptions.length > 0);
+        // More to load only when this page came back full.
+        setHasMore(newOptions.length >= PAGE_SIZE);
       } catch (error: unknown) {
         toast.error(error instanceof Error ? error.message : String(error));
         if (isNewSearch) {

@@ -191,6 +191,11 @@ export default function DeliveryCardsView({ deliveries }: { deliveries: Delivery
                     <Badge variant={isOnShift ? "success" : "muted"} className="rounded-full">
                       {isOnShift ? t("Working Today") : t("Not Working")}
                     </Badge>
+                    {delivery.onBreak && (
+                      <Badge variant="muted" className="rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                        {locale === "ar" ? "☕ في استراحة" : "☕ On break"}
+                      </Badge>
+                    )}
                   </div>
 
                   <div className="mt-1 grid gap-1.5 text-sm text-muted-foreground w-full">
