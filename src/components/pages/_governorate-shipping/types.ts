@@ -225,7 +225,7 @@ export const statusMap: Record<
 };
 
 export function formatCityLabel(city?: CityRef | null): string {
-  if (!city) return "عام (كل المدن)";
+  if (!city) return "غير مربوط بمدينة";
   if (typeof city.name === "string") return city.name;
   return city.name?.ar || city.name?.en || `#${city.id}`;
 }

@@ -60,8 +60,6 @@ export function GovernoratesCentersTab({
   const [centerNameAr, setCenterNameAr] = useState("");
   const [centerNameEn, setCenterNameEn] = useState("");
 
-  const pickupOrigins = govsList.filter((g) => g.isPickupOrigin);
-
   const filteredGovs = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return govsList;
@@ -94,22 +92,6 @@ export function GovernoratesCentersTab({
       setIsAddGovOpen(false);
       setGovNameAr("");
       setGovNameEn("");
-      refetchGovs();
-    },
-  });
-
-  const togglePickupMutation = useMutation({
-    mutationFn: async ({ id, isPickupOrigin }: { id: number; isPickupOrigin: boolean }) =>
-      fetchHelper({
-        endPoint: ["governorateShipping", "govShippingAdmin", "govShippingGovs", id],
-        method: "PATCH",
-        body: { isPickupOrigin },
-      }),
-    onSuccess: (res: any) => {
-      if (res?.success === false) {
-        toast.error(res?.message || "فشل التعديل");
-        return;
-      }
       refetchGovs();
     },
   });
@@ -191,7 +173,7 @@ export function GovernoratesCentersTab({
           <div>
             <CardTitle className="text-base">المحافظات ومراكزها (مشتركة لكل المدن)</CardTitle>
             <p className="text-xs text-muted-foreground mt-1">
-              كل المدن تقدر تشحن وتوصّل لكل المحافظات ومراكزها المضافة هنا — أضف المراكز/الأحياء داخل أي محافظة لتظهر للعملاء
+              دليل المحافظات والمراكز مشترك. التغطية والأسعار بتتحدد من مسارات كل مدينة.
             </p>
           </div>
 
@@ -224,9 +206,7 @@ export function GovernoratesCentersTab({
           ) : (
             <>
               <div className="mb-4 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-800 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
-                {pickupOrigins.length
-                  ? `أماكن الاستلام الافتراضية: ${pickupOrigins.map((g) => g.nameAr).join("، ")} — كما أن أي محافظة تبدأ منها مسار في مدينتك تتاح للاستلام تلقائياً.`
-                  : "كل المحافظات متاحة كنقطة استلام وتوصيل. أضف مراكز/أحياء داخل كل محافظة للتسليم الدقيق داخل المدن."}
+                أماكن الاستلام بتتحدد من المسارات المفعّلة لكل مدينة.
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -246,25 +226,6 @@ export function GovernoratesCentersTab({
                           <div className="text-xs text-muted-foreground">{gov.nameEn}</div>
                         </div>
 
-                        {!isCityAdmin && (
-                          <button
-                            type="button"
-                            disabled={togglePickupMutation.isPending}
-                            onClick={() =>
-                              togglePickupMutation.mutate({
-                                id: gov.id,
-                                isPickupOrigin: !gov.isPickupOrigin,
-                              })
-                            }
-                            className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-                              gov.isPickupOrigin
-                                ? "border-sky-300 bg-sky-100 text-sky-800"
-                                : "border-gray-200 text-gray-500 hover:bg-gray-50"
-                            }`}
-                          >
-                            {gov.isPickupOrigin ? "✓ استلام" : "استلام"}
-                          </button>
-                        )}
                       </div>
 
                       {/* Centers inside Governorate */}
@@ -615,11 +576,9 @@ export function VillagesTab({
                     <div>
                       <div className="font-bold text-sm">{v.nameAr}</div>
                       <div className="text-xs text-muted-foreground">{v.nameEn}</div>
-                      {v.City && (
-                        <Badge variant="outline" className="mt-1 text-[10px]">
-                          {formatCityLabel(v.City)}
-                        </Badge>
-                      )}
+                      <Badge variant="outline" className="mt-1 text-[10px]">
+                        {formatCityLabel(v.City)}
+                      </Badge>
                     </div>
                     <Switch
                       checked={v.isActive}
@@ -690,7 +649,7 @@ export function VillagesTab({
             {!isCityAdmin && (
               <div className="space-y-1">
                 <label className="text-xs font-bold">المدينة التابعة لها القرية:</label>
-                <Select value={formCityId} onValueChange={setFormCityId}>
+                <Select value={formCityId} onValueChange={setFormCityId} disabled={editingVillage?.cityId != null || effectiveCityId != null}>
                   <SelectTrigger>
                     <SelectValue placeholder="اختر المدينة (إجباري)" />
                   </SelectTrigger>

@@ -170,6 +170,7 @@ export default function GovernorateShippingClient(): JSX.Element {
 
       {activeTab === "routes" && (
         <RoutesTab
+          key={effectiveCityId ?? "all"}
           effectiveCityId={effectiveCityId}
           isCityAdmin={isCityAdmin}
           govsList={govsList}
@@ -180,6 +181,7 @@ export default function GovernorateShippingClient(): JSX.Element {
 
       {activeTab === "options" && (
         <ShippingOptionsTab
+          key={effectiveCityId ?? "all"}
           effectiveCityId={effectiveCityId}
           isCityAdmin={isCityAdmin}
           citiesList={citiesList}
@@ -188,6 +190,7 @@ export default function GovernorateShippingClient(): JSX.Element {
 
       {activeTab === "villages" && (
         <VillagesTab
+          key={effectiveCityId ?? "all"}
           effectiveCityId={effectiveCityId}
           isCityAdmin={isCityAdmin}
           villagesList={villagesList}

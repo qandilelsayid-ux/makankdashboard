@@ -62,8 +62,10 @@ export function RoutesTab({
 
   // Weekly Scheduled Dispatch Config state (per city + shippingType)
   const [scheduleType, setScheduleType] = useState<ShippingType>("GOVERNORATE");
-  const [schedEnabled, setSchedEnabled] = useState<boolean>(true);
-  const [schedDays, setSchedDays] = useState<WeekdayKey[]>(["SATURDAY", "TUESDAY"]);
+  const [schedEnabled, setSchedEnabled] = useState(false);
+  const [schedDays, setSchedDays] = useState<WeekdayKey[]>([]);
+  const [scheduleDraftScope, setScheduleDraftScope] = useState("");
+  const scheduleScope = `${effectiveCityId}:${scheduleType}`;
   const [schedCutoffHour, setSchedCutoffHour] = useState<string>("14");
   const [schedNotesAr, setSchedNotesAr] = useState<string>("");
 
@@ -72,6 +74,7 @@ export function RoutesTab({
     isLoading: isScheduleLoading,
     refetch: refetchSchedule,
   } = useQuery({
+    enabled: effectiveCityId != null,
     queryKey: ["governorateShippingSchedule", effectiveCityId, scheduleType],
     queryFn: async () => {
       const params: Record<string, string> = { shippingType: scheduleType };
@@ -85,21 +88,27 @@ export function RoutesTab({
   });
 
   const scheduleData: ShippingScheduleConfig | null = useMemo(
-    () => (scheduleRes?.data ? (scheduleRes.data as ShippingScheduleConfig) : null),
-    [scheduleRes],
+    () => {
+      const data = scheduleRes?.data as ShippingScheduleConfig | undefined;
+      return data?.cityId === effectiveCityId && data?.shippingType === scheduleType ? data : null;
+    },
+    [scheduleRes, effectiveCityId, scheduleType],
   );
 
   useEffect(() => {
     if (!scheduleData) return;
+    setScheduleDraftScope(scheduleScope);
     setSchedEnabled(Boolean(scheduleData.isScheduledEnabled));
     setSchedDays(
       Array.isArray(scheduleData.dispatchDays) && scheduleData.dispatchDays.length > 0
         ? scheduleData.dispatchDays
-        : ["SATURDAY", "TUESDAY"],
+        : [],
     );
     setSchedCutoffHour(String(scheduleData.cutoffHour ?? 14));
     setSchedNotesAr(scheduleData.notesAr || "");
-  }, [scheduleData]);
+  }, [scheduleData, scheduleScope]);
+
+  const canEditSchedule = scheduleData != null && scheduleDraftScope === scheduleScope;
 
   const toggleDay = (day: WeekdayKey) => {
     setSchedDays((prev) =>
@@ -109,14 +118,15 @@ export function RoutesTab({
 
   const saveScheduleMutation = useMutation({
     mutationFn: async () => {
+      if (!effectiveCityId || !canEditSchedule) throw new Error("اختار مدينة لتحميل جدول الشحن");
       const body: Record<string, any> = {
         shippingType: scheduleType,
         isScheduledEnabled: schedEnabled,
         dispatchDays: schedDays,
         cutoffHour: Number(schedCutoffHour || 14),
         notesAr: schedNotesAr.trim(),
+        cityId: effectiveCityId,
       };
-      if (effectiveCityId) body.cityId = effectiveCityId;
       return fetchHelper({
         endPoint: ["governorateShipping", "govShippingAdmin", "govShippingSchedule"],
         // PATCH uses the governorate-shipping "edit" permission every shipping
@@ -220,12 +230,10 @@ export function RoutesTab({
     setFromCenter("");
     setToCenter("");
     setInstantEnabled(true);
-    setPrice(chosenType === "VILLAGE" ? "35" : "80");
-    setEstimatedDelivery(
-      chosenType === "VILLAGE" ? "خلال ساعتين" : "خلال 24-48 ساعة",
-    );
+    setPrice("");
+    setEstimatedDelivery("");
     setScheduledEnabled(false);
-    setScheduledPrice(chosenType === "VILLAGE" ? "20" : "50");
+    setScheduledPrice("");
     setScheduledEstimatedDelivery("");
     setCargoDescription("");
     setMaxWeightKg("");
@@ -259,6 +267,10 @@ export function RoutesTab({
 
   const saveMutation = useMutation({
     mutationFn: async () => {
+      if (!formCityId) throw new Error("اختار مدينة المسار");
+      if (instantEnabled && (!price.trim() || !Number.isFinite(Number(price)) || Number(price) < 0)) {
+        throw new Error("يرجى إدخال سعر الشحن الفوري");
+      }
       if (!instantEnabled && !scheduledEnabled) {
         throw new Error("يجب تفعيل الشحن الفوري أو الشحن بالحجز على الأقل");
       }
@@ -288,7 +300,7 @@ export function RoutesTab({
         maxWeightKg: maxWeightKg.trim() ? Number(maxWeightKg) : undefined,
         extraPricePerKg: extraPricePerKg.trim() ? Number(extraPricePerKg) : 0,
       };
-      if (!isCityAdmin && formCityId && formCityId !== "global") {
+      if (!isCityAdmin) {
         payload.cityId = Number(formCityId);
       }
 
@@ -380,7 +392,11 @@ export function RoutesTab({
           <div className="flex flex-wrap items-center gap-2">
             <Select
               value={scheduleType}
-              onValueChange={(v) => setScheduleType(v as ShippingType)}
+              disabled={effectiveCityId == null || saveScheduleMutation.isPending}
+              onValueChange={(v) => {
+                setScheduleDraftScope("");
+                setScheduleType(v as ShippingType);
+              }}
             >
               <SelectTrigger className="w-[155px] h-9 text-xs bg-white dark:bg-background">
                 <SelectValue />
@@ -396,14 +412,21 @@ export function RoutesTab({
               <Switch
                 checked={schedEnabled}
                 onCheckedChange={setSchedEnabled}
+                disabled={!canEditSchedule || saveScheduleMutation.isPending}
               />
             </div>
           </div>
         </CardHeader>
 
         <CardContent className="space-y-4">
-          {isScheduleLoading ? (
+          {!effectiveCityId ? (
+            <div className="text-sm text-muted-foreground">اختار مدينة علشان تضبط مواعيد الشحن بالحجز.</div>
+          ) : isScheduleLoading ? (
             <div className="text-xs text-muted-foreground py-2">جاري تحميل جدول المواعيد...</div>
+          ) : !canEditSchedule ? (
+            <div className="text-sm text-muted-foreground">
+              {scheduleRes?.message || "تعذّر تحميل جدول المدينة"}
+            </div>
           ) : (
             <>
               <div className="space-y-2">
@@ -749,14 +772,20 @@ export function RoutesTab({
               <div className="space-y-1">
                 <label className="text-xs font-bold">المدينة المقدمة للخدمة:</label>
                 <Select
-                  value={formCityId || "global"}
-                  onValueChange={(v) => setFormCityId(v === "global" ? "" : v)}
+                  value={formCityId}
+                  disabled={editingRoute?.cityId != null || effectiveCityId != null}
+                  onValueChange={(v) => {
+                    setFormCityId(v);
+                    if (formType === "VILLAGE") {
+                      setFromLoc("");
+                      setToLoc("");
+                    }
+                  }}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="اختر المدينة (أو عام للكل)" />
+                    <SelectValue placeholder="اختر المدينة" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="global">عام (لكل المدن)</SelectItem>
                     {citiesList.map((c) => (
                       <SelectItem key={c.id} value={String(c.id)}>
                         {formatCityLabel(c)}

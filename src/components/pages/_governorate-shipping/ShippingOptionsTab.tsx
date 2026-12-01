@@ -125,6 +125,7 @@ export function ShippingOptionsTab({
 
   const saveMutation = useMutation({
     mutationFn: async () => {
+      if (!formCityId) throw new Error("اختار مدينة خيار الحمولة");
       const payload: Record<string, any> = {
         shippingType: formType,
         nameAr: nameAr.trim(),
@@ -137,7 +138,7 @@ export function ShippingOptionsTab({
         extraPrice: Number(extraPrice || 0),
         sortOrder: sortOrder.trim() ? Number(sortOrder) : 0,
       };
-      if (!isCityAdmin && formCityId && formCityId !== "global") {
+      if (!isCityAdmin) {
         payload.cityId = Number(formCityId);
       }
 
@@ -396,14 +397,14 @@ export function ShippingOptionsTab({
               <div className="space-y-1">
                 <label className="text-xs font-bold">المدينة:</label>
                 <Select
-                  value={formCityId || "global"}
-                  onValueChange={(v) => setFormCityId(v === "global" ? "" : v)}
+                  value={formCityId}
+                  disabled={editingOpt?.cityId != null || effectiveCityId != null}
+                  onValueChange={setFormCityId}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="اختر المدينة (أو عام)" />
+                    <SelectValue placeholder="اختر المدينة" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="global">عام (لكل المدن)</SelectItem>
                     {citiesList.map((c) => (
                       <SelectItem key={c.id} value={String(c.id)}>
                         {formatCityLabel(c)}
