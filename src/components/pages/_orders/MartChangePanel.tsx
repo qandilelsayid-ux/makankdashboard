@@ -30,6 +30,8 @@ export default function MartChangePanel({ orderId }: { orderId: number }) {
   const endPoint = ["orders", orderId, "orderMartChange"] as const;
   const [itemId, setItemId] = useState("");
   const [replacementId, setReplacementId] = useState("");
+  const [recommendedLabel, setRecommendedLabel] = useState("");
+  const [alternatives, setAlternatives] = useState<Line[]>([]);
   const [search, setSearch] = useState("");
   const [term, setTerm] = useState("");
   const query = useQuery({
@@ -54,6 +56,7 @@ export default function MartChangePanel({ orderId }: { orderId: number }) {
       method: withdraw ? "PATCH" : "POST",
       body: withdraw ? { action: "WITHDRAW", version: view?.version } : {
         itemId: Number(itemId), replacementId: replacementId === "REMOVE" ? null : Number(replacementId),
+        alternativeIds: alternatives.map((item) => item.id),
         version: view?.version,
       },
     }),
@@ -63,6 +66,7 @@ export default function MartChangePanel({ orderId }: { orderId: number }) {
         toast.success("تم تحديث تعديل الطلب");
         if (res.data?.state === "APPLIED") window.location.reload();
         setReplacementId("");
+        setAlternatives([]);
       }
       void query.refetch();
     },
@@ -86,22 +90,44 @@ export default function MartChangePanel({ orderId }: { orderId: number }) {
         )}
         {view.canPropose && (
           <div className="grid gap-2 sm:grid-cols-2">
-            <select aria-label="الصنف الناقص" className="h-10 rounded border bg-background p-2 text-sm" value={itemId} onChange={(e) => { setItemId(e.target.value); setReplacementId(""); }}>
+            <select aria-label="الصنف الناقص" className="h-10 rounded border bg-background p-2 text-sm" value={itemId} onChange={(e) => { setItemId(e.target.value); setReplacementId(""); setAlternatives([]); }}>
               <option value="">اختار الصنف الناقص</option>
               {view.items.map((line) => <option key={line.id} value={line.id}>{nameOf(line.name)}</option>)}
             </select>
             {view.preference !== "REMOVE" && (
-              <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); setReplacementId(""); setTerm(search.trim()); }}>
+              <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); setTerm(search.trim()); }}>
                 <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ابحث عن بديل بالاسم أو الباركود" />
                 <Button type="submit" variant="outline">بحث</Button>
               </form>
             )}
-            <select aria-label="التعديل المطلوب" className="h-10 rounded border bg-background p-2 text-sm" value={replacementId} onChange={(e) => setReplacementId(e.target.value)}>
+            <select aria-label="التعديل المطلوب" className="h-10 rounded border bg-background p-2 text-sm" value={replacementId} onChange={(e) => {
+              setReplacementId(e.target.value);
+              setRecommendedLabel(e.target.selectedOptions[0]?.text ?? "");
+              setAlternatives(current => e.target.value === "REMOVE" ? [] : current.filter(item => item.id !== Number(e.target.value)));
+            }}>
               <option value="">اختار التعديل</option>
               <option value="REMOVE">حذف الصنف</option>
+              {replacementId && replacementId !== "REMOVE" &&
+                !view.products.some(product => String(product.id) === replacementId) &&
+                <option value={replacementId}>{recommendedLabel}</option>}
               {view.products.filter((product) => product.id !== view.items.find((line) => String(line.id) === itemId)?.serviceId)
                 .map((product) => <option key={product.id} value={product.id}>{nameOf(product.name)}</option>)}
             </select>
+            {replacementId && replacementId !== "REMOVE" && (
+              <div className="space-y-1">
+                <select aria-label="إضافة بديل آخر" className="h-10 w-full rounded border bg-background p-2 text-sm" value="" disabled={alternatives.length >= 2} onChange={e => {
+                  const product = view.products.find(item => item.id === Number(e.target.value));
+                  if (product) setAlternatives(current => [...current, product]);
+                }}>
+                  <option value="">إضافة بديل آخر (اختياري)</option>
+                  {view.products.filter(product => String(product.id) !== replacementId &&
+                    product.id !== view.items.find(line => String(line.id) === itemId)?.serviceId &&
+                    !alternatives.some(item => item.id === product.id))
+                    .map(product => <option key={product.id} value={product.id}>{nameOf(product.name)}</option>)}
+                </select>
+                {alternatives.map(item => <Button key={item.id} size="sm" variant="outline" onClick={() => setAlternatives(current => current.filter(product => product.id !== item.id))}>{nameOf(item.name)} ×</Button>)}
+              </div>
+            )}
             <Button disabled={!itemId || !replacementId || save.isPending} onClick={() => save.mutate(false)}>
               {view.unresolved ? "تحديث الاقتراح" : "إرسال التعديل"}
             </Button>
