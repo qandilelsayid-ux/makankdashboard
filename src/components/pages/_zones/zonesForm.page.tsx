@@ -26,10 +26,13 @@ export default function ZonesFormPage({ data }: { data?: ZonesType }) {
 						multiLang: true,
 						width: 6,
 					},
+					{
+						id: "coverage",
+						title: t("Zone coverage on the map"),
+						width: 6,
+					},
 				]}
 				inputs={inputs}
 			/>
 	);
 }
-
-  

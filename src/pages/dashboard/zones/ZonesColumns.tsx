@@ -3,28 +3,17 @@ import DateCol from "@/components/common/table/columns/date.column";
 import IconHeader from "@/components/common/table/columns/icon-header";
 import LocaleViewColumn from "@/components/common/table/columns/locale-view.column";
 import { type ColumnDef } from "@tanstack/react-table";
-import { useApiQuery } from "@/hooks/useApiQuery";
+import { useLocale, useTranslations } from "@/lib/i18n";
 
 function CityCell({ row }: { row: any }) {
+  const t = useTranslations();
+  const locale = useLocale();
   const cityObj = row.original.City || row.original.city;
-  const initialCityName = cityObj?.name?.ar || cityObj?.name?.en;
-  
-  const { data: response } = useApiQuery({
-    queryKey: ["cities-zones"],
-    endPoint: ["cities"],
-    params: { limit: 1000 },
-    enabled: !initialCityName && !!row.original.cityId
-  });
-
-  if (initialCityName) {
-    return <span>{initialCityName}</span>;
+  if (!row.original.cityId) {
+    return <span className="text-amber-700 dark:text-amber-400">{t("Assign a city")}</span>;
   }
-
-  const citiesList = response?.data?.data || response?.data || [];
-  const city = Array.isArray(citiesList) ? citiesList.find((c: any) => Number(c.id) === Number(row.original.cityId)) : null;
-  const fetchedName = city?.name?.ar || city?.name?.en;
-
-  return <span>{fetchedName || row.original.cityId || "-"}</span>;
+  const name = cityObj?.name;
+  return <span>{name?.[locale] || name?.ar || name?.en || row.original.cityId}</span>;
 }
 
 export default function ZonesColumns(): ColumnDef<Record<string, unknown>>[] {

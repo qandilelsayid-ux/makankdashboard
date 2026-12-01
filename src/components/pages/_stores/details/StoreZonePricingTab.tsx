@@ -102,6 +102,7 @@ export function StoreZonePricingTab({ storeId }: { storeId: number }) {
   };
 
   const handleSavePrices = async () => {
+    const currentByZoneId = new Map(zones.map(zone => [zone.zoneId, zone]));
     const zonePrices = Object.entries(editedPrices)
       .filter(([, val]) => val.trim() !== "" && !isNaN(Number(val)))
       .map(([zoneId, price]) => {
@@ -114,6 +115,11 @@ export function StoreZonePricingTab({ storeId }: { storeId: number }) {
               ? Number(afterVal)
               : null
         };
+      })
+      .filter(entry => {
+        const current = currentByZoneId.get(entry.zoneId);
+        return current && (entry.price !== current.price ||
+          entry.priceAfterDiscount !== (current.priceAfterDiscount ?? null));
       });
 
     if (zonePrices.length === 0) {

@@ -12,12 +12,9 @@ import { ZonesSchema } from "./zones.schema";
       }
       return count + 1; // Single input
     }, 0);
-  // `coordinates` stays in the schema (optional) since the map input was removed.
-  const schemaFields = Object.keys(schema.shape).filter((k) => k !== "coordinates");
+  const schemaFields = Object.keys(schema.shape);
   if (inputCount !== schemaFields.length) {
     throw new Error("Inputs and schema do not match");
   }
   }
 }
-
-  

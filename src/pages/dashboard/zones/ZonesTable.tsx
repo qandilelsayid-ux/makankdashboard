@@ -40,7 +40,17 @@ export default function ZonesTable({ permission }: ZonesTableProps) {
       }}
       hideCreateNew={!permission?.post}
       cardHeader={t("Zones")}
-      filters={[{ name: "name", type: "text", width: 3 }]}
+      filters={[
+        { name: "name", type: "text", width: 3 },
+        { name: "cityId", label: t("City"), type: "selectPaginated", apiUrl: ["cities"], width: 3 },
+        {
+          name: "unassigned",
+          label: t("Zone setup"),
+          type: "select",
+          options: [{ label: t("Zones without a city"), value: "true" }],
+          width: 3
+        }
+      ]}
     />
   );
 }

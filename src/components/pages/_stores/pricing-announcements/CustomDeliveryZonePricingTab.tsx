@@ -232,7 +232,7 @@ export default function CustomDeliveryZonePricingTab({ scope = "custom" }: { sco
         const rawP = editedPrices[z.zoneId];
         const rawD = editedDiscountPrices[z.zoneId];
 
-        const price = rawP !== undefined && rawP !== "" && !isNaN(Number(rawP)) ? Number(rawP) : null;
+        const price = rawP !== undefined && Number(rawP) > 0 ? Number(rawP) : null;
         const priceAfterDiscount = rawD !== undefined && rawD !== "" && !isNaN(Number(rawD)) && Number(rawD) > 0 ? Number(rawD) : null;
 
         return {
@@ -242,19 +242,24 @@ export default function CustomDeliveryZonePricingTab({ scope = "custom" }: { sco
           enabled: enabledZones[z.zoneId] !== false,
           pickupEnabled: pickupZones[z.zoneId] !== false,
         };
+      }).filter((entry, index) => {
+        const current = rawZones[index];
+        return entry.price !== (current.price ?? null) ||
+          entry.priceAfterDiscount !== (current.priceAfterDiscount ?? null) ||
+          entry.enabled !== (current.enabled !== false) ||
+          entry.pickupEnabled !== (current.pickupEnabled !== false);
       });
 
-      const defaultPriceVal =
-        defaultPriceInput !== "" && !isNaN(Number(defaultPriceInput))
-          ? Number(defaultPriceInput)
-          : null;
+      const defaultPriceVal = Number(defaultPriceInput) || 0;
+      const defaultChanged = defaultPriceVal !== serverDefaultPrice;
+      if (!zonePrices.length && !defaultChanged) return;
 
       const res = await fetchHelper({
         endPoint: ["zones", pricesEndpoint] as any,
         method: "PATCH",
         body: {
-          defaultPrice: defaultPriceVal,
-          zonePrices,
+          ...(defaultChanged && { defaultPrice: defaultPriceVal }),
+          ...(zonePrices.length > 0 && { zonePrices }),
         },
       });
 
