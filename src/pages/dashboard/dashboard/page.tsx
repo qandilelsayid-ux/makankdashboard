@@ -13,6 +13,7 @@ import {
   TableRow
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { getEffectiveStoreCommission } from "@/pages/dashboard/orders/orderCommission";
 import { useCityStore } from "@/store/cityStore";
 import CitySelector from "@/components/shared/CitySelector";
 
@@ -172,8 +173,9 @@ export default function DashboardPage() {
                 ) : (
                   orders.map((order: any) => {
                     const total = Number(order.totalPriceAfterDiscount ?? order.totalPrice ?? 0);
-                    const storeCommission = Number(order.storeCommission ?? order.store_commission ?? 0);
-                    const globalCommission = Number(order.adminCommission ?? order.globalCommission ?? order.admin_commission ?? 0);
+                    // Commission the platform really earns: what's left after it covers the discounts.
+                    const storeCommission = getEffectiveStoreCommission(order);
+                    const globalCommission = Number(order.globalCommission ?? 0);
                     const tax = Number(order.tax ?? 0);
                     const deliveryPrice = Number(order.shipping ?? order.deliveryPrice ?? order.fixedDeliveryPrice ?? 0);
 
