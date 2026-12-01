@@ -1,6 +1,7 @@
 "use client";
 
 import { fetchHelper } from "@/api/fetch";
+import ReorderProductsDialog from "@/components/pages/_stores/details/ReorderProductsDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -1562,6 +1563,10 @@ export default function MartClient() {
                   ))}
                 </SelectContent>
               </Select>
+              {/* Order of the chosen category's products in the app */}
+              {productCategoryFilter !== "ALL" && currentMart?.id && (
+                <ReorderProductsDialog storeId={Number(currentMart.id)} categoryId={Number(productCategoryFilter)} />
+              )}
             </div>
 
             {/* Products Table */}

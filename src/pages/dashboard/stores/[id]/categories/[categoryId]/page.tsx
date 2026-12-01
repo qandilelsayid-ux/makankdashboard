@@ -1,6 +1,7 @@
 import { fetchData } from "@/api/global/fetchData";
 import CustomHeader from "@/components/layouts/header/CustomHeader";
 import CategoryServicesView from "@/components/pages/_stores/details/CategoryServicesView";
+import ReorderProductsDialog from "@/components/pages/_stores/details/ReorderProductsDialog";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/lib/navigation";
 import { MoveLeft } from "lucide-react";
@@ -48,6 +49,9 @@ async function CategoryServicesPage({
           <h1 className="text-2xl font-bold tracking-tight bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
             {getName(categoryData?.data?.name)}
           </h1>
+        </div>
+        <div className="ms-auto">
+          <ReorderProductsDialog storeId={Number(storeId)} categoryId={Number(categoryId)} />
         </div>
       </div>
       <CategoryServicesView

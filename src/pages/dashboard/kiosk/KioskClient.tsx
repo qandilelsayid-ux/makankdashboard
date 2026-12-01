@@ -1,6 +1,7 @@
 "use client";
 
 import { fetchHelper } from "@/api/fetch";
+import ReorderProductsDialog from "@/components/pages/_stores/details/ReorderProductsDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -1069,6 +1070,10 @@ export default function KioskClient() {
                   ))}
                 </SelectContent>
               </Select>
+              {/* Order of the chosen category's products in the app */}
+              {productCategoryFilter !== "ALL" && currentKiosk?.id && (
+                <div className="mt-2"><ReorderProductsDialog storeId={Number(currentKiosk.id)} categoryId={Number(productCategoryFilter)} /></div>
+              )}
             </div>
           </div>
 
