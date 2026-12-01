@@ -7,6 +7,7 @@ import { getEnv } from "@/lib/env";
 import { useQuery } from "@tanstack/react-query";
 import { fetchHelper } from "@/api/fetch";
 import ResetWalletAction from "./ResetWalletAction";
+import DriverBreakAction from "./DriverBreakAction";
 
 const imgUrl = getEnv("VITE_API_URL");
 
@@ -122,6 +123,7 @@ export default function DeliveryProfileHeader({ data }: { data: DeliveryUser }) 
       <div className="flex flex-col items-end gap-2 pr-2">
         <div className="mb-1 flex flex-wrap gap-2">
           <EditDriverModal driver={data} />
+          <DriverBreakAction deliveryId={data.id} />
           <ResetWalletAction deliveryId={data.id} />
         </div>
 
