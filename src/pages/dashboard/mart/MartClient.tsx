@@ -135,6 +135,8 @@ export default function MartClient() {
   const [martLogo, setMartLogo] = useState("");
   const [martCover, setMartCover] = useState("");
   const [martPhone, setMartPhone] = useState("01000000000");
+  const [martLatitude, setMartLatitude] = useState("");
+  const [martLongitude, setMartLongitude] = useState("");
   const [martPrepTime, setMartPrepTime] = useState(10);
   const [martDeliveryMin, setMartDeliveryMin] = useState(15);
   const [martDeliveryMax, setMartDeliveryMax] = useState(25);
@@ -195,7 +197,9 @@ export default function MartClient() {
       }),
     onSuccess: (res: any) => {
       if (res.success || res.data) {
-        toast.success("تم استنساخ كتالوج مكانك مارت بنجاح إلى المدينة المحددة!");
+        toast.success(res.data?.requiresActivation
+          ? "تم نسخ الكتالوج. حدّد موقع الفرع الرئيسي وفعّل المارت من الإعدادات."
+          : "تم استنساخ كتالوج مكانك مارت إلى المدينة المحددة");
         setIsCloneDialogOpen(false);
         refetchMarts();
         if (cloneTargetCityId) {
@@ -232,6 +236,8 @@ export default function MartClient() {
       setMartLogo(currentMart.logo || "");
       setMartCover(currentMart.cover || "");
       setMartPhone(currentMart.branches?.[0]?.phone || "01000000000");
+      setMartLatitude(String(currentMart.branches?.[0]?.lat ?? ""));
+      setMartLongitude(String(currentMart.branches?.[0]?.lng ?? ""));
       setMartPrepTime(currentMart.prepTimeMinutes ?? 10);
       setMartDeliveryMin(currentMart.deliveryTimeMinMinutes ?? 15);
       setMartDeliveryMax(currentMart.deliveryTimeMaxMinutes ?? 25);
@@ -244,6 +250,8 @@ export default function MartClient() {
       setMartLogo("");
       setMartCover("");
       setMartPhone("01000000000");
+      setMartLatitude("");
+      setMartLongitude("");
       setMartPrepTime(10);
       setMartDeliveryMin(15);
       setMartDeliveryMax(25);
@@ -468,10 +476,11 @@ export default function MartClient() {
   const saveProductMutation = useMutation({
     mutationFn: (body: any) => {
       if (editingProduct) {
+        const { storeId: _storeId, ...productUpdate } = body;
         return fetchHelper({
           endPoint: `mart/admin/product/${editingProduct.id}` as any,
           method: "PATCH",
-          body,
+          body: productUpdate,
         });
       }
       return fetchHelper({
@@ -488,6 +497,10 @@ export default function MartClient() {
         refetchProds();
       } else {
         toast.error(res.message || "حدث خطأ");
+        if (res.code === 409) {
+          setIsProductDialogOpen(false);
+          refetchProds();
+        }
       }
     },
   });
@@ -961,7 +974,7 @@ export default function MartClient() {
     setProdBarcode(prod.barcode || "");
     setProdUnit(prod.unit || "قطعة");
     setProdUnitValue(prod.unitValue || "1");
-    setProdStock(String(prod.stockQuantity ?? 100));
+    setProdStock(String(prod.stockQuantity ?? 0));
     setProdMinAlert(String(prod.minAlertStock ?? 5));
     setProdCategoryId(String(prod.categoryId || ""));
     setProdAvailable(prod.available ?? true);
@@ -974,6 +987,11 @@ export default function MartClient() {
     if (!prodNameAr) return toast.error("اسم المنتج بالعربي مطلوب");
     if (!prodPrice) return toast.error("السعر مطلوب");
     if (!prodCategoryId) return toast.error("يرجى اختيار فئة المنتج");
+    const stockQuantity = Number(prodStock);
+    if (!Number.isInteger(stockQuantity) || stockQuantity < 0) {
+      return toast.error("كمية المخزون لازم تكون رقم صحيح من صفر فأكثر");
+    }
+    const stockChanged = !editingProduct || stockQuantity !== (editingProduct.stockQuantity ?? 0);
 
     saveProductMutation.mutate({
       storeId: currentMart.id,
@@ -986,7 +1004,10 @@ export default function MartClient() {
       barcode: prodBarcode || undefined,
       unit: prodUnit,
       unitValue: prodUnitValue,
-      stockQuantity: Number(prodStock) || 0,
+      ...(stockChanged && {
+        stockQuantity,
+        ...(editingProduct && { expectedStockQuantity: editingProduct.stockQuantity ?? null }),
+      }),
       minAlertStock: Number(prodMinAlert) || 5,
       available: prodAvailable,
     });
@@ -1002,6 +1023,8 @@ export default function MartClient() {
       logo: martLogo || "uploads/mart-logo.png",
       cover: martCover || "uploads/mart-cover.png",
       phone: martPhone,
+      lat: martLatitude === "" ? undefined : Number(martLatitude),
+      lng: martLongitude === "" ? undefined : Number(martLongitude),
       prepTimeMinutes: Number(martPrepTime),
       deliveryTimeMinMinutes: Number(martDeliveryMin),
       deliveryTimeMaxMinutes: Number(martDeliveryMax),
@@ -1283,6 +1306,17 @@ export default function MartClient() {
                     className="mt-1"
                   />
                 </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="text-sm font-medium">
+                  خط عرض الفرع الرئيسي
+                  <Input type="number" step="any" min={-90} max={90} value={martLatitude} onChange={(e) => setMartLatitude(e.target.value)} />
+                </label>
+                <label className="text-sm font-medium">
+                  خط طول الفرع الرئيسي
+                  <Input type="number" step="any" min={-180} max={180} value={martLongitude} onChange={(e) => setMartLongitude(e.target.value)} />
+                </label>
               </div>
 
               <div className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-zinc-800/50">

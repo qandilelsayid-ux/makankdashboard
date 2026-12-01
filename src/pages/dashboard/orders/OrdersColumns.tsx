@@ -337,7 +337,7 @@ export default function OrdersColumns(): any {
         }
         return (
           <Badge className="bg-amber-500 hover:bg-amber-600 text-white font-medium text-xs whitespace-nowrap">
-            📞 اتصال بالعميل
+            موافقة العميل
           </Badge>
         );
       }

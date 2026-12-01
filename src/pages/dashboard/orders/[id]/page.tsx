@@ -9,6 +9,7 @@ import DeliveryInfo from "@/components/pages/_orders/DeliveryInfo";
 import InvoiceCustomDeliveryInfo from "@/components/pages/_orders/InvoiceCustomDeliveryInfo";
 import NoteForDeliveryDialog from "@/components/pages/_orders/NoteForDeliveryDialog";
 import OrderItemsList from "@/components/pages/_orders/OrderItemsList";
+import MartChangePanel from "@/components/pages/_orders/MartChangePanel";
 import OrderStatusSelect from "@/components/pages/_orders/OrderStatusSelect";
 import CopyOrderButton from "@/components/pages/_orders/CopyOrderButton";
 import VerifyPaymentAction from "@/components/pages/_orders/VerifyPaymentAction";
@@ -122,6 +123,7 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
   return (
     <>
       <div className="container mx-auto py-8 max-w-6xl px-4 lg:px-6 print:hidden">
+        {!isCustomCourierOrder && <MartChangePanel orderId={Number(id)} />}
       {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
         <div>
@@ -171,7 +173,7 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
                   ? "🔄 بديل مماثل"
                   : (data as any).substitutionPreference === "REMOVE"
                   ? "❌ حذف دون اتصال"
-                  : "📞 اتصال بالعميل"}
+                  : "موافقة العميل على الاقتراح"}
               </Badge>
             )}
             {(() => {
@@ -232,11 +234,11 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
                       ? "رغبة العميل: استبدال الصنف الناقص بأقرب صنف مماثل"
                       : (data as any).substitutionPreference === "REMOVE"
                       ? "رغبة العميل: حذف الصنف الناقص تلقائياً دون اتصال"
-                      : "رغبة العميل: الاتصال هاتفياً بالعميل لاختيار البديل"}
+                      : "رغبة العميل: إرسال الاقتراح لموافقته"}
                   </div>
                   <div className="text-xs opacity-85 mt-0.5">
                     {(data as any).substitutionPreference === "SIMILAR"
-                      ? "في حال عدم توفر أي منتج بالمخزن، يتم اختيار البديل الأقرب بنفس الفئة والسعر."
+                      ? "يمكن اختيار بديل مماثل بنفس السعر أو أرخص. أي زيادة تحتاج موافقة العميل."
                       : (data as any).substitutionPreference === "REMOVE"
                       ? "في حال نفاد صنف، يتم حذفه من الفاتورة مباشرة دون إزعاج العميل."
                       : "يرجى التواصل هاتفياً مع العميل فوراً لتأكيد البديل المناسب قبل إنهاء الطلب."}
@@ -747,7 +749,7 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
                   ) : (
                     <Badge className="bg-amber-500 hover:bg-amber-600 text-white font-medium gap-1 mt-0.5">
                       <span>📞</span>
-                      <span>اتصال بالعميل</span>
+                      <span>موافقة العميل</span>
                     </Badge>
                   )}
                 </div>

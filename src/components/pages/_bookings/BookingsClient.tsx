@@ -26,6 +26,7 @@ const ACTION_KEY: Record<Action, string> = {
 };
 
 const fmt = (v?: string) => (v ? new Date(v).toLocaleString() : "-");
+const awaitingReceipt = (booking: any) => Boolean(booking.paymentHoldExpiresAt && !booking.receiptImage);
 
 function StatusBadge({ value }: { value: string }) {
   const t = useTranslations();
@@ -56,7 +57,8 @@ export default function BookingsClient() {
         params: {
           page,
           limit: 15,
-          status: status === "ALL" ? undefined : status,
+          status: status === "ALL" || status === "REFUND_DUE" ? undefined : status,
+          paymentStatus: status === "REFUND_DUE" ? status : undefined,
           search: search.trim() || undefined,
           fromDate: fromDate || undefined,
           toDate: toDate || undefined,
@@ -115,7 +117,13 @@ export default function BookingsClient() {
 
   const actionsFor = (b: any): Action[] => {
     const out: Action[] = [];
-    if (b.status === "PENDING") out.push("approve", "reject", "cancel");
+    if (b.status === "PENDING") {
+      if (!awaitingReceipt(b)) {
+        if (new Date(b.Slot?.startAt).getTime() > Date.now()) out.push("approve");
+        out.push("reject");
+      }
+      out.push("cancel");
+    }
     if (b.status === "CONFIRMED") out.push("complete", "cancel");
     if (b.paymentStatus === "REFUND_DUE") out.push("refunded");
     return out;
@@ -128,7 +136,7 @@ export default function BookingsClient() {
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap gap-2">
-          {["ALL", ...BOOKING_STATUSES].map(s => (
+          {["ALL", ...BOOKING_STATUSES, "REFUND_DUE"].map(s => (
             <Button key={s} size="sm" variant={status === s ? "default" : "outline"} onClick={() => { setStatus(s); setPage(1); }}>
               {s === "ALL" ? t("All") : t(s)}
             </Button>
@@ -175,7 +183,11 @@ export default function BookingsClient() {
                 <TableCell>{fmt(b.Slot?.startAt)}</TableCell>
                 <TableCell>{b.totalAmount}</TableCell>
                 <TableCell><StatusBadge value={b.status} /></TableCell>
-                <TableCell><StatusBadge value={b.paymentStatus} /></TableCell>
+                <TableCell>
+                  {awaitingReceipt(b)
+                    ? <Badge variant="outline">{locale === "ar" ? "الإيصال غير مرفق" : "Receipt not uploaded"}</Badge>
+                    : <StatusBadge value={b.paymentStatus} />}
+                </TableCell>
                 <TableCell>
                   <Button size="icon" variant="ghost" onClick={() => setOpenId(b.id)}>
                     <Eye className="h-4 w-4" />
@@ -207,7 +219,9 @@ export default function BookingsClient() {
             <div className="space-y-4 text-sm">
               <div className="flex gap-2">
                 <StatusBadge value={detail.status} />
-                <StatusBadge value={detail.paymentStatus} />
+                {awaitingReceipt(detail)
+                  ? <Badge variant="outline">{locale === "ar" ? "الإيصال غير مرفق" : "Receipt not uploaded"}</Badge>
+                  : <StatusBadge value={detail.paymentStatus} />}
                 {detail.paymentStatus === "REFUND_DUE" && <Badge variant="destructive">{t("Refund due: send the money back manually, then mark it refunded")}</Badge>}
               </div>
               <div className="grid grid-cols-2 gap-3">

@@ -55,18 +55,41 @@ interface OrdersTabProps {
   effectiveCityId: number | null;
 }
 
+const defaultShippingSteps: Record<ShippingOrderStatus, ShippingOrderStatus[]> = {
+  PENDING: ["CANCELLED"],
+  ASSIGNED: ["PICKED_UP", "CANCELLED"],
+  PICKED_UP: ["IN_TRANSIT", "CANCELLED"],
+  IN_TRANSIT: ["DELIVERED", "CANCELLED"],
+  DELIVERED: [],
+  CANCELLED: [],
+};
+
+function canAssignDriver(order: ShippingOrder) {
+  return order.canAssignDriver ?? (order.status === "PENDING" || order.status === "ASSIGNED");
+}
+
+const cashStatusLabels = {
+  DUE: "بانتظار التحصيل",
+  COLLECTED: "تم التحصيل • بانتظار التسوية",
+  REMITTED: "تم توريد المبلغ",
+  REFUNDED: "تم رد المبلغ",
+};
+
 export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [shippingTypeFilter, setShippingTypeFilter] = useState<string>("ALL");
   const [deliveryModeFilter, setDeliveryModeFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [page] = useState<number>(1);
+  const [cashFilter, setCashFilter] = useState("ALL");
+  const [pageSelection, setPageSelection] = useState({ cityId: effectiveCityId, page: 1 });
+  const page = pageSelection.cityId === effectiveCityId ? pageSelection.page : 1;
+  const setPage = (next: number) => setPageSelection({ cityId: effectiveCityId, page: next });
 
   const [selectedOrder, setSelectedOrder] = useState<ShippingOrder | null>(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [isAssignDriverOpen, setIsAssignDriverOpen] = useState(false);
-  const [assigningOrderId, setAssigningOrderId] = useState<number | null>(null);
+  const [assigningOrder, setAssigningOrder] = useState<ShippingOrder | null>(null);
   const [driverSearch, setDriverSearch] = useState("");
 
   const {
@@ -80,6 +103,7 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
       statusFilter,
       shippingTypeFilter,
       deliveryModeFilter,
+      cashFilter,
       searchQuery,
       effectiveCityId,
     ],
@@ -91,6 +115,7 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
       if (statusFilter !== "ALL") params.status = statusFilter;
       if (shippingTypeFilter !== "ALL") params.shippingType = shippingTypeFilter;
       if (deliveryModeFilter !== "ALL") params.deliveryMode = deliveryModeFilter;
+      if (cashFilter !== "ALL") params.cashStatus = cashFilter;
       if (searchQuery.trim()) params.search = searchQuery.trim();
       if (effectiveCityId) params.cityId = String(effectiveCityId);
 
@@ -101,6 +126,8 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
       });
     },
   });
+  const pages = (ordersResponse as { pages?: number } | undefined)?.pages ?? 1;
+  const totalOrders = (ordersResponse as { total?: number } | undefined)?.total;
 
   const ordersList: ShippingOrder[] = useMemo(
     () => (Array.isArray(ordersResponse?.data) ? ordersResponse.data : []),
@@ -108,11 +135,12 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
   );
 
   const { data: driversResponse } = useQuery({
-    queryKey: ["governorateShippingDrivers"],
+    queryKey: ["governorateShippingDrivers", assigningOrder?.cityId],
     queryFn: async () =>
       fetchHelper({
         endPoint: ["governorateShipping", "govShippingAdmin", "govShippingDrivers"],
         method: "GET",
+        params: { cityId: assigningOrder?.cityId ?? undefined },
       }),
     enabled: isAssignDriverOpen,
   });
@@ -130,12 +158,24 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
     );
   }, [driversList, driverSearch]);
 
+  const allowedStatuses = selectedOrder
+    ? selectedOrder.allowedStatuses ?? defaultShippingSteps[selectedOrder.status]
+    : [];
+
+  const refreshOrders = () => {
+    setIsDetailsOpen(false);
+    setSelectedOrder(null);
+    setIsAssignDriverOpen(false);
+    setAssigningOrder(null);
+    queryClient.invalidateQueries({ queryKey: ["governorateShippingOrders"] });
+  };
+
   const assignDriverMutation = useMutation({
     mutationFn: async ({
-      orderId,
+      order,
       driverId,
     }: {
-      orderId: number;
+      order: ShippingOrder;
       driverId: number;
     }) =>
       fetchHelper({
@@ -143,58 +183,90 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
           "governorateShipping",
           "govShippingAdmin",
           "govShippingOrders",
-          orderId,
+          order.id,
           "govShippingAssignDriver",
         ],
         method: "PATCH",
-        body: { driverId },
+        body: {
+          driverId,
+          expectedUpdatedAt: order.allowedStatuses ? order.updatedAt : undefined,
+        },
       }),
     onSuccess: (res: any) => {
       if (res?.success === false) {
         toast.error(res?.message || "فشل تعيين المندوب");
+        if (res.code === 409) refreshOrders();
         return;
       }
       toast.success("تم تعيين المندوب بنجاح للشحنة");
-      setIsAssignDriverOpen(false);
-      setAssigningOrderId(null);
-      queryClient.invalidateQueries({ queryKey: ["governorateShippingOrders"] });
+      refreshOrders();
     },
     onError: (err: any) => toast.error(err?.message || "فشل تعيين المندوب"),
   });
 
   const updateStatusMutation = useMutation({
     mutationFn: async ({
-      orderId,
+      order,
       status,
       cancellationReason,
+      cashReceived,
     }: {
-      orderId: number;
+      order: ShippingOrder;
       status: ShippingOrderStatus;
       cancellationReason?: string;
+      cashReceived?: boolean;
     }) =>
       fetchHelper({
         endPoint: [
           "governorateShipping",
           "govShippingAdmin",
           "govShippingOrders",
-          orderId,
+          order.id,
           "govShippingStatus",
         ],
         method: "PATCH",
-        body: { status, cancellationReason },
+        body: {
+          status,
+          cancellationReason,
+          cashReceived,
+          expectedUpdatedAt: order.allowedStatuses ? order.updatedAt : undefined,
+        },
       }),
     onSuccess: (res: any) => {
       if (res?.success === false) {
         toast.error(res?.message || "فشل تحديث الحالة");
+        if (res.code === 409) refreshOrders();
         return;
       }
       toast.success("تم تحديث حالة الشحنة بنجاح");
-      setIsDetailsOpen(false);
-      setSelectedOrder(null);
-      queryClient.invalidateQueries({ queryKey: ["governorateShippingOrders"] });
+      refreshOrders();
     },
     onError: (err: any) => toast.error(err?.message || "فشل تحديث الحالة"),
   });
+
+  const settleCash = useMutation({
+    mutationFn: ({ order, reference }: { order: ShippingOrder; reference: string }) =>
+      fetchHelper({
+        endPoint: ["governorateShipping", "govShippingAdmin", "govShippingOrders", order.id, "govShippingSettleCash"],
+        method: "PATCH",
+        body: { reference, expectedUpdatedAt: order.updatedAt },
+      }),
+    onSuccess: (res) => {
+      if (res.success === false) {
+        toast.error(res.message || "تعذر تسجيل التسوية");
+        if (res.code === 409) refreshOrders();
+        return;
+      }
+      toast.success("تم تسجيل التسوية");
+      refreshOrders();
+    },
+  });
+
+  function confirmStep(order: ShippingOrder, status: ShippingOrderStatus) {
+    const needsCash = order.cashCollectionStep === status;
+    if (needsCash && !window.confirm(`هل تم تحصيل ${order.deliveryPrice} ج.م نقدًا؟`)) return;
+    updateStatusMutation.mutate({ order, status, cashReceived: needsCash || undefined });
+  }
 
   return (
     <div className="space-y-6">
@@ -207,12 +279,12 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
               <Input
                 placeholder="ابحث برقم الشحنة، اسم الراسل/المستلم، المركز أو القرية..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
                 className="pr-9"
               />
             </div>
 
-            <Select value={shippingTypeFilter} onValueChange={setShippingTypeFilter}>
+            <Select value={shippingTypeFilter} onValueChange={(value) => { setShippingTypeFilter(value); setPage(1); }}>
               <SelectTrigger className="w-[170px]">
                 <SelectValue placeholder="نوع الشحن" />
               </SelectTrigger>
@@ -223,7 +295,7 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
               </SelectContent>
             </Select>
 
-            <Select value={deliveryModeFilter} onValueChange={setDeliveryModeFilter}>
+            <Select value={deliveryModeFilter} onValueChange={(value) => { setDeliveryModeFilter(value); setPage(1); }}>
               <SelectTrigger className="w-[165px]">
                 <SelectValue placeholder="نظام التوصيل" />
               </SelectTrigger>
@@ -234,7 +306,7 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
               </SelectContent>
             </Select>
 
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <Select value={statusFilter} onValueChange={(value) => { setStatusFilter(value); setPage(1); }}>
               <SelectTrigger className="w-[170px]">
                 <SelectValue placeholder="تصفية بالحالة" />
               </SelectTrigger>
@@ -246,6 +318,15 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                 <SelectItem value="IN_TRANSIT">جاري التوصيل</SelectItem>
                 <SelectItem value="DELIVERED">تم التسليم</SelectItem>
                 <SelectItem value="CANCELLED">ملغي</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={cashFilter} onValueChange={(value) => { setCashFilter(value); setPage(1); }}>
+              <SelectTrigger className="w-[185px]"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">كل حالات التحصيل</SelectItem>
+                {Object.entries(cashStatusLabels).map(([key, label]) => (
+                  <SelectItem key={key} value={key}>{label}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -269,7 +350,7 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
           <CardTitle className="text-base flex items-center justify-between">
             <span>قائمة طلبات الشحن (محافظات وقرى)</span>
             <span className="text-xs text-muted-foreground font-normal">
-              إجمالي: {ordersList.length} شحنة
+              إجمالي: {totalOrders ?? ordersList.length} شحنة
             </span>
           </CardTitle>
         </CardHeader>
@@ -410,6 +491,7 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                               ? "كاش عند الاستلام"
                               : "كاش عند التسليم"}
                           </span>
+                          {order.cashStatus && <Badge variant="outline">{cashStatusLabels[order.cashStatus]}</Badge>}
                         </TableCell>
 
                         <TableCell>
@@ -425,20 +507,20 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                                 </div>
                               </div>
                             </div>
-                          ) : (
+                          ) : canAssignDriver(order) ? (
                             <Button
                               size="sm"
                               variant="outline"
                               className="h-7 text-xs border-dashed gap-1 text-primary border-primary/40 hover:bg-primary/10"
                               onClick={() => {
-                                setAssigningOrderId(order.id);
+                                setAssigningOrder(order);
                                 setIsAssignDriverOpen(true);
                               }}
                             >
                               <User className="w-3.5 h-3.5" />
                               <span>تعيين مندوب</span>
                             </Button>
-                          )}
+                          ) : "—"}
                         </TableCell>
 
                         <TableCell>
@@ -469,6 +551,13 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                   })}
                 </TableBody>
               </Table>
+            </div>
+          )}
+          {(pages > 1 || page > 1) && (
+            <div className="flex justify-end items-center gap-2 pt-3">
+              <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>السابق</Button>
+              <span>{page} / {Math.max(pages, 1)}</span>
+              <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>التالي</Button>
             </div>
           )}
         </CardContent>
@@ -636,6 +725,33 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                         ? "كاش عند الاستلام (من الراسل)"
                         : "كاش عند التسليم (من المستلم)"}
                     </div>
+                    {selectedOrder.cashStatus && (
+                      <div className="mt-2 space-y-1 text-xs">
+                        <div>{cashStatusLabels[selectedOrder.cashStatus]}</div>
+                        {selectedOrder.cashCollectedPiastres != null && (
+                          <div>المبلغ المحصل {(selectedOrder.cashCollectedPiastres / 100).toFixed(2)} ج.م</div>
+                        )}
+                        {selectedOrder.cashCollectedAt && (
+                          <div>التحصيل {new Date(selectedOrder.cashCollectedAt).toLocaleString("ar-EG")} · حساب #{selectedOrder.cashCollectedById}</div>
+                        )}
+                        {selectedOrder.cashSettlementReference && (
+                          <div>مرجع التسوية {selectedOrder.cashSettlementReference}</div>
+                        )}
+                        {selectedOrder.cashSettledAt && (
+                          <div>التسوية {new Date(selectedOrder.cashSettledAt).toLocaleString("ar-EG")} · حساب #{selectedOrder.cashSettledById}</div>
+                        )}
+                        {selectedOrder.cashStatus === "COLLECTED" && ["DELIVERED", "CANCELLED"].includes(selectedOrder.status) && (
+                          <Button variant="outline" size="sm" disabled={settleCash.isPending} onClick={() => {
+                            const refund = selectedOrder.status === "CANCELLED";
+                            const reference = window.prompt(refund ? "بعد رد المبلغ، اكتب مرجع عملية الرد" : "بعد استلام الكاش، اكتب مرجع التوريد")?.trim();
+                            if (reference) settleCash.mutate({ order: selectedOrder, reference });
+                          }}>{selectedOrder.status === "CANCELLED" ? "تسجيل رد المبلغ" : "تسجيل التوريد"}</Button>
+                        )}
+                      </div>
+                    )}
+                    {selectedOrder.cashTrackingRequired === false && selectedOrder.deliveryPrice > 0 && (
+                      <div className="mt-2 text-xs text-muted-foreground">شحنة سابقة لسجل التحصيل</div>
+                    )}
                   </div>
 
                   <div className="p-3 rounded-lg border flex items-center justify-between">
@@ -653,46 +769,44 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                       )}
                     </div>
 
-                    <Button
+                    {canAssignDriver(selectedOrder) && <Button
                       size="sm"
                       variant="outline"
                       className="text-xs"
+                      disabled={updateStatusMutation.isPending}
                       onClick={() => {
-                        setAssigningOrderId(selectedOrder.id);
+                        setAssigningOrder(selectedOrder);
                         setIsAssignDriverOpen(true);
                       }}
                     >
                       {selectedOrder.DeliveryBoy ? "تغيير" : "تعيين مندوب"}
-                    </Button>
+                    </Button>}
                   </div>
                 </div>
 
-                <div className="pt-2 border-t">
+                {allowedStatuses.length > 0 && <div className="pt-2 border-t">
                   <div className="text-xs font-bold mb-2">تحديث حالة الشحنة:</div>
                   <div className="flex flex-wrap gap-2">
-                    {selectedOrder.status !== "PICKED_UP" && (
+                    {allowedStatuses.includes("PICKED_UP") && (
                       <Button
                         size="sm"
                         variant="outline"
                         className="text-xs"
-                        onClick={() =>
-                          updateStatusMutation.mutate({
-                            orderId: selectedOrder.id,
-                            status: "PICKED_UP",
-                          })
-                        }
+                        disabled={updateStatusMutation.isPending || assignDriverMutation.isPending}
+                        onClick={() => confirmStep(selectedOrder, "PICKED_UP")}
                       >
                         تأكيد الاستلام
                       </Button>
                     )}
-                    {selectedOrder.status !== "IN_TRANSIT" && (
+                    {allowedStatuses.includes("IN_TRANSIT") && (
                       <Button
                         size="sm"
                         variant="outline"
                         className="text-xs"
+                        disabled={updateStatusMutation.isPending || assignDriverMutation.isPending}
                         onClick={() =>
                           updateStatusMutation.mutate({
-                            orderId: selectedOrder.id,
+                            order: selectedOrder,
                             status: "IN_TRANSIT",
                           })
                         }
@@ -700,30 +814,27 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                         جاري التوصيل
                       </Button>
                     )}
-                    {selectedOrder.status !== "DELIVERED" && (
+                    {allowedStatuses.includes("DELIVERED") && (
                       <Button
                         size="sm"
                         className="text-xs bg-emerald-600 hover:bg-emerald-700"
-                        onClick={() =>
-                          updateStatusMutation.mutate({
-                            orderId: selectedOrder.id,
-                            status: "DELIVERED",
-                          })
-                        }
+                        disabled={updateStatusMutation.isPending || assignDriverMutation.isPending}
+                        onClick={() => confirmStep(selectedOrder, "DELIVERED")}
                       >
                         تأكيد التسليم
                       </Button>
                     )}
-                    {selectedOrder.status !== "CANCELLED" && (
+                    {allowedStatuses.includes("CANCELLED") && (
                       <Button
                         size="sm"
                         variant="destructive"
                         className="text-xs"
+                        disabled={updateStatusMutation.isPending || assignDriverMutation.isPending}
                         onClick={() => {
                           const reason = prompt("يرجى كتابة سبب الإلغاء:");
                           if (reason !== null) {
                             updateStatusMutation.mutate({
-                              orderId: selectedOrder.id,
+                              order: selectedOrder,
                               status: "CANCELLED",
                               cancellationReason: reason,
                             });
@@ -734,7 +845,7 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                       </Button>
                     )}
                   </div>
-                </div>
+                </div>}
               </div>
             </>
           )}
@@ -782,9 +893,9 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                       className="h-7 text-xs"
                       disabled={assignDriverMutation.isPending}
                       onClick={() => {
-                        if (assigningOrderId) {
+                        if (assigningOrder) {
                           assignDriverMutation.mutate({
-                            orderId: assigningOrderId,
+                            order: assigningOrder,
                             driverId: driver.id,
                           });
                         }
