@@ -82,6 +82,8 @@ export default function KioskClient() {
   const [kioskLogo, setKioskLogo] = useState("");
   const [kioskCover, setKioskCover] = useState("");
   const [kioskPhone, setKioskPhone] = useState("01000000000");
+  const [kioskLatitude, setKioskLatitude] = useState("");
+  const [kioskLongitude, setKioskLongitude] = useState("");
   const [prepTime, setPrepTime] = useState("15");
   const [minDeliveryTime, setMinDeliveryTime] = useState("15");
   const [maxDeliveryTime, setMaxDeliveryTime] = useState("30");
@@ -152,7 +154,9 @@ export default function KioskClient() {
       }),
     onSuccess: (res: any) => {
       if (res.success || res.data) {
-        toast.success("تم استنساخ كتالوج الكشك بنجاح إلى المدينة المحددة!");
+        toast.success(res.data?.requiresActivation
+          ? "تم نسخ الكتالوج. حدّد موقع الفرع الرئيسي وفعّل الكشك من الإعدادات."
+          : "تم استنساخ كتالوج الكشك إلى المدينة المحددة");
         setIsCloneDialogOpen(false);
         refetchKiosks();
         refetchAllKiosks();
@@ -184,6 +188,10 @@ export default function KioskClient() {
 
   // Sync Form when currentKiosk loads
   useEffect(() => {
+    const branch = currentKiosk?.branches?.find((item: { isMainBranch?: boolean }) => item.isMainBranch)
+      ?? currentKiosk?.branches?.[0];
+    setKioskLatitude(String(branch?.lat ?? ""));
+    setKioskLongitude(String(branch?.lng ?? ""));
     if (currentKiosk) {
       const name = typeof currentKiosk.name === "object" ? currentKiosk.name : {};
       setKioskNameAr(name.ar || "كشك مكانك");
@@ -194,9 +202,7 @@ export default function KioskClient() {
       setMinDeliveryTime(String(currentKiosk.deliveryTimeMinMinutes || 15));
       setMaxDeliveryTime(String(currentKiosk.deliveryTimeMaxMinutes || 30));
       setIsKioskActive(!currentKiosk.isBlocked);
-      if (currentKiosk.branches?.[0]?.phone) {
-        setKioskPhone(currentKiosk.branches[0].phone);
-      }
+      setKioskPhone(branch?.phone ?? "01000000000");
     }
   }, [currentKiosk]);
 
@@ -436,6 +442,8 @@ export default function KioskClient() {
       logo: kioskLogo || "uploads/kiosk-default.png",
       cover: kioskCover || "uploads/kiosk-cover.png",
       phone: kioskPhone,
+      lat: kioskLatitude === "" ? undefined : Number(kioskLatitude),
+      lng: kioskLongitude === "" ? undefined : Number(kioskLongitude),
       prepTimeMinutes: Number(prepTime) || 15,
       deliveryTimeMinMinutes: Number(minDeliveryTime) || 15,
       deliveryTimeMaxMinutes: Number(maxDeliveryTime) || 30,
@@ -782,6 +790,17 @@ export default function KioskClient() {
                   onChange={(e) => setKioskPhone(e.target.value)}
                   placeholder="01000000000"
                 />
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="text-sm font-medium">
+                  خط عرض الفرع الرئيسي
+                  <Input type="number" step="any" min={-90} max={90} value={kioskLatitude} onChange={(e) => setKioskLatitude(e.target.value)} />
+                </label>
+                <label className="text-sm font-medium">
+                  خط طول الفرع الرئيسي
+                  <Input type="number" step="any" min={-180} max={180} value={kioskLongitude} onChange={(e) => setKioskLongitude(e.target.value)} />
+                </label>
               </div>
 
               <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg border">

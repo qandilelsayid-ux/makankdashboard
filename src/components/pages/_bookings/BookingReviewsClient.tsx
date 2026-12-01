@@ -9,25 +9,29 @@ import { useLocale, useTranslations } from "@/lib/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { isOk, loc, rowsOf } from "./booking-utils";
+import { isOk, loc, paginationOf, rowsOf } from "./booking-utils";
 
-// The API has no admin list of reviews, so reviews are read per place from the
-// customer endpoint. Hide / show use /booking-reviews/:id/hide|show.
 export default function BookingReviewsClient() {
   const t = useTranslations();
   const locale = useLocale();
   const queryClient = useQueryClient();
   const [placeId, setPlaceId] = useState("");
+  const [page, setPage] = useState(1);
 
   const places = useQuery({
     queryKey: ["bookingPlacesPick"],
     queryFn: () => fetchHelper({ endPoint: ["bookingPlaces"], params: { limit: 100 }, isLocalized: false })
   });
   const reviews = useQuery({
-    queryKey: ["booking", "reviews", placeId],
+    queryKey: ["booking", "reviews", placeId, page],
     enabled: !!placeId,
-    queryFn: () => fetchHelper({ endPoint: ["bookings", "places", Number(placeId), "reviews" as any], params: { limit: 50 }, isLocalized: false })
+    queryFn: () => fetchHelper({
+      endPoint: ["bookingReviews", "bookingReviewPlaces", Number(placeId)],
+      params: { page, limit: 20 },
+      isLocalized: false,
+    })
   });
+  const pagination = paginationOf(reviews.data);
 
   const toggle = useMutation({
     mutationFn: ({ id, action }: { id: number; action: "hide" | "show" }) =>
@@ -46,7 +50,7 @@ export default function BookingReviewsClient() {
       <CardContent className="space-y-4">
         <div className="max-w-sm space-y-1">
           <label className="text-xs text-muted-foreground">{t("Place")}</label>
-          <Select value={placeId} onValueChange={setPlaceId}>
+          <Select value={placeId} onValueChange={(id) => { setPlaceId(id); setPage(1); }}>
             <SelectTrigger><SelectValue placeholder="-" /></SelectTrigger>
             <SelectContent>
               {rowsOf(places.data).map((p: any) => (
@@ -57,6 +61,10 @@ export default function BookingReviewsClient() {
         </div>
         {!placeId ? (
           <p className="py-6 text-center text-sm text-muted-foreground">{t("Choose a filter to see the list")}</p>
+        ) : reviews.isLoading ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">{t("Loading")}</p>
+        ) : !isOk(reviews.data) ? (
+          <p className="py-6 text-center text-sm text-destructive">{reviews.data?.message || t("Something went wrong")}</p>
         ) : (
           <Table>
             <TableHeader>
@@ -71,15 +79,22 @@ export default function BookingReviewsClient() {
                   <TableCell>{r.comment ?? "-"}</TableCell>
                   <TableCell className="space-x-1 text-end">
                     {r.isHidden ? (
-                      <Button size="sm" variant="outline" onClick={() => toggle.mutate({ id: r.id, action: "show" })}>{t("Show")}</Button>
+                      <Button size="sm" variant="outline" disabled={toggle.isPending} onClick={() => toggle.mutate({ id: r.id, action: "show" })}>{t("Show")}</Button>
                     ) : (
-                      <Button size="sm" variant="outline" onClick={() => toggle.mutate({ id: r.id, action: "hide" })}>{t("Hide")}</Button>
+                      <Button size="sm" variant="outline" disabled={toggle.isPending} onClick={() => toggle.mutate({ id: r.id, action: "hide" })}>{t("Hide")}</Button>
                     )}
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
+        )}
+        {pagination && pagination.totalPages > 1 && (
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="outline" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>{t("Previous")}</Button>
+            <span className="text-sm text-muted-foreground">{page} / {pagination.totalPages}</span>
+            <Button variant="outline" disabled={page >= pagination.totalPages} onClick={() => setPage(p => p + 1)}>{t("Next")}</Button>
+          </div>
         )}
       </CardContent>
     </Card>

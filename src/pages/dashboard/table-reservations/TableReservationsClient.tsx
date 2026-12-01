@@ -169,6 +169,16 @@ export default function TableReservationsClient() {
       return res;
     },
     onSuccess: (res, vars) => {
+      if (!res.success) {
+        toast.error(res.message || "حدث خطأ أثناء تحديث حالة الحجز");
+        if (res.code === 409) {
+          setConfirmStatusModal(null);
+          setIsDetailsOpen(false);
+          queryClient.invalidateQueries({ queryKey: ["tableReservationsAdmin"] });
+          queryClient.invalidateQueries({ queryKey: ["tableReservationsPendingCount"] });
+        }
+        return;
+      }
       toast.success(
         vars.status === "CONFIRMED"
           ? "تم تأكيد الحجز بنجاح"
