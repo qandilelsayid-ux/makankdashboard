@@ -4,6 +4,7 @@ import CustomHeader from "@/components/layouts/header/CustomHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import {
   Table,
   TableBody,
@@ -13,13 +14,14 @@ import {
   TableRow
 } from "@/components/ui/table";
 import { Link } from "@/lib/navigation";
-import { AlertCircle, Clock, LogIn, LogOut, PencilLine, UserRound, CheckCircle2, XCircle } from "lucide-react";
+import { AlertCircle, Clock, LogIn, LogOut, PencilLine, Search, UserRound, CheckCircle2, XCircle } from "lucide-react";
 import { getLocale, getTranslations } from "@/lib/i18n";
 
 type LogsPageSearchParams = {
   page?: string;
   limit?: string;
   action?: string;
+  search?: string;
 };
 
 type ActivityLogRecord = {
@@ -101,14 +103,14 @@ function getActionPresentation(action?: string | null) {
     };
   }
 
-  if (normalizedAction.includes("REJECTED")) {
+  if (normalizedAction.includes("REJECTED") || normalizedAction.includes("CANCELLED") || normalizedAction.includes("UNASSIGNED")) {
     return {
       icon: XCircle,
       variant: "destructive" as const
     };
   }
 
-  if (normalizedAction.includes("ACCEPTED") || normalizedAction.includes("READY")) {
+  if (normalizedAction.includes("ACCEPTED") || normalizedAction.includes("READY") || normalizedAction.includes("ASSIGNED")) {
     return {
       icon: CheckCircle2,
       variant: "success" as const
@@ -156,13 +158,16 @@ function getTimeLabel(log: ActivityLogRecord, locale: string) {
   return date.toLocaleString(locale === "ar" ? "ar-EG" : "en-US");
 }
 
-function getActionFilterUrl(action: string | null, limit?: string) {
+function getActionFilterUrl(action: string | null, limit?: string, search?: string) {
   const params = new URLSearchParams();
   params.set("page", "1");
   params.set("limit", limit || "10");
 
   if (action) {
     params.set("action", action);
+  }
+  if (search) {
+    params.set("search", search);
   }
 
   return `?${params.toString()}`;
@@ -189,15 +194,28 @@ export default async function ActivityLogsPage({
   })?.pagination;
   const total = pagination?.total ?? response?.total ?? logs.length;
   const activeAction = normalizeAction(resolvedSearchParams?.action);
+  const currentSearch = resolvedSearchParams?.search ?? "";
   const actionFilters = [
     { label: t("All") || "الكل", value: null },
-    { label: t("LOGIN") || "LOGIN", value: "LOGIN" },
-    { label: t("LOGOUT") || "LOGOUT", value: "LOGOUT" },
-    { label: t("ORDER_ACCEPTED") || t("Order Accepted") || "Order Accepted", value: "ORDER_ACCEPTED" },
-    { label: t("ORDER_REJECTED") || t("Order Rejected") || "Order Rejected", value: "ORDER_REJECTED" },
-    { label: t("ORDER_READY") || t("Order Ready") || "Order Ready", value: "ORDER_READY" },
-    { label: t("SERVICE_PRICE_UPDATED") || t("Price Updated") || "Price Updated", value: "SERVICE_PRICE_UPDATED" },
-    { label: t("SERVICE_UPDATED") || t("Product Updated") || "Product Updated", value: "SERVICE_UPDATED" }
+    { label: t("ORDER_ASSIGNED"), value: "ORDER_ASSIGNED" },
+    { label: t("ORDER_UNASSIGNED"), value: "ORDER_UNASSIGNED" },
+    { label: t("ORDER_STATUS_CHANGED"), value: "ORDER_STATUS_CHANGED" },
+    { label: t("ORDER_CANCELLED"), value: "ORDER_CANCELLED" },
+    { label: t("ORDER_REJECTED"), value: "ORDER_REJECTED" },
+    { label: t("ORDER_DRIVER_ACCEPTED"), value: "ORDER_DRIVER_ACCEPTED" },
+    { label: t("ORDER_DRIVER_REJECTED"), value: "ORDER_DRIVER_REJECTED" },
+    { label: t("DRIVER_BREAK_STARTED"), value: "DRIVER_BREAK_STARTED" },
+    { label: t("DRIVER_BREAK_ENDED"), value: "DRIVER_BREAK_ENDED" },
+    { label: t("AFK_BREAK"), value: "AFK_BREAK" },
+    { label: t("SHIPPING_ASSIGNED"), value: "SHIPPING_ASSIGNED" },
+    { label: t("SHIPPING_STATUS_CHANGED"), value: "SHIPPING_STATUS_CHANGED" },
+    { label: t("SHIPPING_CANCELLED"), value: "SHIPPING_CANCELLED" },
+    { label: t("ORDER_ACCEPTED"), value: "ORDER_ACCEPTED" },
+    { label: t("ORDER_READY"), value: "ORDER_READY" },
+    { label: t("LOGIN"), value: "LOGIN" },
+    { label: t("LOGOUT"), value: "LOGOUT" },
+    { label: t("SERVICE_PRICE_UPDATED"), value: "SERVICE_PRICE_UPDATED" },
+    { label: t("SERVICE_UPDATED"), value: "SERVICE_UPDATED" }
   ];
 
   return (
@@ -231,6 +249,27 @@ export default async function ActivityLogsPage({
                 {t("total")}: {total}
               </Badge>
             </div>
+            <form method="GET" className="flex flex-wrap items-center gap-2 pt-2">
+              {resolvedSearchParams?.action ? (
+                <input type="hidden" name="action" value={resolvedSearchParams.action} />
+              ) : null}
+              <input type="hidden" name="page" value="1" />
+              {resolvedSearchParams?.limit ? (
+                <input type="hidden" name="limit" value={resolvedSearchParams.limit} />
+              ) : null}
+              <div className="relative flex-1 min-w-[220px] max-w-sm">
+                <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  name="search"
+                  defaultValue={currentSearch}
+                  placeholder={t("searchLogsPlaceholder")}
+                  className="ps-9"
+                />
+              </div>
+              <Button type="submit" size="sm" variant="secondary">
+                {t("Search") || "بحث"}
+              </Button>
+            </form>
             <div className="flex flex-wrap gap-2 pt-2">
               {actionFilters.map(filter => {
                 const isActive = filter.value ? activeAction === filter.value : !resolvedSearchParams?.action;
@@ -242,7 +281,7 @@ export default async function ActivityLogsPage({
                     size="sm"
                     variant={isActive ? "default" : "outline"}
                   >
-                    <Link href={getActionFilterUrl(filter.value, resolvedSearchParams?.limit)}>
+                    <Link href={getActionFilterUrl(filter.value, resolvedSearchParams?.limit, currentSearch)}>
                       {filter.label}
                     </Link>
                   </Button>
