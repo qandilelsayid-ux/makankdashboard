@@ -366,6 +366,7 @@ export default function FinancialOverviewPage() {
                     <h3 className="text-2xl font-bold text-sky-900 dark:text-sky-100 mt-1">
                       {formatMoney(commission.storeCommission, locale)}
                     </h3>
+                    <p className="text-xs text-muted-foreground mt-1">إجمالي العمولة المضافة على أسعار المنيو، وجزء منها بيغطي خصومات المتاجر. ربحك الفعلي منها داخل في الصافي اللي فوق.</p>
                   </div>
                 )}
               </CardContent>

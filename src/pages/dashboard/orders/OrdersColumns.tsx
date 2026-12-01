@@ -12,6 +12,7 @@ import AdminNoteDialog from "@/components/pages/_orders/AdminNoteDialog";
 import { Badge } from "@/components/ui/badge";
 import { Gift, CalendarClock } from "lucide-react";
 import { useTranslations } from "@/lib/i18n";
+import { getEffectiveStoreCommission, getOrderTotalDiscount } from "./orderCommission";
 
 const getNestedValue = (source: Record<string, any>, paths: string[]) => {
   for (const path of paths) {
@@ -115,43 +116,6 @@ const getLocalizedName = (value: any) => {
   if (!value) return "";
   if (typeof value === "string") return value;
   return value.ar || value.en || "";
-};
-
-const getOrderTotalDiscount = (order: Record<string, any>): number => {
-  if (!order) return 0;
-  
-  const summary = order?.invoice?.summary;
-  if (summary?.totalDiscount != null && Number(summary.totalDiscount) > 0) {
-    return Number(summary.totalDiscount);
-  }
-
-  const explicitCoupon = Number(
-    order?.discountAmount ?? 
-    order?.discountValue ?? 
-    summary?.couponDiscount ?? 
-    summary?.discountValue ?? 
-    0
-  );
-  const fortuneDiscount = Number(summary?.fortuneDiscount ?? 0);
-
-  let itemDiscounts = Number(summary?.itemDiscount ?? 0);
-  if (itemDiscounts === 0 && Array.isArray(order?.OrderItems)) {
-    itemDiscounts = order.OrderItems.reduce((acc: number, item: any) => {
-      const originalPrice = Number(item?.Service?.price ?? item?.service?.price ?? 0);
-      const itemPrice = Number(
-        item?.priceAfterDiscount ??
-        item?.price ??
-        item?.Service?.priceAfterDiscount ??
-        item?.service?.priceAfterDiscount ??
-        originalPrice
-      );
-      const diff = originalPrice > itemPrice ? originalPrice - itemPrice : 0;
-      const count = Number(item?.count ?? item?.quantity ?? 1);
-      return acc + diff * count;
-    }, 0);
-  }
-
-  return explicitCoupon + fortuneDiscount + itemDiscounts;
 };
 
 export default function OrdersColumns(): any {
@@ -397,15 +361,7 @@ export default function OrdersColumns(): any {
       header: () => <IconHeader columnKey="Store Commission" />,
       cell: ({ row, getValue }) => {
         const order = row?.original;
-        const rawStoreCommission = Number(getValue() ?? order?.storeCommission ?? order?.invoice?.summary?.storeCommission ?? 0);
-        
-        if (order?.invoice?.summary?.excessStoreCommission !== undefined) {
-          return <PriceAmount value={Number(order.invoice.summary.excessStoreCommission)} />;
-        }
-        
-        const totalDiscount = getOrderTotalDiscount(order);
-        const effectiveStoreCommission = Math.max(0, rawStoreCommission - totalDiscount);
-        return <PriceAmount value={effectiveStoreCommission} />;
+        return <PriceAmount value={getEffectiveStoreCommission({ ...order, storeCommission: getValue() ?? order?.storeCommission })} />;
       }
     },
     {
