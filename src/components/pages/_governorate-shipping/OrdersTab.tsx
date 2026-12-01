@@ -134,15 +134,16 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
     [ordersResponse],
   );
 
-  const { data: driversResponse } = useQuery({
-    queryKey: ["governorateShippingDrivers", assigningOrder?.cityId],
+  const { data: driversResponse, isFetching: loadingDrivers } = useQuery({
+    queryKey: ["governorateShippingDrivers", assigningOrder?.id],
     queryFn: async () =>
       fetchHelper({
         endPoint: ["governorateShipping", "govShippingAdmin", "govShippingDrivers"],
         method: "GET",
-        params: { cityId: assigningOrder?.cityId ?? undefined },
+        params: { orderId: assigningOrder?.id },
       }),
-    enabled: isAssignDriverOpen,
+    enabled: isAssignDriverOpen && assigningOrder != null,
+    refetchOnMount: "always",
   });
 
   const driversList: Driver[] = useMemo(
@@ -196,6 +197,7 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
       if (res?.success === false) {
         toast.error(res?.message || "فشل تعيين المندوب");
         if (res.code === 409) refreshOrders();
+        else queryClient.invalidateQueries({ queryKey: ["governorateShippingDrivers", assigningOrder?.id] });
         return;
       }
       toast.success("تم تعيين المندوب بنجاح للشحنة");
@@ -869,9 +871,11 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
               onChange={(e) => setDriverSearch(e.target.value)}
             />
             <div className="max-h-[300px] overflow-y-auto space-y-2 border rounded-lg p-2">
-              {filteredDrivers.length === 0 ? (
+              {loadingDrivers || driversResponse?.success === false || filteredDrivers.length === 0 ? (
                 <div className="text-center py-6 text-xs text-muted-foreground">
-                  لا يوجد مناديب مطابقين
+                  {loadingDrivers ? "جاري تحميل المناديب..." : driversResponse?.success === false
+                    ? driversResponse.message
+                    : "مفيش مناديب مؤهّلين للشحنة دي"}
                 </div>
               ) : (
                 filteredDrivers.map((driver) => (

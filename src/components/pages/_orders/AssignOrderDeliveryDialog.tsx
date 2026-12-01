@@ -1,6 +1,6 @@
 import { fetchHelper } from "@/api/fetch";
 import { revalidatePathAction } from "@/api/global/revalidatePath";
-import SelectPaginated from "@/components/common/Inputs/select/SelectPaginatedInput";
+import AssignmentDriverSelect from "./AssignmentDriverSelect";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,12 +15,11 @@ import { useTranslations } from "@/lib/i18n";
 import { usePathname, useRouter } from "@/lib/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 type AssignOrderDeliveryDialogProps = {
   orderId: number;
-  currentDeliveryId?: number | null;
   triggerLabel?: string;
   triggerVariant?: ButtonProps["variant"];
   triggerSize?: ButtonProps["size"];
@@ -30,7 +29,6 @@ type AssignOrderDeliveryDialogProps = {
 
 export default function AssignOrderDeliveryDialog({
   orderId,
-  currentDeliveryId,
   triggerLabel,
   triggerVariant = "outline",
   triggerSize = "sm",
@@ -44,14 +42,8 @@ export default function AssignOrderDeliveryDialog({
 
   const defaultLabel = useMemo(() => t("Assign delivery"), [t]);
   const [open, setOpen] = useState(false);
-  const [deliveryId, setDeliveryId] = useState<number | string | null>(currentDeliveryId ?? "");
+  const [deliveryId, setDeliveryId] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  useEffect(() => {
-    if (open) {
-      setDeliveryId(currentDeliveryId ?? "");
-    }
-  }, [currentDeliveryId, open]);
 
   const handleAssign = async () => {
     if (!deliveryId) {
@@ -82,8 +74,9 @@ export default function AssignOrderDeliveryDialog({
         return;
       }
 
-      toast.success(response?.message || t("delivery assigned"));
+      toast.success(t("Assignment offer sent"));
       setOpen(false);
+      setDeliveryId("");
       await queryClient.invalidateQueries({ queryKey: ["orders"] });
       await queryClient.invalidateQueries({ queryKey: ["order", orderId] });
       await revalidatePathAction(pathname);
@@ -98,7 +91,10 @@ export default function AssignOrderDeliveryDialog({
 
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={next => {
+      setOpen(next);
+      if (!next) setDeliveryId("");
+    }}>
       <DialogTrigger asChild>
         <Button
           type="button"
@@ -120,38 +116,17 @@ export default function AssignOrderDeliveryDialog({
             <div className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
               {t("Delivery")}
             </div>
-            <SelectPaginated
-              apiUrl={["assignDrivers"]}
-              name="deliveryId"
-              value={deliveryId?.toString() ?? ""}
-              onChange={value => setDeliveryId(value as string)}
-              labelKey="name"
-              idKey="id"
-              placeholder={t("Select delivery")}
-              searchFilters={[{ key: "active", value: "true" }]}
-              onLabelAction={(res: any) => {
-                const filterFunc = (d: any) => {
-                  const details = d.DeliveryDetails?.[0] ?? {};
-                  const forceAvailable = Boolean(d.isAvailable ?? d.forceAvailable ?? details.forceAvailable);
-                  const isOnShift = Boolean(d.isOnShift ?? details.availableNow);
-                  return isOnShift || forceAvailable;
-                };
-
-                if (res?.data && Array.isArray(res.data)) {
-                  res.data = res.data.filter(filterFunc);
-                } else if (Array.isArray(res)) {
-                  res = res.filter(filterFunc);
-                }
-                return res;
-              }}
-            />
+            <AssignmentDriverSelect orderIds={String(orderId)} value={deliveryId} onChange={setDeliveryId} />
           </div>
         </div>
         <DialogFooter className="flex gap-2 justify-end">
-          <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
+          <Button type="button" variant="secondary" onClick={() => {
+            setOpen(false);
+            setDeliveryId("");
+          }}>
             {t("Cancel")}
           </Button>
-          <Button type="button" onClick={handleAssign} isLoading={isSubmitting}>
+          <Button type="button" onClick={handleAssign} isLoading={isSubmitting} disabled={!deliveryId}>
             {t("Assign")}
           </Button>
         </DialogFooter>

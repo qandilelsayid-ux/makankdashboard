@@ -42,6 +42,9 @@ export default function SelectPaginated({
   const t = useTranslations();
   const locale = useLocale();
   const { resolvedTheme } = useTheme();
+  const assigningOrder = apiUrl?.[0] === "assignDrivers" &&
+    searchFilters?.some(filter => filter.key === "orderIds");
+  const pageSize = assigningOrder ? 50 : PAGE_SIZE;
   const [apiOptions, setApiOptions] = useState<Option[]>([]);
   const [customOptions, setCustomOptions] = useState<Option[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -94,6 +97,10 @@ export default function SelectPaginated({
         return serviceName || storeName || "Unknown";
       }
 
+      if (assigningOrder) {
+        const name = getLocalizedText(item.name);
+        return item.phone ? `${name} · ${item.phone}` : name;
+      }
       if (item.currentOrder !== undefined || apiUrl?.[0] === "delivery" || apiUrl?.[0] === "assignDrivers") {
         const name = getLocalizedText(item.name || item[labelKey]);
         if (item.currentOrder) {
@@ -117,7 +124,7 @@ export default function SelectPaginated({
       const labelValue = item[labelKey];
       return getLocalizedText(labelValue) || (typeof labelValue === "number" ? String(labelValue) : "Unknown");
     },
-    [apiUrl, getLocalizedText, labelFormat, labelKey]
+    [apiUrl, assigningOrder, getLocalizedText, labelFormat, labelKey]
   );
 
   const displayedOptions = useMemo(() => {
@@ -160,13 +167,16 @@ export default function SelectPaginated({
               {},
             ),
             ...(searchTerm ? { [searchTermKey]: searchTerm } : {}),
-            limit: String(PAGE_SIZE),
+            limit: String(pageSize),
             // Next page on scroll. It used to re-ask page 1 every time, so a
             // list never went past its first PAGE_SIZE items.
             page: String(currentPage),
             ...searchFilters?.reduce((acc, curr) => ({ ...acc, [curr.key]: curr.value }), {}),
           },
         });
+        if (assigningOrder && !data?.success) {
+          throw new Error(data?.message || t("Failed to load eligible drivers"));
+        }
         data = onLabelAction ? onLabelAction(data) : data;
         const formattedData = Array.isArray(data?.data) ? data.data : data;
         const newOptions = Array.isArray(formattedData)
@@ -201,7 +211,7 @@ export default function SelectPaginated({
         }
 
         // More to load only when this page came back full.
-        setHasMore(newOptions.length >= PAGE_SIZE);
+        setHasMore(newOptions.length >= pageSize);
       } catch (error: unknown) {
         toast.error(error instanceof Error ? error.message : String(error));
         if (isNewSearch) {
@@ -213,6 +223,9 @@ export default function SelectPaginated({
     },
     [
       apiUrl,
+      assigningOrder,
+      pageSize,
+      t,
       searchTerm,
       searchParams,
       searchParamsFilter,

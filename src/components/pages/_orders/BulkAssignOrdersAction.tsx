@@ -1,6 +1,6 @@
 import { fetchHelper } from "@/api/fetch";
 import { revalidatePathAction } from "@/api/global/revalidatePath";
-import SelectPaginated from "@/components/common/Inputs/select/SelectPaginatedInput";
+import AssignmentDriverSelect from "./AssignmentDriverSelect";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -29,7 +29,11 @@ export default function BulkAssignOrdersAction({
   const t = useTranslations();
   const router = useRouter();
   const pathname = usePathname();
-  const [deliveryId, setDeliveryId] = useState<string>("");
+  const orderScope = selectedOrderIds.join(",");
+  const [selection, setSelection] = useState({ orderScope: "", driverId: "" });
+  const deliveryId = selection.orderScope === orderScope ? selection.driverId : "";
+  const selectDelivery = (driverId: string) => setSelection({ orderScope, driverId });
+  const withinAssignmentLimit = selectedOrderIds.length <= 20;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -60,7 +64,7 @@ export default function BulkAssignOrdersAction({
 
       if (succeededAssignments.length > 0) {
         toast.success(
-          `${t("Selected orders assigned successfully")} (${succeededAssignments.length})`
+          `${t("Assignment offers sent")} (${succeededAssignments.length})`
         );
       }
 
@@ -77,7 +81,7 @@ export default function BulkAssignOrdersAction({
       }
 
       if (succeededAssignments.length > 0) {
-        setDeliveryId("");
+        selectDelivery("");
         onClearSelection();
         await revalidatePathAction(pathname);
         router.refresh();
@@ -146,38 +150,18 @@ export default function BulkAssignOrdersAction({
           <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-end lg:w-auto">
             <div className="min-w-[240px] space-y-2">
               <div className="text-sm font-medium text-foreground">{t("Delivery")}</div>
-              <SelectPaginated
-                apiUrl={["assignDrivers"]}
-                name="bulkDeliveryId"
-                value={deliveryId}
-                onChange={value => setDeliveryId(String(value))}
-                labelKey="name"
-                idKey="id"
-                placeholder={t("Select delivery")}
-                searchFilters={[{ key: "active", value: "true" }]}
-                onLabelAction={(res: any) => {
-                  const filterFunc = (d: any) => {
-                    const details = d.DeliveryDetails?.[0] ?? {};
-                    const forceAvailable = Boolean(d.isAvailable ?? d.forceAvailable ?? details.forceAvailable);
-                    const isOnShift = Boolean(d.isOnShift ?? details.availableNow);
-                    return isOnShift || forceAvailable;
-                  };
-
-                  if (res?.data && Array.isArray(res.data)) {
-                    res.data = res.data.filter(filterFunc);
-                  } else if (Array.isArray(res)) {
-                    res = res.filter(filterFunc);
-                  }
-                  return res;
-                }}
-              />
+                {withinAssignmentLimit ? (
+                  <AssignmentDriverSelect orderIds={orderScope} value={deliveryId} onChange={selectDelivery} />
+                ) : (
+                  <p className="text-sm text-muted-foreground">{t("Select up to 20 orders for assignment")}</p>
+                )}
             </div>
 
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" onClick={onClearSelection}>
                 {t("Cancel")}
               </Button>
-              <Button type="button" onClick={handleAssign} isLoading={isSubmitting}>
+              <Button type="button" onClick={handleAssign} isLoading={isSubmitting} disabled={!deliveryId || !withinAssignmentLimit}>
                 {t("Assign delivery")}
               </Button>
               <Button

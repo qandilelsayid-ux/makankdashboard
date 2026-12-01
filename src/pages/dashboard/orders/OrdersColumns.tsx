@@ -4,6 +4,7 @@ import DateCol from "@/components/common/table/columns/date.column";
 import IconHeader from "@/components/common/table/columns/icon-header";
 import TableStatusBadge from "@/components/common/table/tableHelperComponents/TableStatusBadge";
 import AssignOrderDeliveryDialog from "@/components/pages/_orders/AssignOrderDeliveryDialog";
+import { canManuallyAssignOrder } from "@/components/pages/_orders/AssignmentDriverSelect";
 import OrderDelaySelect from "@/components/pages/_orders/OrderDelaySelect";
 import { OrderCustomerCell } from "@/components/pages/_orders/OrderCustomerCell";
 import { OrderServicesCell } from "@/components/pages/_orders/OrderServicesCell";
@@ -434,11 +435,10 @@ export default function OrdersColumns(): any {
         return (
           <AssignOrderDeliveryDialog
             orderId={row?.original?.id}
-            currentDeliveryId={deliveryId}
             triggerLabel={t("Assign")}
             triggerVariant="outline"
             triggerSize="sm"
-            disabled={['DELIVERED', 'CANCELLED', 'REJECTED'].includes(row.original.status)}
+            disabled={!canManuallyAssignOrder(row.original.status, row.original.type, deliveryId)}
           />
         );
       }

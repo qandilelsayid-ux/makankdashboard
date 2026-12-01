@@ -3,6 +3,7 @@ import DateCol from "@/components/common/table/columns/date.column";
 import TableStatusBadge from "@/components/common/table/tableHelperComponents/TableStatusBadge";
 import AddressInfo from "@/components/pages/_orders/AddressInfo";
 import AssignOrderDeliveryDialog from "@/components/pages/_orders/AssignOrderDeliveryDialog";
+import { canManuallyAssignOrder } from "@/components/pages/_orders/AssignmentDriverSelect";
 import ComplaintsList from "@/components/pages/_orders/ComplaintsList";
 import CustomerInfo from "@/components/pages/_orders/CustomerInfo";
 import DeliveryInfo from "@/components/pages/_orders/DeliveryInfo";
@@ -581,11 +582,10 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
               </div>
               <AssignOrderDeliveryDialog
                 orderId={data?.id}
-                currentDeliveryId={data?.Delivery?.User?.id}
                 triggerLabel={t("Assign")}
                 triggerVariant="outline"
                 triggerSize="sm"
-                disabled={['DELIVERED', 'CANCELLED', 'REJECTED'].includes(data?.status as string)}
+                disabled={!canManuallyAssignOrder(data?.status, data?.type, data?.Delivery?.User?.id)}
               />
             </div>
             <DeliveryInfo delivery={data?.Delivery} deliveryKind={(data as any)?.customDeliveryKind} />
