@@ -119,7 +119,9 @@ export function RoutesTab({
       if (effectiveCityId) body.cityId = effectiveCityId;
       return fetchHelper({
         endPoint: ["governorateShipping", "govShippingAdmin", "govShippingSchedule"],
-        method: "PUT",
+        // PATCH uses the governorate-shipping "edit" permission every shipping
+        // role already has (there is no PUT permission), so city admins can save.
+        method: "PATCH",
         body,
       });
     },

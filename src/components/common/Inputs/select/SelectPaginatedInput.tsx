@@ -91,7 +91,7 @@ export default function SelectPaginated({
         return serviceName || storeName || "Unknown";
       }
 
-      if (item.currentOrder !== undefined || apiUrl?.[0] === "delivery") {
+      if (item.currentOrder !== undefined || apiUrl?.[0] === "delivery" || apiUrl?.[0] === "assignDrivers") {
         const name = getLocalizedText(item.name || item[labelKey]);
         if (item.currentOrder) {
           const order = item.currentOrder;
