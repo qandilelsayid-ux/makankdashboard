@@ -1,6 +1,7 @@
 "use client";
 
 import { fetchHelper } from "@/api/fetch";
+import CatalogFloatingBadgeForm from "@/components/pages/CatalogFloatingBadgeForm";
 import ReorderProductsDialog from "@/components/pages/_stores/details/ReorderProductsDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,7 +49,7 @@ export default function MartClient() {
   const queryClient = useQueryClient();
   const [selectedCityId, setSelectedCityId] = useState<string>("");
   const [activeTab, setActiveTab] = useState<
-    "store" | "departments" | "products" | "flashDeals" | "sections" | "banners" | "crossSells" | "bundles"
+    "store" | "departments" | "products" | "flashDeals" | "sections" | "banners" | "crossSells" | "bundles" | "floatingBadge"
   >("store");
 
   // Bundle Dialog State (Smart Combos)
@@ -1130,6 +1131,7 @@ export default function MartClient() {
           { key: "flashDeals", label: "عروض الفلاش سيل", icon: Zap },
           { key: "sections", label: "الرفوف التفاعلية", icon: Sparkles },
           { key: "banners", label: "بنرات المارت", icon: ImageIcon },
+          { key: "floatingBadge", label: "الدايرة الدوّارة", icon: Sparkles },
           { key: "crossSells", label: "نسيت حاجة معاك؟", icon: ShoppingCart },
           { key: "bundles", label: "التجميعات والعروض (Combos)", icon: Gift },
         ].map((tab) => {
@@ -1373,6 +1375,16 @@ export default function MartClient() {
         </Card>
       ) : (
         <>
+          {activeTab === "floatingBadge" && currentMart && (
+            <CatalogFloatingBadgeForm
+              key={currentMart.id}
+              catalog="mart"
+              storeId={Number(currentMart.id)}
+              categories={departments}
+              products={products}
+              loadingTargets={isLoadingDepts || isLoadingProds}
+            />
+          )}
           {/* TAB 2: DEPARTMENTS & SUBCATEGORIES */}
       {activeTab === "departments" && (
         <Card className="border-gray-100 dark:border-zinc-800 shadow-sm">

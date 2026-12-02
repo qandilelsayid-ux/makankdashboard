@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { fetchHelper } from "@/api/fetch";
+import CityHomeServices from "@/components/pages/CityHomeServices";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -510,16 +511,17 @@ export default function HomeBuilderClient() {
     <div className="space-y-4">
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <TabsList>
+          <TabsList className="h-auto flex-wrap justify-start">
             <TabsTrigger value="sections">{t("homeTabSections")}</TabsTrigger>
             <TabsTrigger value="specialServices">{isAr ? "أقسام المندوب والخدمات الخاصة" : "Special Services"}</TabsTrigger>
             <TabsTrigger value="categories">{t("homeTabCategories")}</TabsTrigger>
             <TabsTrigger value="banners">{t("homeTabBanners")}</TabsTrigger>
             <TabsTrigger value="quickServices">{isAr ? "كروت الخدمات السريعة" : "Quick Services"}</TabsTrigger>
+            <TabsTrigger value="availability">{isAr ? "تشغيل الخدمات حسب المدينة" : "Services by city"}</TabsTrigger>
             <TabsTrigger value="floatingBadge">{isAr ? "الودجت الدوار" : "Floating Badge"}</TabsTrigger>
           </TabsList>
 
-          <div className="flex items-center gap-2">
+          {activeTab !== "availability" && <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={loadAll} disabled={loading}>
               <RefreshCw className={`h-4 w-4 mr-1 ${loading ? "animate-spin" : ""}`} />
               {isAr ? "تحديث" : "Refresh"}
@@ -537,7 +539,7 @@ export default function HomeBuilderClient() {
                 ? (isAr ? "إضافة قسم للخدمات الخاصة" : "Add Special Section")
                 : t("addSection")}
             </Button>
-          </div>
+          </div>}
         </div>
 
         {/* TAB 1: HOME SECTIONS */}
@@ -944,6 +946,17 @@ export default function HomeBuilderClient() {
                   />
                 </div>
               ))}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="availability" className="mt-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>{isAr ? "تشغيل الخدمات حسب المدينة" : "Services by city"}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <CityHomeServices locale={locale} />
             </CardContent>
           </Card>
         </TabsContent>

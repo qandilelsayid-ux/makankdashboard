@@ -1,6 +1,7 @@
 "use client";
 
 import { fetchHelper } from "@/api/fetch";
+import CatalogFloatingBadgeForm from "@/components/pages/CatalogFloatingBadgeForm";
 import ReorderProductsDialog from "@/components/pages/_stores/details/ReorderProductsDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,7 +45,7 @@ import { resolveDashboardImageUrl } from "../home-builder/homeBuilderUtils";
 export default function KioskClient() {
   const queryClient = useQueryClient();
   const [selectedCityId, setSelectedCityId] = useState<string>("");
-  const [activeTab, setActiveTab] = useState<"store" | "categories" | "products" | "banners">("categories");
+  const [activeTab, setActiveTab] = useState<"store" | "categories" | "products" | "banners" | "floatingBadge">("categories");
 
   // Category Dialog State
   const [isCatDialogOpen, setIsCatDialogOpen] = useState(false);
@@ -249,7 +250,7 @@ export default function KioskClient() {
       fetchHelper({
         endPoint: `kiosk/admin/products/${currentKiosk.id}` as any,
       }),
-    enabled: !!currentKiosk?.id && activeTab === "products",
+    enabled: !!currentKiosk?.id && (activeTab === "products" || activeTab === "floatingBadge"),
   });
 
   const products: any[] = Array.isArray(productsResponse?.data)
@@ -695,6 +696,15 @@ export default function KioskClient() {
           <span>بانرز وعروض الكشك</span>
         </Button>
         <Button
+          variant={activeTab === "floatingBadge" ? "default" : "outline"}
+          size="sm"
+          onClick={() => setActiveTab("floatingBadge")}
+          className="flex items-center gap-2 rounded-xl"
+        >
+          <Sparkles className="h-4 w-4" />
+          <span>الدايرة الدوّارة</span>
+        </Button>
+        <Button
           variant={activeTab === "store" ? "default" : "outline"}
           size="sm"
           onClick={() => setActiveTab("store")}
@@ -704,6 +714,21 @@ export default function KioskClient() {
           <span>إعدادات وتوقيتات الكشك</span>
         </Button>
       </div>
+
+      {activeTab === "floatingBadge" && (
+        currentKiosk ? (
+          <CatalogFloatingBadgeForm
+            key={currentKiosk.id}
+            catalog="kiosk"
+            storeId={Number(currentKiosk.id)}
+            categories={categories}
+            products={products}
+            loadingTargets={isCategoriesLoading || isProductsLoading}
+          />
+        ) : (
+          <p className="p-6 text-sm text-muted-foreground">اختار مدينة فيها كشك عشان تضبط الدايرة.</p>
+        )
+      )}
 
       {/* ════════════════════════════════════════════════════════════════════════════
           TAB 1: KIOSK STORE SETUP & TIMINGS

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import CityHomeServices from "@/components/pages/CityHomeServices";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -93,6 +94,7 @@ export function AppStatusToggle() {
   const [busy, setBusy] = useState(false);
   const [busyCityIds, setBusyCityIds] = useState<number[]>([]);
   const [showBusy, setShowBusy] = useState(false);
+  const [showHomeServices, setShowHomeServices] = useState(false);
   // City admin: their city id + whether orders are paused there.
   const [managedCityId, setManagedCityId] = useState<number | null>(null);
 
@@ -260,6 +262,9 @@ export function AppStatusToggle() {
           <button type="button" onClick={() => setShowBusy(true)} className={busyButtonClass}>
             {busyLabel}
           </button>
+          <Button type="button" variant="outline" size="sm" onClick={() => setShowHomeServices(true)}>
+            {locale === "ar" ? "خدمات المدينة" : "City services"}
+          </Button>
         </div>
         <CityBusyDialog
           open={showBusy}
@@ -268,6 +273,17 @@ export function AppStatusToggle() {
           onlyCityId={managedCityId}
           onChanged={fetchStatus}
         />
+        <Dialog open={showHomeServices} onOpenChange={setShowHomeServices}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{locale === "ar" ? "خدمات المدينة" : "City services"}</DialogTitle>
+              <DialogDescription>
+                {locale === "ar" ? "اختار الخدمات اللي تظهر للعميل في المدينة." : "Choose which services customers can use in this city."}
+              </DialogDescription>
+            </DialogHeader>
+            {managedCityId != null && <CityHomeServices locale={locale} onlyCityId={managedCityId} />}
+          </DialogContent>
+        </Dialog>
       </>
     );
   }
