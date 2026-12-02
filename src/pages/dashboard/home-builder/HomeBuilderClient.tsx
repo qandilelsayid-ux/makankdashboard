@@ -81,8 +81,17 @@ export default function HomeBuilderClient() {
     tableImage: "",
     specialImage: "",
   });
+  const [savedQuickServices, setSavedQuickServices] = useState<typeof quickServices | null>(null);
   const [savingQuickServices, setSavingQuickServices] = useState(false);
   const [uploadingQuickCard, setUploadingQuickCard] = useState<string | null>(null);
+  const quickServiceChanges: Partial<typeof quickServices> = {};
+  if (savedQuickServices) {
+    for (const key of Object.keys(quickServices) as (keyof typeof quickServices)[]) {
+      const value = quickServices[key].trim();
+      if (value !== savedQuickServices[key].trim()) quickServiceChanges[key] = value;
+    }
+  }
+  const hasQuickServiceChanges = Object.keys(quickServiceChanges).length > 0;
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -166,14 +175,18 @@ export default function HomeBuilderClient() {
       setAllStores(storesRes.data);
     }
 
-    if (qsRes?.data) {
-      setQuickServices({
+    if (qsRes?.success && qsRes.data) {
+      const images = {
         martImage: qsRes.data.martImage || "",
         kioskImage: qsRes.data.kioskImage || "",
         shippingImage: qsRes.data.shippingImage || "",
         tableImage: qsRes.data.tableImage || "",
         specialImage: qsRes.data.specialImage || "",
-      });
+      };
+      setQuickServices(images);
+      setSavedQuickServices(images);
+    } else {
+      setSavedQuickServices(null);
     }
     setLoading(false);
   }, []);
@@ -221,7 +234,7 @@ export default function HomeBuilderClient() {
       });
       if (res?.success && res?.data?.image) {
         setQuickServices((prev) => ({ ...prev, [key]: res.data.image }));
-        toast.success(isAr ? "تم رفع الصورة بنجاح!" : "Image uploaded successfully!");
+        toast.success(isAr ? "تم رفع الصورة. اضغط على حفظ التغييرات لتطبيقها." : "Image uploaded. Save changes to apply it.");
       } else {
         toast.error(res?.message || (isAr ? "فشل رفع الصورة" : "Upload failed"));
       }
@@ -233,14 +246,18 @@ export default function HomeBuilderClient() {
   };
 
   const handleSaveQuickServices = async () => {
+    if (!hasQuickServiceChanges || savingQuickServices || uploadingQuickCard !== null) return;
+
     try {
       setSavingQuickServices(true);
-      const res = await fetchHelper({
+      const res = await fetchHelper<typeof quickServices>({
         endPoint: ["settings", "quick-services"],
         method: "PATCH",
-        data: quickServices,
+        body: quickServiceChanges,
       });
-      if (res?.data) {
+      if (res?.success && res.data) {
+        setQuickServices(res.data);
+        setSavedQuickServices(res.data);
         toast.success(
           isAr
             ? "تم حفظ صور كروت الخدمات السريعة بنجاح!"
@@ -972,13 +989,13 @@ export default function HomeBuilderClient() {
                 </CardTitle>
                 <CardDescription>
                   {isAr
-                    ? "تحكم بصور الكروت الأربعة (مكانك مارت، كشك مكانك، شحن المحافظات، وحجز الطاولة). يمكنك رفع صورة لكل كارت أو كتابة الرابط مباشرة."
-                    : "Customize the images for the 4 quick service cards on top of home. Upload an image or enter a direct URL."}
+                    ? "ارفع صورة أو أدخل رابطها لكل كارت. الخانة الفاضية تعرض الصورة الأصلية في التطبيق."
+                    : "Upload an image or enter its URL for each card. Leave a field empty to use the app’s original image."}
                 </CardDescription>
               </div>
               <Button
                 onClick={handleSaveQuickServices}
-                disabled={savingQuickServices}
+                disabled={!hasQuickServiceChanges || savingQuickServices || uploadingQuickCard !== null}
                 className="shrink-0 bg-primary"
               >
                 {savingQuickServices ? (
@@ -990,59 +1007,38 @@ export default function HomeBuilderClient() {
               </Button>
             </CardHeader>
             <CardContent>
+              {!savedQuickServices && (
+                <p role="alert" className="mb-4 text-sm text-destructive">
+                  {isAr ? "تعذّر تحميل الصور المحفوظة. حدّث الصفحة للمحاولة مرة تانية." : "Could not load the saved images. Refresh the page to try again."}
+                </p>
+              )}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {[
                   {
                     key: "martImage" as const,
                     title: isAr ? "مكانك مارت" : "Makanak Mart",
-                    subtitle: isAr ? "سوبرماركت فوري" : "Fast Grocery",
-                    pillText: isAr ? "15 - 20 دقيقة" : "15-20 min",
-                    pillBg: "bg-amber-100 text-amber-900 border-amber-200",
-                    defaultImg:
-                      "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=300&q=80",
                   },
                   {
                     key: "kioskImage" as const,
                     title: isAr ? "كشك مكانك" : "Makanak Kiosk",
-                    subtitle: isAr ? "سناكس ومشروبات" : "Snacks & Drinks",
-                    pillText: isAr ? "مفتوح 24 ساعة" : "Open 24/7",
-                    pillBg: "bg-teal-100 text-teal-900 border-teal-200",
-                    defaultImg:
-                      "https://images.unsplash.com/photo-1578916171728-46686eac8d58?auto=format&fit=crop&w=300&q=80",
                   },
                   {
                     key: "shippingImage" as const,
-                    title: isAr ? "شحن المحافظات" : "Intercity Cargo",
-                    subtitle: isAr ? "طرود سريعة وآمنة" : "Fast & Safe Parcels",
-                    pillText: isAr ? "بين المحافظات" : "City to City",
-                    pillBg: "bg-blue-100 text-blue-900 border-blue-200",
-                    defaultImg:
-                      "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=300&q=80",
+                    title: isAr ? "شحن مدن وقرى" : "Cities & Villages",
                   },
                   {
                     key: "tableImage" as const,
-                    title: isAr ? "حجز طاولة" : "Table Booking",
-                    subtitle: isAr ? "أكل مسبق بالمطعم" : "Pre-order Dine-in",
-                    pillText: isAr ? "بدون انتظار" : "Zero Wait",
-                    pillBg: "bg-pink-100 text-pink-900 border-pink-200",
-                    defaultImg:
-                      "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=300&q=80",
+                    title: isAr ? "حجوزات" : "Bookings",
                   },
                   {
                     key: "specialImage" as const,
-                    title: isAr ? "خدمات خاصة" : "Special services",
-                    subtitle: isAr ? "مندوب خاص وصيدلية" : "Courier & pharmacy",
-                    pillText: isAr ? "صفحة الخدمات الخاصة" : "Special services page",
-                    pillBg: "bg-violet-100 text-violet-900 border-violet-200",
-                    defaultImg:
-                      "https://images.unsplash.com/photo-1526367790999-0150786686a2?auto=format&fit=crop&w=300&q=80",
+                    title: isAr ? "خدمات خاصة" : "Special Orders",
                   },
                 ].map((card) => {
-                  const currentVal = quickServices[card.key] || "";
-                  const previewUrl = currentVal
-                    ? resolveDashboardImageUrl(currentVal)
-                    : card.defaultImg;
+                  const currentVal = quickServices[card.key];
+                  const previewUrl = resolveDashboardImageUrl(currentVal);
                   const isUploading = uploadingQuickCard === card.key;
+                  const controlsDisabled = !savedQuickServices || savingQuickServices;
 
                   return (
                     <div
@@ -1053,9 +1049,9 @@ export default function HomeBuilderClient() {
                         <span className="font-bold text-base text-foreground">
                           {card.title}
                         </span>
-                        {currentVal ? (
+                        {previewUrl ? (
                           <Badge variant="outline" className="text-xs bg-emerald-50 text-emerald-700 border-emerald-200">
-                            {isAr ? "صورة مخصصة نشطة" : "Custom image active"}
+                            {isAr ? "صورة مخصصة" : "Custom image"}
                           </Badge>
                         ) : (
                           <Badge variant="outline" className="text-xs text-muted-foreground">
@@ -1064,27 +1060,15 @@ export default function HomeBuilderClient() {
                         )}
                       </div>
 
-                      {/* Live App Card Preview */}
-                      <div className="rounded-xl border bg-white dark:bg-slate-900 p-3 flex items-center justify-between gap-3 shadow-xs">
-                        <div className="flex flex-col gap-1 min-w-0 flex-1">
-                          <span className="font-extrabold text-sm text-slate-900 dark:text-white truncate">
-                            {card.title}
-                          </span>
-                          <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                            {card.subtitle}
-                          </span>
-                          <span className={`inline-block w-fit text-[10px] font-bold px-2 py-0.5 rounded-full border ${card.pillBg}`}>
-                            {card.pillText}
-                          </span>
-                        </div>
-                        <div className="w-20 h-20 rounded-lg overflow-hidden shrink-0 border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800">
+                      {previewUrl && (
+                        <div className="h-24 rounded-lg overflow-hidden border bg-muted">
                           <img
                             src={previewUrl}
                             alt={card.title}
-                            className="w-full h-full object-cover"
+                            className="w-full h-full object-contain"
                           />
                         </div>
-                      </div>
+                      )}
 
                       {/* Controls: Upload & Direct URL */}
                       <div className="space-y-3 pt-1">
@@ -1100,16 +1084,17 @@ export default function HomeBuilderClient() {
                               type="file"
                               accept="image/*"
                               className="hidden"
-                              disabled={isUploading}
+                              disabled={controlsDisabled || uploadingQuickCard !== null}
                               onChange={(e) => handleQuickCardUpload(card.key, e)}
                             />
                           </label>
 
-                          {currentVal && (
+                          {previewUrl && (
                             <Button
                               type="button"
                               variant="ghost"
                               size="sm"
+                              disabled={controlsDisabled || isUploading}
                               className="h-8 text-xs text-destructive hover:bg-destructive/10"
                               onClick={() => {
                                 setQuickServices((prev) => ({
@@ -1131,12 +1116,13 @@ export default function HomeBuilderClient() {
                           <input
                             type="text"
                             value={currentVal}
-                            placeholder={card.defaultImg}
+                            placeholder="https://…"
+                            disabled={controlsDisabled || isUploading}
                             className="w-full text-xs px-3 py-2 rounded-lg border bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                             onChange={(e) =>
                               setQuickServices((prev) => ({
                                 ...prev,
-                                [card.key]: e.target.value.trim(),
+                                [card.key]: e.target.value,
                               }))
                             }
                           />
