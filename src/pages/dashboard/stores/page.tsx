@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import StoresTable from "@/components/pages/_stores/StoresTable";
 import { fetchHelper } from "@/api/fetch";
 import { MapPin } from "lucide-react";
+import { CommissionPauseToggle } from "@/components/pages/_stores/details/CommissionPauseToggle";
 
 export default async function page({ searchParams }: { searchParams: SearchParams }): Promise<JSX.Element> {
   const t = await getTranslations();
@@ -71,6 +72,7 @@ export default async function page({ searchParams }: { searchParams: SearchParam
             📍 {t("storePricingAndAnnouncements") || "تسعير وتنبيهات المتاجر"}
           </Badge>
         </Link>
+        <CommissionPauseToggle />
         <Link href="/partner-settlements">
           <Badge variant="outline" className="cursor-pointer px-3 py-1.5 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-400 ms-auto">
             📊 {t("Partner Settlements Report") || "تقرير تسويات الشركاء"}

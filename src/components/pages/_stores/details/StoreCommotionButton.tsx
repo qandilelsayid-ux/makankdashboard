@@ -19,6 +19,7 @@ import { Loader2, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { CUSTOM_COMMISSION_CHANGED } from "./StoreCustomCommissionBadge";
+import { StoreCategoryCheckboxes } from "./StoreCategoryCheckboxes";
 
 type CommissionType = "PERCENTAGE" | "FIXED";
 // STORE = the whole store (the store commission). The others set a commission
@@ -54,7 +55,7 @@ export function StoreCommotionButton({
   const [scope, setScope] = useState<Scope>("STORE");
   const [value, setValue] = useState<number>(initialValue);
   const [commissionType, setCommissionType] = useState<CommissionType>(initialType);
-  const [categoryId, setCategoryId] = useState<string>("");
+  const [categoryIds, setCategoryIds] = useState<number[]>([]);
   const [serviceIds, setServiceIds] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [rows, setRows] = useState<CustomCommissionRow[]>([]);
@@ -92,12 +93,12 @@ export function StoreCommotionButton({
   }, [commissionType, value]);
 
   const resetScope = () => {
-    setCategoryId("");
+    setCategoryIds([]);
     setServiceIds([]);
   };
 
   const handleSave = async () => {
-    if (scope === "CATEGORY" && !categoryId) {
+    if (scope === "CATEGORY" && categoryIds.length === 0) {
       toast.error(t("chooseCommissionCategory"));
       return;
     }
@@ -120,7 +121,7 @@ export function StoreCommotionButton({
             body: {
               commission: Number(normalizedValue),
               commissionType,
-              ...(scope === "CATEGORY" ? { categoryId: Number(categoryId) } : {}),
+              ...(scope === "CATEGORY" ? { categoryIds } : {}),
               ...(scope === "PRODUCTS" ? { serviceIds: serviceIds.map(Number) } : {}),
               ...(scope === "DISCOUNTED" ? { onlyDiscounted: true } : {})
             }
@@ -176,7 +177,7 @@ export function StoreCommotionButton({
         <Button variant="secondary" size="sm">{t("setCommotion")}</Button>
       </DialogTrigger>
 
-      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t("setCommotion")}</DialogTitle>
           <DialogDescription>{t("setCommotionDescription")}</DialogDescription>
@@ -210,15 +211,8 @@ export function StoreCommotionButton({
 
           {scope === "CATEGORY" && (
             <div className="space-y-2">
-              <Label>{t("Discount Category")}</Label>
-              <SelectPaginated
-                name="store-commission-category"
-                value={categoryId}
-                onChange={v => setCategoryId((v as string) ?? "")}
-                apiUrl={["storeCategories"]}
-                searchFilters={[{ key: "storeId", value: storeId }]}
-                placeholder={t("chooseCommissionCategory")}
-              />
+              <Label>{t("commissionCategories")}</Label>
+              <StoreCategoryCheckboxes storeId={storeId} value={categoryIds} onChange={setCategoryIds} />
             </div>
           )}
 

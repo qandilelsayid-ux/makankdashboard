@@ -14,7 +14,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import SelectPaginated from "@/components/common/Inputs/select/SelectPaginatedInput";
+import { StoreCategoryCheckboxes } from "./StoreCategoryCheckboxes";
 import { useTranslations } from "@/lib/i18n";
 import { useRouter } from "@/lib/navigation";
 import { useMemo, useState } from "react";
@@ -29,7 +29,7 @@ export function StoreDiscountButton({ storeId }: { storeId: number }) {
   const [open, setOpen] = useState(false);
   const [discountType, setDiscountType] = useState<DiscountType>("PERCENTAGE");
   const [value, setValue] = useState<string>("");
-  const [categoryId, setCategoryId] = useState<string>("");
+  const [categoryIds, setCategoryIds] = useState<number[]>([]);
   const [isApplying, setIsApplying] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
 
@@ -57,7 +57,7 @@ export function StoreDiscountButton({ storeId }: { storeId: number }) {
       body: {
         discountType,
         value: numericValue,
-        ...(categoryId ? { categoryId: Number(categoryId) } : {})
+        ...(categoryIds.length ? { categoryIds } : {})
       }
     });
 
@@ -74,7 +74,7 @@ export function StoreDiscountButton({ storeId }: { storeId: number }) {
       });
       setOpen(false);
       setValue("");
-      setCategoryId("");
+      setCategoryIds([]);
       router.refresh();
     } else {
       toast.error(t("error"), {
@@ -91,14 +91,14 @@ export function StoreDiscountButton({ storeId }: { storeId: number }) {
     const res = await fetchHelper({
       endPoint: ["stores", storeId, "storeDiscountRemove"],
       method: "PATCH",
-      body: categoryId ? { categoryId: Number(categoryId) } : undefined
+      body: categoryIds.length ? { categoryIds } : undefined
     });
 
     if (res.success) {
       toast.success(t("discountRemovedSuccessfully"));
       setOpen(false);
       setValue("");
-      setCategoryId("");
+      setCategoryIds([]);
       router.refresh();
     } else {
       toast.error(t("error"), {
@@ -114,7 +114,7 @@ export function StoreDiscountButton({ storeId }: { storeId: number }) {
     if (nextOpen) {
       setDiscountType("PERCENTAGE");
       setValue("");
-      setCategoryId("");
+      setCategoryIds([]);
     }
   };
 
@@ -127,7 +127,7 @@ export function StoreDiscountButton({ storeId }: { storeId: number }) {
         </Button>
       </DialogTrigger>
 
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t("storeProductsDiscount")}</DialogTitle>
           <DialogDescription>
@@ -167,14 +167,7 @@ export function StoreDiscountButton({ storeId }: { storeId: number }) {
 
           <div className="space-y-2">
             <Label htmlFor="store-discount-category">{t("Discount Category")}</Label>
-            <SelectPaginated
-              name="store-discount-category"
-              value={categoryId}
-              onChange={v => setCategoryId((v as string) ?? "")}
-              apiUrl={["storeCategories"]}
-              searchFilters={[{ key: "storeId", value: storeId }]}
-              placeholder={t("allCategoriesDiscount")}
-            />
+            <StoreCategoryCheckboxes storeId={storeId} value={categoryIds} onChange={setCategoryIds} />
             <p className="text-xs text-muted-foreground">{t("discountCategoryHint")}</p>
           </div>
         </div>
@@ -191,7 +184,7 @@ export function StoreDiscountButton({ storeId }: { storeId: number }) {
             ) : (
               <Trash2 className="h-4 w-4" />
             )}
-            {categoryId ? t("Remove Category Discount") : t("Remove Discount")}
+            {categoryIds.length ? t("Remove Category Discount") : t("Remove Discount")}
           </Button>
 
           <div className="flex gap-2">

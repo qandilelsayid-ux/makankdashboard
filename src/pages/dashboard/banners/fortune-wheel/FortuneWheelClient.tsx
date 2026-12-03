@@ -11,6 +11,7 @@ import {
   SelectValue
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Table,
   TableBody,
@@ -19,7 +20,7 @@ import {
   TableHeader,
   TableRow
 } from "@/components/ui/table";
-import { Gift, Pencil, Plus, Power, RotateCcw, Trash2, X } from "lucide-react";
+import { Check, ChevronsUpDown, Gift, Loader2, Pencil, Plus, Power, RotateCcw, Trash2, X } from "lucide-react";
 import { useLocale, useTranslations } from "@/lib/i18n";
 import { useRouter } from "@/lib/navigation";
 import { useMemo, useState, useEffect } from "react";
@@ -173,8 +174,30 @@ export default function FortuneWheelClient() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingItemId, setEditingItemId] = useState<number | null>(null);
 
+  // The stores API returns at most one page (about 50), so typing searches
+  // the server too: every store can be found, not only the first page.
+  const [storePickerOpen, setStorePickerOpen] = useState(false);
+  const [debouncedStoreSearch, setDebouncedStoreSearch] = useState("");
+  const [pickedStores, setPickedStores] = useState<Record<string, { id: number; name: any; logo?: string; cityId?: number | null }>>({});
+  useEffect(() => {
+    const handle = setTimeout(() => setDebouncedStoreSearch(storeSearch.trim()), 300);
+    return () => clearTimeout(handle);
+  }, [storeSearch]);
+  const { data: storeSearchRes, isFetching: isSearchingStores } = useApiQuery({
+    queryKey: ["fortuneWheelStoreSearch", debouncedStoreSearch],
+    endPoint: ["stores"],
+    params: { search: debouncedStoreSearch, limit: 50 },
+    enabled: debouncedStoreSearch.length > 0
+  });
+  const searchedStores: Array<{ id: number; name: any; logo?: string; cityId?: number | null }> =
+    debouncedStoreSearch && Array.isArray(storeSearchRes?.data)
+      ? storeSearchRes.data
+      : debouncedStoreSearch && Array.isArray(storeSearchRes?.data?.data)
+      ? storeSearchRes.data.data
+      : [];
+
   const filteredStores = useMemo(() => {
-    let list = stores;
+    let list = [...new Map([...stores, ...searchedStores].map(s => [s.id, s])).values()];
     if (form.cityId !== "all") {
       const selectedCityNum = Number(form.cityId);
       list = list.filter(store => !store.cityId || store.cityId === selectedCityNum);
@@ -193,13 +216,13 @@ export default function FortuneWheelClient() {
         String(store.id).includes(term)
       );
     });
-  }, [stores, storeSearch, form.storeId, form.cityId]);
+  }, [stores, searchedStores, storeSearch, form.storeId, form.cityId]);
 
   const handleCityChange = (value: string) => {
     setForm(prev => {
       let nextStoreId = prev.storeId;
       if (value !== "all" && prev.storeId !== "all") {
-        const currentStore = stores.find(s => String(s.id) === prev.storeId);
+        const currentStore = [...stores, ...Object.values(pickedStores)].find(s => String(s.id) === prev.storeId);
         if (currentStore?.cityId && String(currentStore.cityId) !== value) {
           nextStoreId = "all";
         }
@@ -208,11 +231,27 @@ export default function FortuneWheelClient() {
     });
   };
 
+  const selectedStore =
+    form.storeId && form.storeId !== "all"
+      ? stores.find(s => String(s.id) === form.storeId) ??
+        searchedStores.find(s => String(s.id) === form.storeId) ??
+        pickedStores[form.storeId] ??
+        null
+      : null;
+
+  const pickStore = (value: string) => {
+    const store = filteredStores.find(s => String(s.id) === value);
+    if (store) setPickedStores(prev => ({ ...prev, [value]: store }));
+    handleStoreChange(value);
+    setStorePickerOpen(false);
+    setStoreSearch("");
+  };
+
   const handleStoreChange = (value: string) => {
     setForm(prev => {
       let nextCityId = prev.cityId;
       if (value !== "all") {
-        const selectedStore = stores.find(s => String(s.id) === value);
+        const selectedStore = [...stores, ...searchedStores, ...Object.values(pickedStores)].find(s => String(s.id) === value);
         if (selectedStore?.cityId) {
           nextCityId = String(selectedStore.cityId);
         }
@@ -366,6 +405,10 @@ export default function FortuneWheelClient() {
           en: displayName?.en || "",
         };
     setEditingItemId(item.id);
+    if (item.Store?.id) {
+      const editedStore = item.Store;
+      setPickedStores(prev => ({ ...prev, [String(editedStore.id)]: editedStore }));
+    }
     setForm({
       displayNameAr: localizedName.ar,
       displayNameEn: localizedName.en,
@@ -516,47 +559,86 @@ export default function FortuneWheelClient() {
                   {locale === "ar" ? "المتجر المخصص (اختياري)" : "Target Store (Optional)"}
                   {filteredStores.length > 0 ? ` (${filteredStores.length})` : ""}
                 </label>
-                <Select value={form.storeId} onValueChange={handleStoreChange}>
-                  <SelectTrigger className="h-10 rounded-xl">
-                    <SelectValue placeholder={locale === "ar" ? "عام لجميع المتاجر" : "All Stores"} />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-72">
-                    <div
-                      className="p-2 border-b sticky top-0 bg-popover z-10"
-                      onClick={e => e.stopPropagation()}
-                      onKeyDown={e => e.stopPropagation()}
+                <Popover open={storePickerOpen} onOpenChange={setStorePickerOpen}>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      className="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-input bg-background px-3 text-sm"
                     >
+                      <span className="flex min-w-0 items-center gap-2 truncate">
+                        {selectedStore ? (
+                          <>
+                            {selectedStore.logo ? (
+                              <img
+                                src={selectedStore.logo.startsWith("http") ? selectedStore.logo : `/${selectedStore.logo}`}
+                                alt=""
+                                className="h-4 w-4 rounded-full object-cover shrink-0"
+                              />
+                            ) : null}
+                            <span className="truncate">{getLocalizedText(selectedStore.name, locale)}</span>
+                          </>
+                        ) : form.storeId && form.storeId !== "all" ? (
+                          <span className="truncate">#{form.storeId}</span>
+                        ) : (
+                          <span>{locale === "ar" ? "🌐 عام لجميع المتاجر" : "🌐 All Stores"}</span>
+                        )}
+                      </span>
+                      <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[--radix-popover-trigger-width] min-w-[260px] p-0" align="start">
+                    <div className="flex items-center gap-2 border-b p-2">
                       <Input
+                        autoFocus
                         placeholder={locale === "ar" ? "بحث باسم المتجر أو الكود..." : "Search by name or ID..."}
                         value={storeSearch}
                         onChange={e => setStoreSearch(e.target.value)}
                         className="h-8 text-xs"
                       />
+                      {isSearchingStores && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />}
                     </div>
-                    <SelectItem value="all">
-                      {locale === "ar" ? "🌐 عام لجميع المتاجر" : "🌐 All Stores"}
-                    </SelectItem>
-                    {filteredStores.map(store => (
-                      <SelectItem key={store.id} value={String(store.id)}>
-                        <div className="flex items-center gap-2">
-                          {store.logo ? (
-                            <img
-                              src={store.logo.startsWith("http") ? store.logo : `/${store.logo}`}
-                              alt=""
-                              className="h-4 w-4 rounded-full object-cover shrink-0"
-                            />
-                          ) : null}
-                          <span>{getLocalizedText(store.name, locale)}</span>
+                    <div className="max-h-72 overflow-y-auto p-1">
+                      <button
+                        type="button"
+                        onClick={() => pickStore("all")}
+                        className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-start text-sm hover:bg-muted"
+                      >
+                        <span>{locale === "ar" ? "🌐 عام لجميع المتاجر" : "🌐 All Stores"}</span>
+                        {form.storeId === "all" && <Check className="h-4 w-4" />}
+                      </button>
+                      {filteredStores.map(store => (
+                        <button
+                          type="button"
+                          key={store.id}
+                          onClick={() => pickStore(String(store.id))}
+                          className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-start text-sm hover:bg-muted"
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            {store.logo ? (
+                              <img
+                                src={store.logo.startsWith("http") ? store.logo : `/${store.logo}`}
+                                alt=""
+                                className="h-4 w-4 rounded-full object-cover shrink-0"
+                              />
+                            ) : null}
+                            <span className="truncate">{getLocalizedText(store.name, locale)}</span>
+                          </span>
+                          {String(store.id) === form.storeId && <Check className="h-4 w-4 shrink-0" />}
+                        </button>
+                      ))}
+                      {filteredStores.length === 0 && !isSearchingStores && (
+                        <div className="py-2 text-center text-xs text-muted-foreground">
+                          {locale === "ar" ? "لا توجد نتائج مطابقة" : "No matching stores"}
                         </div>
-                      </SelectItem>
-                    ))}
-                    {filteredStores.length === 0 && (
-                      <div className="py-2 text-center text-xs text-muted-foreground">
-                        {locale === "ar" ? "لا توجد نتائج مطابقة" : "No matching stores"}
-                      </div>
-                    )}
-                  </SelectContent>
-                </Select>
+                      )}
+                      {!storeSearch.trim() && (
+                        <p className="px-2 py-1.5 text-[11px] text-muted-foreground">
+                          {locale === "ar" ? "مش لاقي المطعم؟ اكتب اسمه فوق." : "Can't find it? Type its name above."}
+                        </p>
+                      )}
+                    </div>
+                  </PopoverContent>
+                </Popover>
               </div>
 
               {/* Row 2 */}

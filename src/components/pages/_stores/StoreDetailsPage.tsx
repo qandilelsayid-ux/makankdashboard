@@ -2,6 +2,7 @@ import { stores } from "@/pages/dashboard/stores/types";
 import ResetPeriodButton from "@/components/pages/_dashboard/ResetPeriodButton";
 import { StoreAbout } from "./details/StoreAbout";
 import { StoreCommotionButton } from "./details/StoreCommotionButton";
+import { CommissionPauseToggle } from "./details/CommissionPauseToggle";
 import { StoreCustomCommissionBadge } from "./details/StoreCustomCommissionBadge";
 import { ApplyTemplateButton } from "./details/ApplyTemplateButton";
 import { StoreApprovalAction } from "./StoreApprovalAction";
@@ -132,6 +133,7 @@ export default function StoreDetailsPage({
               initialDeliveryMax={Number((data as any)?.deliveryTimeMaxMinutes ?? 0)}
               initialMinOrderAmount={Number((data as any)?.minOrderAmount ?? 0)}
             />
+            {!isMartOrKiosk && <CommissionPauseToggle storeId={Number(data.id)} />}
             {!isMartOrKiosk && (
               <StoreCommotionButton
                 storeId={Number(data.id)}

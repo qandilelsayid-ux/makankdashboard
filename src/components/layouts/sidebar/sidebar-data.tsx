@@ -315,6 +315,10 @@ export const links = ({
           (permissions?.Stores?.get || permissions?.accounting?.get || permissions?.withdraw?.get) && {
             title: "Partner Settlements",
             url: "/partner-settlements"
+          },
+          (permissions?.delivery?.get || permissions?.accounting?.get || permissions?.withdraw?.get) && {
+            title: "driverCommissionReport",
+            url: "/driver-commission"
           }
         ].filter(Boolean)
       },
