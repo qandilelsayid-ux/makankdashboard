@@ -23,17 +23,7 @@ import { Percent, Trash2, Loader2 } from "lucide-react";
 
 type DiscountType = "PERCENTAGE" | "FIXED";
 
-interface StoreDiscountButtonProps {
-  storeId: number;
-  initialDiscountType?: DiscountType;
-  initialDiscountValue?: number;
-}
-
-export function StoreDiscountButton({
-  storeId,
-  initialDiscountType,
-  initialDiscountValue
-}: StoreDiscountButtonProps) {
+export function StoreDiscountButton({ storeId }: { storeId: number }) {
   const t = useTranslations();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -119,37 +109,12 @@ export function StoreDiscountButton({
     setIsRemoving(false);
   };
 
-  const handleOpenChange = async (nextOpen: boolean) => {
+  const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
     if (nextOpen) {
-      // If we already have initial values from props, use them immediately
-      if (initialDiscountValue != null && initialDiscountValue > 0) {
-        setDiscountType(initialDiscountType ?? "PERCENTAGE");
-        setValue(String(initialDiscountValue));
-        setCategoryId("");
-        return;
-      }
-      // Otherwise fetch the store's current discount from the API
-      try {
-        const res = await fetchHelper({ endPoint: ["stores", storeId] });
-        const storeData = res?.data as any;
-        // DEBUG - سنشيله بعد ما نعرف الـ field name
-        console.log("🔍 Store API Response:", JSON.stringify(storeData, null, 2));
-        const fetchedType: DiscountType =
-          storeData?.discountType === "FIXED" ? "FIXED" : "PERCENTAGE";
-        const fetchedValue = Number(
-          storeData?.discountValue ?? storeData?.discount ?? 0
-        );
-        setDiscountType(fetchedType);
-        setValue(fetchedValue > 0 ? String(fetchedValue) : "");
-        setCategoryId("");
-      } catch (e) {
-        console.error("❌ Error fetching store data:", e);
-        // fallback to clean slate
-        setDiscountType("PERCENTAGE");
-        setValue("");
-        setCategoryId("");
-      }
+      setDiscountType("PERCENTAGE");
+      setValue("");
+      setCategoryId("");
     }
   };
 
@@ -158,13 +123,13 @@ export function StoreDiscountButton({
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" className="gap-1.5">
           <Percent className="h-4 w-4" />
-          {t("Store Discount")}
+          {t("storeProductsDiscount")}
         </Button>
       </DialogTrigger>
 
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{t("Store Discount")}</DialogTitle>
+          <DialogTitle>{t("storeProductsDiscount")}</DialogTitle>
           <DialogDescription>
             {t("StoreDiscountDescription")}
           </DialogDescription>

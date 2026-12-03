@@ -11,6 +11,7 @@ import { StoreStats } from "./details/StoreStats";
 import { StoreTabs } from "./details/StoreTabs";
 import { StoreManagedByAdminToggle } from "./details/StoreManagedByAdminToggle";
 import { StoreDiscountButton } from "./details/StoreDiscountButton";
+import { RestaurantCouponButton } from "./details/RestaurantCouponButton";
 import { StorePickupToggle } from "./details/StorePickupToggle";
 import { StorePrepTimeButton } from "./details/StorePrepTimeButton";
 import { StoreReportDialog } from "./details/StoreReportDialog";
@@ -20,7 +21,7 @@ import { useTranslations } from "@/lib/i18n";
 import { AlertTriangle } from "lucide-react";
 
 interface StoreDetailsPageProps {
-  data: stores;
+  data: stores & { editableRestaurantCouponId?: number | null };
   branches: ApiResponse<any[]>;
   categories: ApiResponse<any[]>;
   orders: ApiResponse<any[]>;
@@ -47,14 +48,6 @@ export default function StoreDetailsPage({
     | "FIXED";
   const commissionLabel =
     currentCommissionType === "PERCENTAGE" ? `${currentCommission}%` : String(currentCommission);
-
-  const currentDiscount = Number((data as any)?.discountValue ?? (data as any)?.discount ?? 0);
-  const currentDiscountType = ((data as any)?.discountType === "FIXED" ? "FIXED" : "PERCENTAGE") as
-    | "PERCENTAGE"
-    | "FIXED";
-  const discountLabel =
-    currentDiscountType === "PERCENTAGE" ? `${currentDiscount}%` : String(currentDiscount);
-  const hasDiscount = currentDiscount > 0;
 
   const walletBalance =
     ((data as any)?.branches || []).reduce(
@@ -102,13 +95,6 @@ export default function StoreDetailsPage({
               <StoreCustomCommissionBadge storeId={Number(data.id)} />
             </>
           )}
-          {hasDiscount && (
-            <div className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground bg-orange-500/10 dark:bg-orange-500/20 px-3 py-1.5 rounded-lg border border-orange-400/40">
-              <span>{t("Store Discount")}:</span>
-              <span className="text-orange-600 dark:text-orange-400 font-semibold">{discountLabel}</span>
-              <span className="text-xs">({t(currentDiscountType)})</span>
-            </div>
-          )}
           {accumulatedDiscount > 0 && (
             <div className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground bg-amber-500/10 dark:bg-amber-500/20 px-3 py-1.5 rounded-lg border border-amber-400/40">
               <span>{t("Unsettled Fortune Discounts") || "خصومات معلقة"}:</span>
@@ -131,11 +117,13 @@ export default function StoreDetailsPage({
             />
           </div>
           <div className="flex items-center gap-2 shrink-0 flex-nowrap">
-            <StoreDiscountButton
-              storeId={Number(data.id)}
-              initialDiscountType={currentDiscountType}
-              initialDiscountValue={currentDiscount}
-            />
+            {!isMartOrKiosk && (
+              <RestaurantCouponButton
+                storeId={data.id}
+                coupon={data.Coupon?.id === data.editableRestaurantCouponId ? data.Coupon : undefined}
+              />
+            )}
+            <StoreDiscountButton storeId={data.id} />
             <ApplyTemplateButton storeId={Number(data.id)} />
             <StorePrepTimeButton
               storeId={Number(data.id)}

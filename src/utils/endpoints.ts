@@ -52,6 +52,8 @@ export const endpoints = {
   userWallet: '/api/users/me/wallet',
   storeMeWallet: '/api/stores/me/wallet',
   coupons: "/api/coupons",
+  couponStores: "/stores",
+  couponPercentage: "/percentage",
   subscriptionStatistics: "/api/subscription/statistics",
   studentSubscriptions: "/api/students/my/subscriptions",
   accountingStatistics: "/api/accounting/statistics",

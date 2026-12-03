@@ -199,7 +199,7 @@ export function DiscountFields({
 }: {
   ar: boolean;
   discountType: "AMOUNT" | "PERCENTAGE";
-  setDiscountType: (v: "AMOUNT" | "PERCENTAGE") => void;
+  setDiscountType?: (v: "AMOUNT" | "PERCENTAGE") => void;
   value: string;
   setValue: (v: string) => void;
   cap: string;
@@ -207,9 +207,9 @@ export function DiscountFields({
 }) {
   return (
     <div className="grid gap-2">
-      <Label>{ar ? "الخصم" : "Discount"}</Label>
+      <Label>{ar ? "الخصم" : "Discount"}{!setDiscountType && " (%)"}</Label>
       <div className="flex gap-2">
-        <div className="inline-flex shrink-0 rounded-lg border p-0.5">
+        {setDiscountType && <div className="inline-flex shrink-0 rounded-lg border p-0.5">
           {(["AMOUNT", "PERCENTAGE"] as const).map((t) => (
             <button
               key={t}
@@ -222,7 +222,7 @@ export function DiscountFields({
               {t === "AMOUNT" ? (ar ? "مبلغ (ج)" : "Amount") : ar ? "نسبة (%)" : "Percent"}
             </button>
           ))}
-        </div>
+        </div>}
         <Input
           type="number"
           min={1}

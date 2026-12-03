@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import SelectPaginated from "@/components/common/Inputs/select/SelectPaginatedInput";
 import { apiClient } from "@/lib/axios";
 import { useLocale } from "@/lib/i18n";
-import { useRouter } from "@/lib/navigation";
+import { useRouter, useSearchParams } from "@/lib/navigation";
 import { toast } from "sonner";
 import {
   ArrowRight,
@@ -75,19 +75,24 @@ export default function CouponWizard() {
   const locale = useLocale();
   const ar = locale === "ar";
   const router = useRouter();
-  const [template, setTemplate] = useState<Template | null>(null);
+  const requestedRestaurant = Number(useSearchParams().get("restaurantId"));
+  const restaurantId = Number.isSafeInteger(requestedRestaurant) && requestedRestaurant > 0
+    ? requestedRestaurant
+    : null;
+  const returnPath = restaurantId ? `/stores/${restaurantId}` : "/coupons";
+  const [template, setTemplate] = useState<Template | null>(restaurantId ? "STORES" : null);
   const [batchOpen, setBatchOpen] = useState(false);
 
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(restaurantId ? (ar ? "خصم المطعم" : "Restaurant discount") : "");
   const [code, setCode] = useState(randomCode("MK", 5));
-  const [discountType, setDiscountType] = useState<"AMOUNT" | "PERCENTAGE">("AMOUNT");
+  const [discountType, setDiscountType] = useState<"AMOUNT" | "PERCENTAGE">(restaurantId ? "PERCENTAGE" : "AMOUNT");
   const [value, setValue] = useState("");
   const [cap, setCap] = useState("");
   const [maxUsage, setMaxUsage] = useState("100");
   const [minOrder, setMinOrder] = useState("");
   const [start, setStart] = useState(today());
   const [end, setEnd] = useState(inDays(30));
-  const [hidden, setHidden] = useState(true);
+  const [hidden, setHidden] = useState(!restaurantId);
   const [customers, setCustomers] = useState<any>([]);
   const [stores, setStores] = useState<any>([]);
   const [zones, setZones] = useState<any>([]);
@@ -113,13 +118,13 @@ export default function CouponWizard() {
     const d = discountText({ discountType, discountValue: Number(value) || 0, maxDiscountValue: Number(cap) || 0 }, ar);
     const who =
       tpl.id === "CUSTOMERS" ? (ar ? `لـ ${ids(customers).length} عميل` : `for ${ids(customers).length} customers`)
-      : tpl.id === "STORES" ? (ar ? `على ${ids(stores).length} مطعم` : `on ${ids(stores).length} stores`)
+      : tpl.id === "STORES" ? (ar ? `على ${restaurantId ? 1 : ids(stores).length} مطعم` : `on ${restaurantId ? 1 : ids(stores).length} stores`)
       : tpl.id === "FIRST_ORDER" ? (ar ? "على أول طلب" : "on a first order")
       : ar ? "لأي عميل" : "for any customer";
     return ar
       ? `الكود ${code || "—"}: خصم ${d} ${who}${Number(minOrder) > 0 ? ` على طلب من ${minOrder} ج` : ""}. يتستخدم ${maxUsage || 0} مرة إجمالي، كل عميل مرة واحدة، من ${fmtDate(start)} لـ ${fmtDate(end)}.${hidden ? " مخفي: مش هيظهر في الأبلكيشن." : " هيظهر في الأبلكيشن."}`
       : `Code ${code}: ${d} off ${who}. ${maxUsage} uses in total, once per customer, ${start} → ${end}.${hidden ? " Hidden." : ""}`;
-  }, [tpl, discountType, value, cap, ar, customers, stores, code, minOrder, maxUsage, start, end, hidden]);
+  }, [tpl, discountType, value, cap, ar, customers, stores, code, minOrder, maxUsage, start, end, hidden, restaurantId]);
 
   const submit = async () => {
     if (!tpl) return;
@@ -127,10 +132,11 @@ export default function CouponWizard() {
     if (!title.trim()) errs.push(ar ? "اسم الكوبون" : "name");
     if (!/^[A-Z0-9]{3,20}$/.test(code)) errs.push(ar ? "الكود (3–20 حرف/رقم إنجليزي)" : "code (3–20 letters/digits)");
     if (!(Number(value) > 0) || (discountType === "PERCENTAGE" && Number(value) > 100)) errs.push(ar ? "قيمة الخصم" : "discount");
+    if (restaurantId && !Number.isInteger(Number(value))) errs.push(ar ? "اكتب النسبة كرقم صحيح" : "enter a whole percentage");
     if (!(Number(maxUsage) >= 1)) errs.push(ar ? "عدد مرات الاستخدام" : "uses");
     if (!(end > start)) errs.push(ar ? "تاريخ النهاية بعد البداية" : "end after start");
     if (tpl.id === "CUSTOMERS" && !ids(customers).length) errs.push(ar ? "اختار عميل واحد على الأقل" : "pick a customer");
-    if (tpl.id === "STORES" && !ids(stores).length) errs.push(ar ? "اختار مطعم واحد على الأقل" : "pick a store");
+    if (tpl.id === "STORES" && !restaurantId && !ids(stores).length) errs.push(ar ? "اختار مطعم واحد على الأقل" : "pick a store");
     if (errs.length) return toast.error((ar ? "راجع: " : "Check: ") + errs.join("، "));
 
     const percent = discountType === "PERCENTAGE";
@@ -151,7 +157,7 @@ export default function CouponWizard() {
       isHidden: hidden,
     };
     if (tpl.id === "CUSTOMERS") body.userIds = ids(customers);
-    if (tpl.id === "STORES") body.storeIds = ids(stores);
+    if (tpl.id === "STORES" && !restaurantId) body.storeIds = ids(stores);
     if (ids(zones).length) body.zoneIds = ids(zones);
     if (!hidden && notify && notifTitle.trim() && notifBody.trim()) {
       body.notificationTitle = { ar: notifTitle.trim(), en: notifTitle.trim() };
@@ -160,9 +166,9 @@ export default function CouponWizard() {
 
     setSaving(true);
     try {
-      await apiClient.post("/api/coupons", body);
+      await apiClient.post(restaurantId ? `/api/coupons/stores/${restaurantId}` : "/api/coupons", body);
       toast.success(ar ? `اتعمل الكوبون ${code}` : `Coupon ${code} created`);
-      router.push("/coupons");
+      router.push(returnPath);
     } catch (err: any) {
       const msg = err?.response?.data?.message || "";
       toast.error(/code|unique|exist/i.test(msg) ? (ar ? "الكود ده موجود قبل كده، غيّره" : "This code already exists") : msg || (ar ? "فشل الحفظ" : "Save failed"));
@@ -220,14 +226,14 @@ export default function CouponWizard() {
   // Step 2: the few things that matter + optional extras.
   return (
     <div className="mx-auto max-w-3xl space-y-5 p-4 md:p-6">
-      <button type="button" onClick={() => setTemplate(null)} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowRight className="h-4 w-4 rtl:rotate-0 ltr:rotate-180" /> {ar ? "رجوع لأنواع الكوبونات" : "Back"}
+      <button type="button" onClick={() => restaurantId ? router.push(returnPath) : setTemplate(null)} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowRight className="h-4 w-4 rtl:rotate-0 ltr:rotate-180" /> {restaurantId && ar ? "رجوع للمطعم" : ar ? "رجوع لأنواع الكوبونات" : "Back"}
       </button>
       <div className="flex items-center gap-3">
         <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary"><tpl.icon className="h-5 w-5" /></span>
         <div>
-          <h1 className="text-xl font-bold">{ar ? tpl.ar : tpl.en}</h1>
-          <p className="text-xs text-muted-foreground">{ar ? tpl.arHint : tpl.enHint}</p>
+          <h1 className="text-xl font-bold">{restaurantId ? (ar ? "كوبون خصم المطعم" : "Restaurant discount coupon") : (ar ? tpl.ar : tpl.en)}</h1>
+          <p className="text-xs text-muted-foreground">{restaurantId ? (ar ? "العميل بيستخدم الكود عند إتمام الطلب." : "Customers use the code at checkout.") : (ar ? tpl.arHint : tpl.enHint)}</p>
         </div>
       </div>
 
@@ -248,7 +254,7 @@ export default function CouponWizard() {
           </div>
         </div>
 
-        <DiscountFields ar={ar} discountType={discountType} setDiscountType={setDiscountType} value={value} setValue={setValue} cap={cap} setCap={setCap} />
+        <DiscountFields ar={ar} discountType={discountType} setDiscountType={restaurantId ? undefined : setDiscountType} value={value} setValue={setValue} cap={cap} setCap={setCap} />
 
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="grid gap-1.5">
@@ -272,14 +278,14 @@ export default function CouponWizard() {
             <SelectPaginated apiUrl={["customers"]} name="userIds" isMulti searchTermKey="name" value={customers} onChange={(v: any) => setCustomers(v)} placeholder={ar ? "دوّر بالاسم أو الرقم" : "Search customers"} />
           </div>
         )}
-        {tpl.id === "STORES" && (
+        {tpl.id === "STORES" && !restaurantId && (
           <div className="grid gap-1.5">
             <Label className="flex items-center gap-1.5"><Store className="h-4 w-4" /> {ar ? "المطاعم" : "Stores"}</Label>
             <SelectPaginated apiUrl={["stores"]} name="storeIds" isMulti value={stores} onChange={(v: any) => setStores(v)} placeholder={ar ? "اختار المطاعم" : "Pick stores"} />
           </div>
         )}
 
-        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border p-3">
+        {!restaurantId && <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border p-3">
           <span>
             <span className="flex items-center gap-1.5 text-sm font-semibold"><EyeOff className="h-4 w-4" /> {ar ? "كوبون مخفي" : "Hidden coupon"}</span>
             <span className="block text-xs text-muted-foreground">
@@ -287,7 +293,7 @@ export default function CouponWizard() {
             </span>
           </span>
           <Switch checked={hidden} onCheckedChange={setHidden} />
-        </label>
+        </label>}
       </section>
 
       {/* Advanced */}
@@ -327,7 +333,7 @@ export default function CouponWizard() {
       <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm leading-relaxed">{summary}</div>
 
       <div className="flex justify-end gap-2">
-        <Button variant="outline" onClick={() => router.push("/coupons")}>{ar ? "إلغاء" : "Cancel"}</Button>
+        <Button variant="outline" onClick={() => router.push(returnPath)}>{ar ? "إلغاء" : "Cancel"}</Button>
         <Button onClick={submit} disabled={saving}>
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : ar ? "اعمل الكوبون" : "Create coupon"}
         </Button>
