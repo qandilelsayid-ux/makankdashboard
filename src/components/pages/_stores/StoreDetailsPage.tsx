@@ -39,6 +39,8 @@ export default function StoreDetailsPage({
   bundles
 }: StoreDetailsPageProps) {
   const t = useTranslations();
+  // Mart / Kiosk charge the prices the admin sets: no commission there.
+  const isMartOrKiosk = Boolean((data as any)?.isMart || (data as any)?.isKiosk);
   const currentCommission = Number((data as any)?.commission ?? (data as any)?.commotion ?? 0);
   const currentCommissionType = ((data as any)?.commissionType === "FIXED" ? "FIXED" : "PERCENTAGE") as
     | "PERCENTAGE"
@@ -86,12 +88,20 @@ export default function StoreDetailsPage({
         <StoreHero data={data} />
         {/* Info badges — commission & discount */}
         <div className="flex flex-wrap items-center gap-2 px-1">
-          <div className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground bg-muted/50 px-3 py-1.5 rounded-lg border">
-            <span>{t("Store Commission")}:</span>
-            <span className="text-foreground font-semibold">{commissionLabel}</span>
-            <span className="text-xs">({t(currentCommissionType)})</span>
-          </div>
-          <StoreCustomCommissionBadge storeId={Number(data.id)} />
+          {isMartOrKiosk ? (
+            <div className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground bg-muted/50 px-3 py-1.5 rounded-lg border">
+              {t("martKioskNoCommission")}
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground bg-muted/50 px-3 py-1.5 rounded-lg border">
+                <span>{t("Store Commission")}:</span>
+                <span className="text-foreground font-semibold">{commissionLabel}</span>
+                <span className="text-xs">({t(currentCommissionType)})</span>
+              </div>
+              <StoreCustomCommissionBadge storeId={Number(data.id)} />
+            </>
+          )}
           {hasDiscount && (
             <div className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground bg-orange-500/10 dark:bg-orange-500/20 px-3 py-1.5 rounded-lg border border-orange-400/40">
               <span>{t("Store Discount")}:</span>
@@ -134,11 +144,13 @@ export default function StoreDetailsPage({
               initialDeliveryMax={Number((data as any)?.deliveryTimeMaxMinutes ?? 0)}
               initialMinOrderAmount={Number((data as any)?.minOrderAmount ?? 0)}
             />
-            <StoreCommotionButton
-              storeId={Number(data.id)}
-              initialValue={currentCommission}
-              initialType={currentCommissionType}
-            />
+            {!isMartOrKiosk && (
+              <StoreCommotionButton
+                storeId={Number(data.id)}
+                initialValue={currentCommission}
+                initialType={currentCommissionType}
+              />
+            )}
             <ResetPeriodButton
               endPoint={["storeResetPeriod"]}
               label={t("Reset Store Period") || "تصفير فترة المتجر"}

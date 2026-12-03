@@ -3457,6 +3457,7 @@
   "commissionDiscountedHint": "Applies to every product that has a discount right now in this store. A percentage is taken from the original price before the discount.",
   "customCommissionApplied": "Applied to {count} products",
   "customCommissionRemoved": "Products are back on the store commission",
+  "martKioskNoCommission": "Mart and Kiosk have no commission: customers pay the exact price you set",
   "productsWithCustomCommission": "Products with their own commission",
   "removeAllCustomCommission": "Back to store commission",
   "noCustomCommission": "No products have their own commission; everything uses the store commission.",

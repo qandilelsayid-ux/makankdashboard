@@ -3460,6 +3460,7 @@
   "commissionDiscountedHint": "هتتطبق على كل منتج عليه خصم دلوقتي في المتجر ده. النسبة المئوية بتتحسب من السعر الأصلي قبل الخصم.",
   "customCommissionApplied": "اتطبقت على {count} منتج",
   "customCommissionRemoved": "رجعت المنتجات لكوميشن المتجر",
+  "martKioskNoCommission": "المارت والكشك من غير عمولة: العميل بيدفع السعر اللي انت حاطه بالظبط",
   "productsWithCustomCommission": "منتجات ليها كوميشن خاصة",
   "removeAllCustomCommission": "رجّع لكوميشن المتجر",
   "noCustomCommission": "مفيش منتجات ليها كوميشن خاصة، كله ماشي بكوميشن المتجر.",
