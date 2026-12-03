@@ -18,6 +18,7 @@ import { useRouter } from "@/lib/navigation";
 import { Loader2, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { CUSTOM_COMMISSION_CHANGED } from "./StoreCustomCommissionBadge";
 
 type CommissionType = "PERCENTAGE" | "FIXED";
 // STORE = the whole store (the store commission). The others set a commission
@@ -141,6 +142,7 @@ export function StoreCommotionButton({
         // store page itself doesn't show per-product commission.
         resetScope();
         loadRows();
+        window.dispatchEvent(new Event(CUSTOM_COMMISSION_CHANGED));
       }
     } else {
       toast.error(t("error"), { description: res?.result?.message ?? t("error") });
@@ -159,6 +161,7 @@ export function StoreCommotionButton({
     if (res.success) {
       toast.success(t("customCommissionRemoved"));
       loadRows();
+      window.dispatchEvent(new Event(CUSTOM_COMMISSION_CHANGED));
     } else {
       toast.error(t("error"), { description: res?.result?.message ?? t("error") });
     }

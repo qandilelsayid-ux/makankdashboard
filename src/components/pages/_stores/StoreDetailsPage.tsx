@@ -2,6 +2,7 @@ import { stores } from "@/pages/dashboard/stores/types";
 import ResetPeriodButton from "@/components/pages/_dashboard/ResetPeriodButton";
 import { StoreAbout } from "./details/StoreAbout";
 import { StoreCommotionButton } from "./details/StoreCommotionButton";
+import { StoreCustomCommissionBadge } from "./details/StoreCustomCommissionBadge";
 import { ApplyTemplateButton } from "./details/ApplyTemplateButton";
 import { StoreApprovalAction } from "./StoreApprovalAction";
 import { StoreHero } from "./details/StoreHero";
@@ -90,6 +91,7 @@ export default function StoreDetailsPage({
             <span className="text-foreground font-semibold">{commissionLabel}</span>
             <span className="text-xs">({t(currentCommissionType)})</span>
           </div>
+          <StoreCustomCommissionBadge storeId={Number(data.id)} />
           {hasDiscount && (
             <div className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground bg-orange-500/10 dark:bg-orange-500/20 px-3 py-1.5 rounded-lg border border-orange-400/40">
               <span>{t("Store Discount")}:</span>
