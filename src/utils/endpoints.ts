@@ -165,6 +165,7 @@ export const endpoints = {
   commissionPauseStatus: "/api/stores/commission/pause/status",
   commissionPauseAll: "/api/stores/commission/pause/all",
   driverCommissionReport: "/api/statistics/driver-commission",
+  orderItems: "/items",
   onlineDelivery: "/api/orders",
   onlineDeliverySellerProfile: "/api/orders/online-delivery/seller-profile",
   bundles: "/api/bundles",

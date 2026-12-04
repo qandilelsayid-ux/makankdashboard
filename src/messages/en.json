@@ -95,6 +95,8 @@
   "DRIVER_BREAK_ENDED": "Driver Break Ended",
   "AFK_BREAK": "Auto AFK Break",
   "ORDER_STATUS_CHANGED": "Order Status Changed",
+  "ORDER_ITEM_PRICE_CHANGED": "Order item price changed",
+  "ORDER_ITEM_REMOVED": "Order item removed",
   "SHIPPING_ASSIGNED": "Shipment Driver Assigned",
   "SHIPPING_STATUS_CHANGED": "Shipment Status Changed",
   "SHIPPING_CANCELLED": "Shipment Cancelled",

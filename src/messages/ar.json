@@ -95,6 +95,8 @@
   "DRIVER_BREAK_ENDED": "إنهاء استراحة مندوب",
   "AFK_BREAK": "استراحة تلقائية للمندوب",
   "ORDER_STATUS_CHANGED": "تغيير حالة طلب",
+  "ORDER_ITEM_PRICE_CHANGED": "تعديل سعر صنف في طلب",
+  "ORDER_ITEM_REMOVED": "مسح صنف من طلب",
   "SHIPPING_ASSIGNED": "تعيين مندوب لشحنة محافظات",
   "SHIPPING_STATUS_CHANGED": "تغيير حالة شحنة محافظات",
   "SHIPPING_CANCELLED": "إلغاء شحنة محافظات",

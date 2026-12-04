@@ -5,10 +5,11 @@ import { Gift, User as UserIcon, Package } from "lucide-react";
 import { useLocale, useTranslations } from "@/lib/i18n";
 import Image from "@/lib/Image";
 import { getEnv } from "@/lib/env";
+import OrderItemActions from "./OrderItemActions";
 
 const imgUrl = getEnv("VITE_API_IMG_URL");
 
-export default function OrderItemsList({ items, storeCommission }: { items: ApiResponseOrderItemsItem[], storeCommission?: number }) {
+export default function OrderItemsList({ items, storeCommission, orderId, canEditItems = false }: { items: ApiResponseOrderItemsItem[], storeCommission?: number, orderId?: number, canEditItems?: boolean }) {
     const t = useTranslations();
     const locale = useLocale();
 
@@ -78,7 +79,16 @@ export default function OrderItemsList({ items, storeCommission }: { items: ApiR
                             )
                         )}
                     </div>
-                    <div className="font-semibold whitespace-nowrap">
+                    <div className="flex items-center gap-1 font-semibold whitespace-nowrap">
+                        {canEditItems && orderId && !insideBundle && !item.isFree && !item.orderBundleId && (
+                            <OrderItemActions
+                                orderId={orderId}
+                                itemId={item.id}
+                                productName={(item.Service?.name as any)?.[locale] || (item.Service?.name as any)?.ar || (item.Service?.name as any)?.en || ""}
+                                quantity={Number(item.quantity) || 1}
+                                restaurantLine={(item as any).restaurantLineTotal ?? null}
+                            />
+                        )}
                         {item.isFree ? (
                             <span className="text-green-600 dark:text-green-400 text-sm font-bold">0.00</span>
                         ) : (

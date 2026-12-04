@@ -61,6 +61,14 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
     (userProfile?.Role?.default === true || userProfile?.default === true)
   );
   const customDeliveryStations = (data as any)?.Stations ?? (data as any)?.stations ?? [];
+  // Admin can change a product's price or remove it until the order is delivered
+  // (restaurant orders only — Mart / Kiosk have their own replacement screen).
+  const orderStore = (data as any)?.Branch?.Store;
+  const canEditItems =
+    ["PENDING", "PREPARING", "READY_PICKUP", "ON_THE_WAY"].includes(String((data as any)?.status)) &&
+    (data as any)?.type !== "CUSTOM_DELIVERY" &&
+    !orderStore?.isMart && !orderStore?.isKiosk &&
+    !(data as any)?.Branch?.isMart && !(data as any)?.Branch?.isKiosk;
   const isCustomCourierOrder = (data as any)?.type === "CUSTOM_DELIVERY";
   const hasCustomDeliveryInfo =
     data?.invoice?.customDelivery ||
@@ -276,7 +284,7 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
               {t("Order Items")}
             </h2>
             {data?.OrderItems && data?.OrderItems.length > 0 ? (
-              <OrderItemsList items={data?.OrderItems} storeCommission={data?.storeCommission} />
+              <OrderItemsList items={data?.OrderItems} storeCommission={data?.storeCommission} orderId={Number(data?.id)} canEditItems={canEditItems} />
             ) : (
               <div className="text-center text-muted-foreground py-6 border border-dashed rounded-lg bg-muted/10">
                 {t("No items in this order")}
