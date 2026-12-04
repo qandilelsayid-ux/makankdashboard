@@ -39,13 +39,19 @@ export const getOrderTotalDiscount = (order: Record<string, any>): number => {
 };
 
 /**
- * What the store commission really earns the platform on this order.
- * The commission markup first covers the order's discounts, so a 10%
- * commission on a 10% discount earns nothing (same rule the backend uses
- * for adminCommission and the wallets).
+ * What the store commission really earns the platform on this order, from
+ * the figures recorded when it was placed: adminCommission = service fee +
+ * store commission earned − loyalty (platform-paid). A restaurant's own offer
+ * no longer eats into it; only coupons / rewards do (backend rule).
  */
 export const getEffectiveStoreCommission = (order: Record<string, any>): number => {
   if (!order) return 0;
+  const recorded = Number(order?.adminCommission ?? order?.invoice?.summary?.commission);
+  if (Number.isFinite(recorded) && (order?.adminCommission != null || order?.invoice?.summary?.commission != null)) {
+    const global = Number(order?.globalCommission ?? order?.invoice?.summary?.globalCommission ?? 0) || 0;
+    const loyalty = Number(order?.invoice?.summary?.loyaltyDiscount ?? 0) || 0;
+    return Math.max(0, Number((recorded - global + loyalty).toFixed(2)));
+  }
   const excess = order?.invoice?.summary?.excessStoreCommission;
   if (excess !== undefined && excess !== null) return Number(excess) || 0;
   const raw = Number(order?.storeCommission ?? order?.store_commission ?? order?.invoice?.summary?.storeCommission ?? 0);

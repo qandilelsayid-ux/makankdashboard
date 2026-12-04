@@ -339,16 +339,9 @@ export default function OrdersColumns(): any {
       header: () => <IconHeader columnKey="AdminCommission" />,
       cell: ({ row, getValue }) => {
         const order = row?.original;
-        const rawAdminCommission = Number(getValue() ?? order?.adminCommission ?? order?.invoice?.summary?.adminCommission ?? 0);
-        const storeCommission = Number(order?.storeCommission ?? order?.invoice?.summary?.storeCommission ?? 0);
-        const globalCommission = Number(order?.globalCommission ?? order?.invoice?.summary?.globalCommission ?? 0);
-        const totalDiscount = getOrderTotalDiscount(order);
-        const excessStoreCommission = Math.max(0, storeCommission - totalDiscount);
-        const effectiveAdminCommission = globalCommission + excessStoreCommission;
-        
-        const val = (storeCommission > 0 && totalDiscount >= storeCommission)
-          ? effectiveAdminCommission
-          : rawAdminCommission;
+        // What the platform earned, as recorded on the order (and charged to
+        // the driver) — never re-derived from today's menu.
+        const val = Number(getValue() ?? order?.adminCommission ?? order?.invoice?.summary?.commission ?? 0);
         return <PriceAmount value={val} />;
       }
     },

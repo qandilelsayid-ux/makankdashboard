@@ -39,8 +39,17 @@ export default function ServicesColumns(): ColumnDef<Record<string, unknown>>[] 
     },
     {
       accessorKey: "price",
-      header: () => <IconHeader columnKey="Price" />,
+      header: () => <IconHeader columnKey="restaurantPriceColumn" />,
       cell: ({ getValue }) => <PriceAmount value={getValue() as number} />
+    },
+    {
+      // What the customer pays in the app (restaurant price + platform commission).
+      accessorKey: "customerEffectivePrice",
+      header: () => <IconHeader columnKey="customerPriceColumn" />,
+      cell: ({ row }) => {
+        const value = (row.original as any).customerEffectivePrice ?? (row.original as any).customerPrice;
+        return value === undefined || value === null ? <span>—</span> : <PriceAmount value={Number(value)} />;
+      }
     },
     {
       accessorKey: "status",

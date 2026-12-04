@@ -97,6 +97,8 @@
   "ORDER_STATUS_CHANGED": "Order Status Changed",
   "ORDER_ITEM_PRICE_CHANGED": "Order item price changed",
   "ORDER_ITEM_REMOVED": "Order item removed",
+  "restaurantPriceColumn": "Restaurant price",
+  "customerPriceColumn": "Customer price in the app",
   "platformDiscountShare": "Platform share of the offer % (optional)",
   "platformDiscountShareHint": "How much of the discount the platform carries with the restaurant. Example: product 100, discount 20, platform 20% → the platform carries 4 out of its commission and the restaurant gets 84. Never more than the platform commission on the product. Leave empty if the restaurant carries it all.",
   "platformDiscountContribution": "Platform share of the restaurant offer",
