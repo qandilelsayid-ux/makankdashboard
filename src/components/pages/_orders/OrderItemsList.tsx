@@ -82,7 +82,8 @@ export default function OrderItemsList({ items, storeCommission }: { items: ApiR
                         {item.isFree ? (
                             <span className="text-green-600 dark:text-green-400 text-sm font-bold">0.00</span>
                         ) : (
-                            <PriceAmount value={item.price} />
+                            // The restaurant's own price for the line (no platform commission).
+                            <PriceAmount value={Number.isFinite(Number((item as any).restaurantLineTotal)) && (item as any).restaurantLineTotal !== null ? Number((item as any).restaurantLineTotal) : item.price} />
                         )}
                     </div>
                 </div>

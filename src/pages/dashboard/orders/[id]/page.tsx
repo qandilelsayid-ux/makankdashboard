@@ -107,8 +107,13 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
 
   const storeCommission = Number(data?.storeCommission ?? (data as any)?.financialBreakdown?.storeCommission ?? 0);
   const productsPriceWithCommission = Number(data?.price ?? 0);
-  
-  if (totalItemDiscounts === 0 && (data as any)?.financialBreakdown?.discountAmount) {
+
+  // The restaurant's offer as recorded when the order was placed (newer orders);
+  // older orders fall back to the catalog figures above.
+  const recordedItemDiscount = Number((data as any)?.invoice?.summary?.itemDiscount);
+  if (Number.isFinite(recordedItemDiscount)) {
+    totalItemDiscounts = recordedItemDiscount;
+  } else if (totalItemDiscounts === 0 && (data as any)?.financialBreakdown?.discountAmount) {
     totalItemDiscounts = Number((data as any)?.financialBreakdown?.discountAmount ?? 0);
   }
 
@@ -121,6 +126,22 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
     (data as any)?.financialBreakdown?.payToStoreAmount ??
     Math.max(0, productsPriceWithCommission - excessStoreCommission)
   );
+  // Printed receipt: each line at the restaurant's own price (no commission).
+  const restaurantLine = (item: any) => {
+    const v = item?.restaurantLineTotal;
+    return v !== null && v !== undefined && Number.isFinite(Number(v)) ? Number(v) : Number(item?.price ?? 0);
+  };
+  const receiptProductsTotal = Array.isArray(data?.OrderItems)
+    ? data.OrderItems.reduce((sum: number, item: any) => sum + (item?.isFree ? 0 : restaurantLine(item)), 0)
+    : 0;
+  const receiptItemDiscount = Array.isArray(data?.OrderItems)
+    ? data.OrderItems.reduce((sum: number, item: any) => {
+        const original = Number(item?.restaurantOriginalLineTotal);
+        return Number.isFinite(original) && item?.restaurantOriginalLineTotal !== null
+          ? sum + Math.max(0, original - restaurantLine(item))
+          : sum;
+      }, 0)
+    : 0;
   return (
     <>
       <div className="container mx-auto py-8 max-w-6xl px-4 lg:px-6 print:hidden">
@@ -289,8 +310,8 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
                 </div>
               )}
 
-              {/* 3. Store Commission Added */}
-              {storeCommission > 0 && (
+              {/* 3. Store Commission Added — full admin only */}
+              {isSuperAdmin && storeCommission > 0 && (
                 <div className="flex justify-between text-slate-700 dark:text-slate-300">
                   <span>- {t("storeCommissionAdded") || "عمولة المتجر المضافة"}</span>
                   <span className="font-medium">
@@ -299,16 +320,18 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
                 </div>
               )}
 
-              {/* 4. Products Price with Commission (Collected from Customer for items) */}
+              {/* 4. Products Price with Commission (Collected from Customer for items) — full admin only */}
+              {isSuperAdmin && (
               <div className="flex justify-between font-semibold text-slate-900 dark:text-slate-100">
                 <span className="text-muted-foreground">- {t("productsPriceWithCommission") || "سعر المنتجات بالعمولة (المحصل للمنتجات)"}</span>
                 <span className="font-medium">
                   <PriceAmount value={productsPriceWithCommission} />
                 </span>
               </div>
+              )}
 
-              {/* 5. Net Store Earnings (Without Commission) - Only visible to Full Admin (Super Admin) */}
-              {isSuperAdmin && (
+              {/* 5. Net Store Earnings (Without Commission) — the restaurant's own figure, shown to everyone */}
+              {!isCustomCourierOrder && (
                 <div className="flex justify-between text-sky-700 dark:text-sky-400 bg-sky-50/50 dark:bg-sky-950/20 px-3 py-2 rounded-md border border-sky-100 dark:border-sky-900/30">
                   <span className="font-medium">- {t("storeNetEarnings") || "صافي مستحق المطعم (بدون عمولة)"}</span>
                   <span className="font-bold">
@@ -438,7 +461,7 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
                   {data?.paidWithWallet ? t("Yes") : t("No")}
                 </Badge>
               </div>
-              {data?.adminCommission > 0 && (
+              {isSuperAdmin && data?.adminCommission > 0 && (
                 <div className="flex justify-between">
                   <div>
                     <span className="text-muted-foreground block">- {t("Admin Commission")}</span>
@@ -870,7 +893,7 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
                       )}
                     </td>
                     <td className="text-center py-2 font-bold font-sans">{item.quantity}</td>
-                    <td className="text-left py-2 font-sans">{formatMoneyVal(item.price * item.quantity)} ج.م</td>
+                    <td className="text-left py-2 font-sans">{formatMoneyVal(restaurantLine(item))} ج.م</td>
                   </tr>
                 );
               })}
@@ -878,37 +901,24 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
           </table>
         </div>
 
-        {/* Totals */}
+        {/* Totals — the restaurant's own figures only: no platform commission,
+            service fee or delivery (the receipt is the restaurant's). */}
         <div className="space-y-2 text-xs">
-          <div className="flex justify-between">
-            <span>سعر المنتجات:</span>
-            <span className="font-sans">{formatMoneyVal(data?.price || 0)} ج.م</span>
-          </div>
-          {combinedDiscount > 0 && (
-            <div className="flex justify-between text-black">
-              <span>الخصم:</span>
-              <span className="font-sans">- {formatMoneyVal(combinedDiscount)} ج.م</span>
-            </div>
-          )}
-          <div className="flex justify-between">
-            <span>رسوم التوصيل:</span>
-            <span className="font-sans">{formatMoneyVal(data?.shipping || 0)} ج.م</span>
-          </div>
-          {serviceFee > 0 && (
-            <div className="flex justify-between">
-              <span>رسوم الخدمة:</span>
-              <span className="font-sans">{formatMoneyVal(serviceFee)} ج.م</span>
-            </div>
-          )}
-          {Number(data?.tip || (data as any)?.invoice?.tip || 0) > 0 && (
-            <div className="flex justify-between text-black">
-              <span>إكرامية (تبس):</span>
-              <span className="font-sans">+ {formatMoneyVal(Number(data?.tip || (data as any)?.invoice?.tip))} ج.م</span>
-            </div>
+          {receiptItemDiscount > 0 && (
+            <>
+              <div className="flex justify-between">
+                <span>سعر المنيو:</span>
+                <span className="font-sans">{formatMoneyVal(receiptProductsTotal + receiptItemDiscount)} ج.م</span>
+              </div>
+              <div className="flex justify-between text-black">
+                <span>خصم المطعم:</span>
+                <span className="font-sans">- {formatMoneyVal(receiptItemDiscount)} ج.م</span>
+              </div>
+            </>
           )}
           <div className="flex justify-between border-t border-double border-black pt-2 font-black text-sm">
-            <span>الإجمالي النهائي:</span>
-            <span className="font-sans">{formatMoneyVal(totalPrice || 0)} ج.م</span>
+            <span>إجمالي المنتجات:</span>
+            <span className="font-sans">{formatMoneyVal(receiptProductsTotal)} ج.م</span>
           </div>
         </div>
 
