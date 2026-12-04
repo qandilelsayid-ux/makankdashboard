@@ -29,6 +29,8 @@ export function StoreDiscountButton({ storeId }: { storeId: number }) {
   const [open, setOpen] = useState(false);
   const [discountType, setDiscountType] = useState<DiscountType>("PERCENTAGE");
   const [value, setValue] = useState<string>("");
+  // Share (%) of this offer the platform carries, out of its commission.
+  const [platformShare, setPlatformShare] = useState<string>("");
   const [categoryIds, setCategoryIds] = useState<number[]>([]);
   const [isApplying, setIsApplying] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
@@ -57,7 +59,8 @@ export function StoreDiscountButton({ storeId }: { storeId: number }) {
       body: {
         discountType,
         value: numericValue,
-        ...(categoryIds.length ? { categoryIds } : {})
+        ...(categoryIds.length ? { categoryIds } : {}),
+        ...(Number(platformShare) > 0 ? { platformShare: Math.min(100, Number(platformShare)) } : {})
       }
     });
 
@@ -74,6 +77,7 @@ export function StoreDiscountButton({ storeId }: { storeId: number }) {
       });
       setOpen(false);
       setValue("");
+      setPlatformShare("");
       setCategoryIds([]);
       router.refresh();
     } else {
@@ -98,6 +102,7 @@ export function StoreDiscountButton({ storeId }: { storeId: number }) {
       toast.success(t("discountRemovedSuccessfully"));
       setOpen(false);
       setValue("");
+      setPlatformShare("");
       setCategoryIds([]);
       router.refresh();
     } else {
@@ -114,6 +119,7 @@ export function StoreDiscountButton({ storeId }: { storeId: number }) {
     if (nextOpen) {
       setDiscountType("PERCENTAGE");
       setValue("");
+      setPlatformShare("");
       setCategoryIds([]);
     }
   };
@@ -163,6 +169,20 @@ export function StoreDiscountButton({ storeId }: { storeId: number }) {
               onChange={e => setValue(e.target.value)}
               placeholder={discountType === "PERCENTAGE" ? "0 - 100" : "0"}
             />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="store-discount-platform-share">{t("platformDiscountShare")}</Label>
+            <Input
+              id="store-discount-platform-share"
+              type="number"
+              min={0}
+              max={100}
+              value={platformShare}
+              onChange={e => setPlatformShare(e.target.value)}
+              placeholder="0"
+            />
+            <p className="text-xs text-muted-foreground">{t("platformDiscountShareHint")}</p>
           </div>
 
           <div className="space-y-2">

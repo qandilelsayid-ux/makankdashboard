@@ -113,7 +113,12 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
     }
   }
 
-  const storeCommission = Number(data?.storeCommission ?? (data as any)?.financialBreakdown?.storeCommission ?? 0);
+  // The order keeps the platform's net store commission; the commission the
+  // customer paid on top of the products also covers the platform's share of
+  // the restaurant's offer, added back here for the breakdown.
+  const platformContribution = Number((data as any)?.invoice?.summary?.platformDiscountContribution) || 0;
+  const storeCommission =
+    Number(data?.storeCommission ?? (data as any)?.financialBreakdown?.storeCommission ?? 0) + platformContribution;
   const productsPriceWithCommission = Number(data?.price ?? 0);
 
   // The restaurant's offer as recorded when the order was placed (newer orders);
@@ -324,6 +329,16 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
                   <span>- {t("storeCommissionAdded") || "عمولة المتجر المضافة"}</span>
                   <span className="font-medium">
                     + <PriceAmount value={storeCommission} />
+                  </span>
+                </div>
+              )}
+
+              {/* 3b. Platform share of the restaurant's offer (out of its commission) — full admin only */}
+              {isSuperAdmin && platformContribution > 0 && (
+                <div className="flex justify-between text-violet-700 dark:text-violet-400">
+                  <span>- {t("platformDiscountContribution")}</span>
+                  <span className="font-medium">
+                    − <PriceAmount value={platformContribution} />
                   </span>
                 </div>
               )}
