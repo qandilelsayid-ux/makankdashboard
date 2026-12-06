@@ -60,7 +60,9 @@ export function StoreCommotionButton({
   const [isSaving, setIsSaving] = useState(false);
   const [rows, setRows] = useState<CustomCommissionRow[]>([]);
   const [loadingRows, setLoadingRows] = useState(false);
+  const [rowsFailed, setRowsFailed] = useState(false);
   const [removingId, setRemovingId] = useState<number | "all" | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   const text = (v: unknown) =>
     typeof v === "string" ? v : (v as any)?.[locale] ?? (v as any)?.ar ?? (v as any)?.en ?? "";
@@ -79,6 +81,7 @@ export function StoreCommotionButton({
       isLocalized: false
     });
     setRows(res.success && Array.isArray(res.data) ? (res.data as CustomCommissionRow[]) : []);
+    setRowsFailed(!res.success || !Array.isArray(res.data));
     setLoadingRows(false);
   }, [storeId]);
 
@@ -97,7 +100,7 @@ export function StoreCommotionButton({
     setServiceIds([]);
   };
 
-  const handleSave = async () => {
+  const handleSave = async (clearProductCommissions = false) => {
     if (scope === "CATEGORY" && categoryIds.length === 0) {
       toast.error(t("chooseCommissionCategory"));
       return;
@@ -113,7 +116,9 @@ export function StoreCommotionButton({
         ? await fetchHelper({
             endPoint: ["stores", storeId, "commission"],
             method: "PATCH",
-            body: { commission: Number(normalizedValue), commissionType }
+            body: clearProductCommissions
+              ? { commission: 0, commissionType, clearProductCommissions: true }
+              : { commission: normalizedValue, commissionType }
           })
         : await fetchHelper({
             endPoint: ["stores", storeId, "storeCustomCommission"],
@@ -132,10 +137,16 @@ export function StoreCommotionButton({
       toast.success(t("done"), {
         description:
           scope === "STORE"
-            ? t("commotionUpdated")
+            ? t(clearProductCommissions ? "allMenuCommissionsCleared" : "commotionUpdated")
             : t("customCommissionApplied").replace("{count}", String(applied ?? 0))
       });
       if (scope === "STORE") {
+        if (clearProductCommissions) {
+          setValue(0);
+          setRows([]);
+          setConfirmReset(false);
+          window.dispatchEvent(new Event(CUSTOM_COMMISSION_CHANGED));
+        }
         setOpen(false);
         router.refresh();
       } else {
@@ -163,6 +174,7 @@ export function StoreCommotionButton({
       toast.success(t("customCommissionRemoved"));
       loadRows();
       window.dispatchEvent(new Event(CUSTOM_COMMISSION_CHANGED));
+      router.refresh();
     } else {
       toast.error(t("error"), { description: res?.result?.message ?? t("error") });
     }
@@ -172,7 +184,11 @@ export function StoreCommotionButton({
   const scopes: Scope[] = ["STORE", "CATEGORY", "PRODUCTS", "DISCOUNTED"];
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={next => {
+      if (isSaving) return;
+      setOpen(next);
+      if (!next) setConfirmReset(false);
+    }}>
       <DialogTrigger asChild>
         <Button variant="secondary" size="sm">{t("setCommotion")}</Button>
       </DialogTrigger>
@@ -190,6 +206,7 @@ export function StoreCommotionButton({
               value={scope}
               onValueChange={next => {
                 setScope(next as Scope);
+                setConfirmReset(false);
                 resetScope();
               }}
               className="grid grid-cols-2 gap-2"
@@ -277,6 +294,25 @@ export function StoreCommotionButton({
               </span>
             </p>
           )}
+          {scope === "STORE" && normalizedValue === 0 && rows.some(row => row.customCommission > 0) && (
+            <p className="text-sm text-amber-700 dark:text-amber-300">{t("storeZeroCommissionHint")}</p>
+          )}
+          {scope === "STORE" && (confirmReset ? (
+            <div className="space-y-2 rounded-md border p-3" role="group" aria-label={t("clearAllMenuCommissions")}>
+              <p className="text-sm">{t("clearAllMenuCommissionsDescription")}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="destructive" size="sm" onClick={() => handleSave(true)} disabled={isSaving || removingId !== null}>
+                  {isSaving && <Loader2 className="me-1 h-4 w-4 animate-spin" />}
+                  {t("clearAllMenuCommissions")}
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setConfirmReset(false)} disabled={isSaving}>{t("cancel")}</Button>
+              </div>
+            </div>
+          ) : (
+            <Button variant="outline" size="sm" className="text-destructive" onClick={() => setConfirmReset(true)} disabled={isSaving || removingId !== null}>
+              {t("clearAllMenuCommissions")}
+            </Button>
+          ))}
 
           <div className="space-y-2 border-t pt-3">
             <div className="flex items-center justify-between gap-2">
@@ -287,7 +323,7 @@ export function StoreCommotionButton({
                   size="sm"
                   className="h-7 gap-1 text-destructive"
                   onClick={() => handleRemove()}
-                  disabled={removingId !== null}
+                  disabled={removingId !== null || isSaving}
                 >
                   {removingId === "all" ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -300,6 +336,8 @@ export function StoreCommotionButton({
             </div>
             {loadingRows ? (
               <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+            ) : rowsFailed ? (
+              <Button size="sm" variant="outline" onClick={loadRows}>{t("reloadProductCommissions")}</Button>
             ) : rows.length === 0 ? (
               <p className="text-xs text-muted-foreground">{t("noCustomCommission")}</p>
             ) : (
@@ -327,7 +365,7 @@ export function StoreCommotionButton({
                         size="icon"
                         className="h-7 w-7 text-destructive"
                         onClick={() => handleRemove(r.id)}
-                        disabled={removingId !== null}
+                        disabled={removingId !== null || isSaving}
                         aria-label={t("removeAllCustomCommission")}
                       >
                         {removingId === r.id ? (
@@ -345,10 +383,10 @@ export function StoreCommotionButton({
         </div>
 
         <DialogFooter className="gap-2">
-          <Button variant="outline" onClick={() => setOpen(false)}>
+          <Button variant="outline" onClick={() => { setConfirmReset(false); setOpen(false); }} disabled={isSaving}>
             {t("cancel")}
           </Button>
-          <Button onClick={handleSave} disabled={isSaving}>
+          <Button onClick={() => handleSave()} disabled={isSaving || removingId !== null || confirmReset}>
             {isSaving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
             {t("save")}
           </Button>

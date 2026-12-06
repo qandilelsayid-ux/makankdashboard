@@ -95,7 +95,7 @@ export function StoreDiscountButton({ storeId }: { storeId: number }) {
     const res = await fetchHelper({
       endPoint: ["stores", storeId, "storeDiscountRemove"],
       method: "PATCH",
-      body: categoryIds.length ? { categoryIds } : undefined
+      body: categoryIds.length ? { categoryIds } : {}
     });
 
     if (res.success) {

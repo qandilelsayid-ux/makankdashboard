@@ -148,9 +148,14 @@ export default function useServicesLogic({ data, hideStoreInput }: { data?: Serv
     };
 
     delete (formattedData as any).priceBeforeDiscount;
+    const payload = extractFormNameInputs({ inputs, data: formattedData });
+    if (isEdit && !hasGlobalDiscount) {
+      if (payload instanceof FormData) payload.set("priceAfterDiscount", "");
+      else payload.priceAfterDiscount = null;
+    }
     await formAction({
       data,
-      formData: extractFormNameInputs({ inputs, data: formattedData }),
+      formData: payload,
       endpoint: ["services"],
       t,
       customReset: () => {
