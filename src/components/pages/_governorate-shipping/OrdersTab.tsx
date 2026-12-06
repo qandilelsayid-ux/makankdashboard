@@ -35,14 +35,12 @@ import {
   Package,
   RefreshCw,
   Search,
-  User,
   Zap,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   deliveryModeLabel,
-  Driver,
   formatCityLabel,
   formatScheduledDispatchAr,
   ShippingOrder,
@@ -56,17 +54,13 @@ interface OrdersTabProps {
 }
 
 const defaultShippingSteps: Record<ShippingOrderStatus, ShippingOrderStatus[]> = {
-  PENDING: ["CANCELLED"],
+  PENDING: ["PICKED_UP", "CANCELLED"],
   ASSIGNED: ["PICKED_UP", "CANCELLED"],
   PICKED_UP: ["IN_TRANSIT", "CANCELLED"],
   IN_TRANSIT: ["DELIVERED", "CANCELLED"],
   DELIVERED: [],
   CANCELLED: [],
 };
-
-function canAssignDriver(order: ShippingOrder) {
-  return order.canAssignDriver ?? (order.status === "PENDING" || order.status === "ASSIGNED");
-}
 
 const cashStatusLabels = {
   DUE: "بانتظار التحصيل",
@@ -88,15 +82,12 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
 
   const [selectedOrder, setSelectedOrder] = useState<ShippingOrder | null>(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
-  const [isAssignDriverOpen, setIsAssignDriverOpen] = useState(false);
-  const [assigningOrder, setAssigningOrder] = useState<ShippingOrder | null>(null);
-  const [driverSearch, setDriverSearch] = useState("");
-
   const {
     data: ordersResponse,
     isLoading: isOrdersLoading,
     refetch: refetchOrders,
   } = useQuery({
+    refetchInterval: 30_000,
     queryKey: [
       "governorateShippingOrders",
       page,
@@ -134,31 +125,6 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
     [ordersResponse],
   );
 
-  const { data: driversResponse, isFetching: loadingDrivers } = useQuery({
-    queryKey: ["governorateShippingDrivers", assigningOrder?.id],
-    queryFn: async () =>
-      fetchHelper({
-        endPoint: ["governorateShipping", "govShippingAdmin", "govShippingDrivers"],
-        method: "GET",
-        params: { orderId: assigningOrder?.id },
-      }),
-    enabled: isAssignDriverOpen && assigningOrder != null,
-    refetchOnMount: "always",
-  });
-
-  const driversList: Driver[] = useMemo(
-    () => (Array.isArray(driversResponse?.data) ? driversResponse.data : []),
-    [driversResponse],
-  );
-
-  const filteredDrivers = useMemo(() => {
-    if (!driverSearch.trim()) return driversList;
-    const q = driverSearch.toLowerCase();
-    return driversList.filter(
-      (d) => d.name.toLowerCase().includes(q) || (d.phone && d.phone.includes(q)),
-    );
-  }, [driversList, driverSearch]);
-
   const allowedStatuses = selectedOrder
     ? selectedOrder.allowedStatuses ?? defaultShippingSteps[selectedOrder.status]
     : [];
@@ -166,45 +132,9 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
   const refreshOrders = () => {
     setIsDetailsOpen(false);
     setSelectedOrder(null);
-    setIsAssignDriverOpen(false);
-    setAssigningOrder(null);
     queryClient.invalidateQueries({ queryKey: ["governorateShippingOrders"] });
+    queryClient.invalidateQueries({ queryKey: ["governorateShippingPendingCount"] });
   };
-
-  const assignDriverMutation = useMutation({
-    mutationFn: async ({
-      order,
-      driverId,
-    }: {
-      order: ShippingOrder;
-      driverId: number;
-    }) =>
-      fetchHelper({
-        endPoint: [
-          "governorateShipping",
-          "govShippingAdmin",
-          "govShippingOrders",
-          order.id,
-          "govShippingAssignDriver",
-        ],
-        method: "PATCH",
-        body: {
-          driverId,
-          expectedUpdatedAt: order.allowedStatuses ? order.updatedAt : undefined,
-        },
-      }),
-    onSuccess: (res: any) => {
-      if (res?.success === false) {
-        toast.error(res?.message || "فشل تعيين المندوب");
-        if (res.code === 409) refreshOrders();
-        else queryClient.invalidateQueries({ queryKey: ["governorateShippingDrivers", assigningOrder?.id] });
-        return;
-      }
-      toast.success("تم تعيين المندوب بنجاح للشحنة");
-      refreshOrders();
-    },
-    onError: (err: any) => toast.error(err?.message || "فشل تعيين المندوب"),
-  });
 
   const updateStatusMutation = useMutation({
     mutationFn: async ({
@@ -377,7 +307,7 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                     <TableHead>إلى (التسليم)</TableHead>
                     <TableHead>الحمولة والوزن</TableHead>
                     <TableHead>التكلفة والدفع</TableHead>
-                    <TableHead>المندوب</TableHead>
+                    <TableHead>متابعة التنفيذ</TableHead>
                     <TableHead>الحالة</TableHead>
                     <TableHead className="text-left">الإجراءات</TableHead>
                   </TableRow>
@@ -509,20 +439,7 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                                 </div>
                               </div>
                             </div>
-                          ) : canAssignDriver(order) ? (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-7 text-xs border-dashed gap-1 text-primary border-primary/40 hover:bg-primary/10"
-                              onClick={() => {
-                                setAssigningOrder(order);
-                                setIsAssignDriverOpen(true);
-                              }}
-                            >
-                              <User className="w-3.5 h-3.5" />
-                              <span>تعيين مندوب</span>
-                            </Button>
-                          ) : "—"}
+                          ) : <span className="text-xs text-muted-foreground">فريق الشحن</span>}
                         </TableCell>
 
                         <TableCell>
@@ -703,9 +620,17 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                       </span>
                     )}
                   </div>
+                  {selectedOrder.formAnswers?.length ? <dl className="space-y-2 border-t pt-2 text-sm">
+                    {selectedOrder.formAnswers.map(({ id, label, value }) => (
+                      <div key={id} className="grid gap-1 sm:grid-cols-2">
+                        <dt className="font-medium">{label}</dt>
+                        <dd className="break-words text-muted-foreground">{typeof value === "boolean" ? (value ? "نعم" : "لا") : value}</dd>
+                      </div>
+                    ))}
+                  </dl> : null}
                   {selectedOrder.notes && (
                     <div className="text-xs bg-amber-50 dark:bg-amber-950/30 p-2 rounded text-amber-800 dark:text-amber-300">
-                      ملاحظات للمندوب: {selectedOrder.notes}
+                      ملاحظات لفريق الشحن: {selectedOrder.notes}
                     </div>
                   )}
                 </div>
@@ -758,11 +683,11 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
 
                   <div className="p-3 rounded-lg border flex items-center justify-between">
                     <div>
-                      <div className="text-xs text-muted-foreground">المندوب المعين</div>
+                      <div className="text-xs text-muted-foreground">متابعة التنفيذ</div>
                       <div className="font-bold text-sm mt-1">
                         {selectedOrder.DeliveryBoy
                           ? selectedOrder.DeliveryBoy.name
-                          : "لم يتم التعيين بعد"}
+                          : "فريق الشحن"}
                       </div>
                       {selectedOrder.DeliveryBoy && (
                         <div className="text-xs text-muted-foreground">
@@ -771,18 +696,6 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                       )}
                     </div>
 
-                    {canAssignDriver(selectedOrder) && <Button
-                      size="sm"
-                      variant="outline"
-                      className="text-xs"
-                      disabled={updateStatusMutation.isPending}
-                      onClick={() => {
-                        setAssigningOrder(selectedOrder);
-                        setIsAssignDriverOpen(true);
-                      }}
-                    >
-                      {selectedOrder.DeliveryBoy ? "تغيير" : "تعيين مندوب"}
-                    </Button>}
                   </div>
                 </div>
 
@@ -794,7 +707,7 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                         size="sm"
                         variant="outline"
                         className="text-xs"
-                        disabled={updateStatusMutation.isPending || assignDriverMutation.isPending}
+                        disabled={updateStatusMutation.isPending}
                         onClick={() => confirmStep(selectedOrder, "PICKED_UP")}
                       >
                         تأكيد الاستلام
@@ -805,7 +718,7 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                         size="sm"
                         variant="outline"
                         className="text-xs"
-                        disabled={updateStatusMutation.isPending || assignDriverMutation.isPending}
+                        disabled={updateStatusMutation.isPending}
                         onClick={() =>
                           updateStatusMutation.mutate({
                             order: selectedOrder,
@@ -820,7 +733,7 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                       <Button
                         size="sm"
                         className="text-xs bg-emerald-600 hover:bg-emerald-700"
-                        disabled={updateStatusMutation.isPending || assignDriverMutation.isPending}
+                        disabled={updateStatusMutation.isPending}
                         onClick={() => confirmStep(selectedOrder, "DELIVERED")}
                       >
                         تأكيد التسليم
@@ -831,7 +744,7 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                         size="sm"
                         variant="destructive"
                         className="text-xs"
-                        disabled={updateStatusMutation.isPending || assignDriverMutation.isPending}
+                        disabled={updateStatusMutation.isPending}
                         onClick={() => {
                           const reason = prompt("يرجى كتابة سبب الإلغاء:");
                           if (reason !== null) {
@@ -854,66 +767,6 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
         </DialogContent>
       </Dialog>
 
-      {/* ASSIGN DRIVER MODAL */}
-      <Dialog open={isAssignDriverOpen} onOpenChange={setIsAssignDriverOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <User className="w-5 h-5 text-primary" />
-              <span>تعيين مندوب للشحنة</span>
-            </DialogTitle>
-            <DialogDescription>اختر المندوب لتوصيل الشحنة</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3 py-2">
-            <Input
-              placeholder="ابحث باسم المندوب أو هاتفه..."
-              value={driverSearch}
-              onChange={(e) => setDriverSearch(e.target.value)}
-            />
-            <div className="max-h-[300px] overflow-y-auto space-y-2 border rounded-lg p-2">
-              {loadingDrivers || driversResponse?.success === false || filteredDrivers.length === 0 ? (
-                <div className="text-center py-6 text-xs text-muted-foreground">
-                  {loadingDrivers ? "جاري تحميل المناديب..." : driversResponse?.success === false
-                    ? driversResponse.message
-                    : "مفيش مناديب مؤهّلين للشحنة دي"}
-                </div>
-              ) : (
-                filteredDrivers.map((driver) => (
-                  <div
-                    key={driver.id}
-                    className="flex items-center justify-between p-2.5 rounded-lg border hover:bg-muted/50 transition-colors"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">
-                        {driver.name.slice(0, 1)}
-                      </div>
-                      <div>
-                        <div className="font-semibold text-xs">{driver.name}</div>
-                        <div className="text-[11px] text-muted-foreground">{driver.phone}</div>
-                      </div>
-                    </div>
-                    <Button
-                      size="sm"
-                      className="h-7 text-xs"
-                      disabled={assignDriverMutation.isPending}
-                      onClick={() => {
-                        if (assigningOrder) {
-                          assignDriverMutation.mutate({
-                            order: assigningOrder,
-                            driverId: driver.id,
-                          });
-                        }
-                      }}
-                    >
-                      تعيين
-                    </Button>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

@@ -3,6 +3,9 @@ import type { FormInput } from "@/components/common/Form/CustomFormTypes.types";
 import TableBasic from "@/components/common/table/TableBasic";
 import { useTranslations } from "@/lib/i18n";
 import { useState } from "react";
+import { fetchHelper } from "@/api/fetch";
+import { useCityStore } from "@/store/cityStore";
+import { useQuery } from "@tanstack/react-query";
 import BulkAssignOrdersAction from "./BulkAssignOrdersAction";
 import SingleOrderDeleteAction from "./SingleOrderDeleteAction";
 import { useApiQuery } from "@/hooks/useApiQuery";
@@ -89,8 +92,16 @@ export default function OrdersViewTabs({
   const navigate = useNavigate();
   const pathname = usePathname();
   const columns = OrdersColumns();
-  const resolvedFilters = filters ?? getDefaultFilters(t);
   const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
+  const selectedCityId = useCityStore((state) => state.selectedCityId);
+  const setCity = useCityStore((state) => state.setCity);
+  const dedicatedQueue = Boolean(defaultParams?.onlyMart || defaultParams?.onlyKiosk);
+  const resolvedFilters = (filters ?? getDefaultFilters(t)).filter((filter) => !dedicatedQueue || filter.name !== "cityId");
+  const { data: profile } = useQuery({
+    queryKey: ["profile"], queryFn: () => fetchHelper({ endPoint: ["profile"] }),
+    staleTime: 60_000, retry: false,
+  });
+  const managedCityId = Number(profile?.data?.user?.managedCityId) || null;
 
   // Build params from URL search params.
   const params: Record<string, unknown> = {
@@ -101,6 +112,11 @@ export default function OrdersViewTabs({
   searchParams.forEach((value, key) => { params[key] = value; });
   if (defaultParams) {
     Object.assign(params, defaultParams);
+  }
+  if (dedicatedQueue) {
+    delete params.excludeMartKiosk;
+    delete params[defaultParams?.onlyMart ? "onlyKiosk" : "onlyMart"];
+    params.cityId = managedCityId ?? selectedCityId ?? undefined;
   }
 
   // Guard against heavy limits (> 20) to ensure high performance and prevent server timeouts
@@ -122,6 +138,12 @@ export default function OrdersViewTabs({
   const currentCityId = params.cityId ? String(params.cityId) : "";
 
   const handleSelectCity = (cityId?: number | string) => {
+    setSelectedOrderIds([]);
+    if (dedicatedQueue) {
+      const selected = cities.find((city) => String(city.id) === String(cityId));
+      const name = selected?.name;
+      setCity(cityId ? Number(cityId) : null, typeof name === "object" ? name?.ar || name?.en || null : name ?? null);
+    }
     const nextParams = new URLSearchParams(searchParams.toString());
     if (cityId) {
       nextParams.set("cityId", String(cityId));
@@ -159,7 +181,7 @@ export default function OrdersViewTabs({
         onClearSelection={() => setSelectedOrderIds([])}
       />
 
-      {cities.length > 0 && (
+      {cities.length > 0 && !(dedicatedQueue && managedCityId) && (
         // One scrollable row: with many cities the wrapped chips used to push
         // the orders table below the fold.
         <div className="flex flex-nowrap items-center gap-2 p-2 bg-card rounded-xl border border-border shadow-sm overflow-x-auto [scrollbar-width:thin]">

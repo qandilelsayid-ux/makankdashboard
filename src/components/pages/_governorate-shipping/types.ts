@@ -156,6 +156,7 @@ export interface ShippingOrder {
   cargoType?: string | null;
   images?: string[];
   notes?: string | null;
+  formAnswers?: { id: string; label: string; labelEn?: string; value: string | number | boolean }[] | null;
   routePrice?: number;
   optionExtraPrice?: number;
   deliveryPrice: number;
@@ -171,7 +172,6 @@ export interface ShippingOrder {
   cashSettledById?: number | null;
   cashSettlementReference?: string | null;
   allowedStatuses?: ShippingOrderStatus[];
-  canAssignDriver?: boolean;
   deliveryBoyId?: number | null;
   createdAt: string;
   updatedAt?: string;
@@ -179,13 +179,6 @@ export interface ShippingOrder {
   DeliveryBoy?: { id: number; name: string; phone: string; image?: string };
   City?: CityRef | null;
   ShippingOption?: ShippingOption | null;
-}
-
-export interface Driver {
-  id: number;
-  name: string;
-  phone: string;
-  image?: string;
 }
 
 export const statusMap: Record<

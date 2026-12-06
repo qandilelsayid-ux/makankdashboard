@@ -2,6 +2,9 @@
 
 import { fetchHelper } from "@/api/fetch";
 import CatalogFloatingBadgeForm from "@/components/pages/CatalogFloatingBadgeForm";
+import CatalogSectionsPanel from "@/components/pages/CatalogSectionsPanel";
+import CatalogImageField from "@/components/pages/CatalogImageField";
+import CatalogBannerTarget, { catalogBannerDestination } from "@/components/pages/CatalogBannerTarget";
 import ReorderProductsDialog from "@/components/pages/_stores/details/ReorderProductsDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -45,7 +48,7 @@ import { resolveDashboardImageUrl } from "../home-builder/homeBuilderUtils";
 export default function KioskClient() {
   const queryClient = useQueryClient();
   const [selectedCityId, setSelectedCityId] = useState<string>("");
-  const [activeTab, setActiveTab] = useState<"store" | "categories" | "products" | "banners" | "floatingBadge">("categories");
+  const [activeTab, setActiveTab] = useState<"store" | "categories" | "products" | "banners" | "sections" | "floatingBadge">("categories");
 
   // Category Dialog State
   const [isCatDialogOpen, setIsCatDialogOpen] = useState(false);
@@ -64,6 +67,7 @@ export default function KioskClient() {
   const [prodDescAr, setProdDescAr] = useState("");
   const [prodDescEn, setProdDescEn] = useState("");
   const [prodImage, setProdImage] = useState("");
+  const [prodImageUploading, setProdImageUploading] = useState(false);
   const [prodPrice, setProdPrice] = useState("");
   const [prodDiscountPrice, setProdDiscountPrice] = useState("");
   const [prodCategoryId, setProdCategoryId] = useState("");
@@ -76,7 +80,8 @@ export default function KioskClient() {
   const [bannerNameAr, setBannerNameAr] = useState("");
   const [bannerNameEn, setBannerNameEn] = useState("");
   const [bannerImage, setBannerImage] = useState("");
-  const [bannerCategoryId, setBannerCategoryId] = useState("");
+  const [bannerTarget, setBannerTarget] = useState("");
+  const [bannerUploading, setBannerUploading] = useState(false);
 
   // Kiosk Store Form State
   const [kioskNameAr, setKioskNameAr] = useState("كشك مكانك");
@@ -128,7 +133,7 @@ export default function KioskClient() {
   });
 
   const currentKiosk = Array.isArray(kiosksResponse?.data) && kiosksResponse.data.length > 0
-    ? kiosksResponse.data[0]
+    ? kiosksResponse.data.find((k: any) => String(k.cityId) === selectedCityId) ?? null
     : null;
 
   // 2b. Fetch All Kiosks (for clone source dropdown)
@@ -227,14 +232,14 @@ export default function KioskClient() {
     : [];
 
   // Flat list of all categories and subcategories for select dropdowns
-  const allSelectableCategories: { id: number; name: string }[] = [];
+  const allSelectableCategories: { id: number; name: string; active: boolean }[] = [];
   categories.forEach((cat) => {
     const mainName = cat.name?.ar || cat.name?.en || `فئة #${cat.id}`;
-    allSelectableCategories.push({ id: cat.id, name: `[رئيسية] ${mainName}` });
+    allSelectableCategories.push({ id: cat.id, name: `[رئيسية] ${mainName}`, active: cat.active !== false });
     if (Array.isArray(cat.Children)) {
       cat.Children.forEach((sub: any) => {
         const subName = sub.name?.ar || sub.name?.en || `فرعية #${sub.id}`;
-        allSelectableCategories.push({ id: sub.id, name: ` └─ ${subName}` });
+        allSelectableCategories.push({ id: sub.id, name: ` └─ ${subName}`, active: cat.active !== false && sub.active !== false });
       });
     }
   });
@@ -250,7 +255,7 @@ export default function KioskClient() {
       fetchHelper({
         endPoint: `kiosk/admin/products/${currentKiosk.id}` as any,
       }),
-    enabled: !!currentKiosk?.id && (activeTab === "products" || activeTab === "floatingBadge"),
+    enabled: !!currentKiosk?.id && (activeTab === "products" || activeTab === "floatingBadge" || activeTab === "sections" || activeTab === "banners"),
   });
 
   const products: any[] = Array.isArray(productsResponse?.data)
@@ -334,7 +339,11 @@ export default function KioskClient() {
         endPoint: `kiosk/admin/category/${id}` as any,
         method: "DELETE",
       }),
-    onSuccess: () => {
+    onSuccess: (res) => {
+      if (!res.success) {
+        toast.error(res.message || "تعذّر تنفيذ التغيير");
+        return;
+      }
       toast.success("تم حذف الفئة بنجاح");
       refetchCategories();
     },
@@ -378,7 +387,11 @@ export default function KioskClient() {
         endPoint: `kiosk/admin/product/${id}/toggle` as any,
         method: "PATCH",
       }),
-    onSuccess: () => {
+    onSuccess: (res) => {
+      if (!res.success) {
+        toast.error(res.message || "تعذّر تنفيذ التغيير");
+        return;
+      }
       toast.success("تم تحديث حالة توفر المنتج");
       refetchProducts();
     },
@@ -391,7 +404,11 @@ export default function KioskClient() {
         endPoint: `kiosk/admin/product/${id}` as any,
         method: "DELETE",
       }),
-    onSuccess: () => {
+    onSuccess: (res) => {
+      if (!res.success) {
+        toast.error(res.message || "تعذّر تنفيذ التغيير");
+        return;
+      }
       toast.success("تم حذف المنتج بنجاح");
       refetchProducts();
     },
@@ -424,7 +441,11 @@ export default function KioskClient() {
         endPoint: `kiosk/admin/banner/${id}` as any,
         method: "DELETE",
       }),
-    onSuccess: () => {
+    onSuccess: (res) => {
+      if (!res.success) {
+        toast.error(res.message || "تعذّر تنفيذ التغيير");
+        return;
+      }
       toast.success("تم حذف البانر بنجاح");
       refetchBanners();
     },
@@ -565,12 +586,12 @@ export default function KioskClient() {
     setBannerNameAr("");
     setBannerNameEn("");
     setBannerImage("");
-    setBannerCategoryId("");
+    setBannerTarget("");
   };
 
   const handleSaveBanner = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!bannerNameAr.trim() || !bannerImage.trim()) {
+    if (bannerUploading || !currentKiosk || !bannerNameAr.trim() || !bannerImage.trim()) {
       toast.error("يرجى كتابة عنوان البانر ورابط الصورة");
       return;
     }
@@ -579,7 +600,7 @@ export default function KioskClient() {
       storeId: currentKiosk.id,
       name: { ar: bannerNameAr, en: bannerNameEn || bannerNameAr },
       image: bannerImage,
-      categoryId: bannerCategoryId ? Number(bannerCategoryId) : undefined,
+      ...catalogBannerDestination(bannerTarget),
     });
   };
 
@@ -686,6 +707,11 @@ export default function KioskClient() {
           <Package className="h-4 w-4" />
           <span>منتجات الكشك والأسعار</span>
         </Button>
+        <Button variant={activeTab === "sections" ? "default" : "outline"} size="sm"
+          onClick={() => setActiveTab("sections")} className="flex items-center gap-2 rounded-xl">
+          <Layers className="h-4 w-4" />
+          <span>رفوف المنتجات</span>
+        </Button>
         <Button
           variant={activeTab === "banners" ? "default" : "outline"}
           size="sm"
@@ -714,6 +740,14 @@ export default function KioskClient() {
           <span>إعدادات وتوقيتات الكشك</span>
         </Button>
       </div>
+
+      {activeTab === "sections" && (
+        currentKiosk ? (
+          <CatalogSectionsPanel key={currentKiosk.id} catalog="kiosk" storeId={Number(currentKiosk.id)} products={products} />
+        ) : (
+          <p className="p-6 text-sm text-muted-foreground">اختار مدينة فيها كشك عشان تضيف رفوف المنتجات.</p>
+        )
+      )}
 
       {activeTab === "floatingBadge" && (
         currentKiosk ? (
@@ -1156,7 +1190,7 @@ export default function KioskClient() {
                         <div className="flex items-center gap-3">
                           <div className="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center font-bold text-lg overflow-hidden">
                             {p.image ? (
-                              <img src={p.image.startsWith("http") ? p.image : `https://api.makanak-app.com/${p.image}`} alt={nameAr} className="w-full h-full object-cover" />
+                              <img src={resolveDashboardImageUrl(p.image)} alt={nameAr} className="w-full h-full object-cover" />
                             ) : (
                               <Package className="h-6 w-6 text-gray-400" />
                             )}
@@ -1321,7 +1355,7 @@ export default function KioskClient() {
                   <Card key={b.id} className="border-gray-200 dark:border-gray-700 overflow-hidden">
                     <div className="h-32 bg-gray-100 relative">
                       <img
-                        src={b.image.startsWith("http") ? b.image : `https://api.makanak-app.com/${b.image}`}
+                        src={resolveDashboardImageUrl(b.image)}
                         alt={bannerName}
                         className="w-full h-full object-cover"
                       />
@@ -1389,7 +1423,7 @@ export default function KioskClient() {
               />
             </div>
 
-            <KioskImageField
+            <CatalogImageField catalog="kiosk"
               label={parentCategoryIdForSub ? "صورة التصنيف الفرعي" : "صورة الفئة"}
               value={catImage}
               onChange={setCatImage}
@@ -1487,14 +1521,8 @@ export default function KioskClient() {
               </div>
             </div>
 
-            <div>
-              <label className="text-xs font-bold">رابط صورة المنتج (Image URL)</label>
-              <Input
-                value={prodImage}
-                onChange={(e) => setProdImage(e.target.value)}
-                placeholder="uploads/product.png"
-              />
-            </div>
+            <CatalogImageField catalog="kiosk" label="صورة المنتج" value={prodImage}
+              onChange={setProdImage} onUploadingChange={setProdImageUploading} />
 
             <div>
               <label className="text-xs font-bold">وصف المنتج (اختياري)</label>
@@ -1517,7 +1545,7 @@ export default function KioskClient() {
               <Button type="button" variant="outline" onClick={() => setIsProductDialogOpen(false)}>
                 إلغاء
               </Button>
-              <Button type="submit" disabled={saveProductMutation.isPending}>
+              <Button type="submit" disabled={prodImageUploading || saveProductMutation.isPending}>
                 {saveProductMutation.isPending ? "جاري الحفظ..." : "حفظ المنتج"}
               </Button>
             </DialogFooter>
@@ -1543,38 +1571,15 @@ export default function KioskClient() {
               />
             </div>
 
-            <div>
-              <label className="text-xs font-bold">رابط صورة البانر *</label>
-              <Input
-                value={bannerImage}
-                onChange={(e) => setBannerImage(e.target.value)}
-                placeholder="uploads/banner.png"
-                required
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-bold">ربط بفئة معينة (اختياري)</label>
-              <Select value={bannerCategoryId} onValueChange={setBannerCategoryId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="اختر الفئة عند الضغط على البانر" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="">بدون فئة محددة</SelectItem>
-                  {allSelectableCategories.map((c) => (
-                    <SelectItem key={c.id} value={String(c.id)}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
+            <CatalogImageField catalog="kiosk" label="صورة البانر" value={bannerImage}
+              onChange={setBannerImage} onUploadingChange={setBannerUploading} />
+            <CatalogBannerTarget value={bannerTarget} onChange={setBannerTarget}
+              categories={allSelectableCategories} products={products} />
             <DialogFooter className="gap-2 sm:gap-0 mt-4">
               <Button type="button" variant="outline" onClick={() => setIsBannerDialogOpen(false)}>
                 إلغاء
               </Button>
-              <Button type="submit" disabled={saveBannerMutation.isPending}>
+              <Button type="submit" disabled={bannerUploading || saveBannerMutation.isPending}>
                 {saveBannerMutation.isPending ? "جاري الحفظ..." : "حفظ البانر"}
               </Button>
             </DialogFooter>
@@ -1713,95 +1718,5 @@ function CategoryThumb({
     >
       {name.trim().charAt(0) || "؟"}
     </span>
-  );
-}
-
-// Image picker for kiosk items: upload a file (POST /kiosk/admin/upload) and
-// preview it. The path can still be typed by hand under "رابط يدوي".
-function KioskImageField({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (path: string) => void;
-}) {
-  const [uploading, setUploading] = useState(false);
-  const preview = resolveDashboardImageUrl(value);
-
-  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      toast.error("اختار ملف صورة");
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("الصورة أكبر من 5 ميجا");
-      return;
-    }
-    setUploading(true);
-    const body = new FormData();
-    body.append("image", file);
-    const res: any = await fetchHelper({
-      endPoint: "kiosk/admin/upload" as any,
-      method: "POST",
-      body,
-    });
-    setUploading(false);
-    const path = res?.data?.image;
-    if (res?.success && path) {
-      onChange(path);
-      toast.success("اترفعت الصورة");
-    } else {
-      toast.error(res?.result?.message || res?.message || "فشل رفع الصورة");
-    }
-  };
-
-  return (
-    <div className="space-y-2">
-      <label className="text-xs font-bold text-gray-700">{label}</label>
-      <div className="flex items-center gap-3">
-        <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-dashed border-gray-300 bg-gray-50 dark:bg-gray-800 flex items-center justify-center">
-          {preview ? (
-            <img src={preview} alt="" className="h-full w-full object-cover" />
-          ) : (
-            <span className="text-[10px] text-gray-400">مفيش صورة</span>
-          )}
-        </div>
-        <div className="flex flex-col gap-2">
-          <label className="inline-flex cursor-pointer items-center justify-center rounded-md border px-3 py-1.5 text-xs font-semibold hover:bg-gray-50 dark:hover:bg-gray-800">
-            {uploading ? "جاري الرفع..." : value ? "تغيير الصورة" : "رفع صورة"}
-            <input
-              type="file"
-              accept="image/*"
-              className="hidden"
-              disabled={uploading}
-              onChange={handleFile}
-            />
-          </label>
-          {value && (
-            <button
-              type="button"
-              className="text-xs text-red-600 hover:underline text-start"
-              onClick={() => onChange("")}
-            >
-              شيل الصورة
-            </button>
-          )}
-        </div>
-      </div>
-      <details className="text-xs text-gray-500">
-        <summary className="cursor-pointer">رابط يدوي</summary>
-        <Input
-          className="mt-1"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder="kiosk/category.png"
-        />
-      </details>
-    </div>
   );
 }

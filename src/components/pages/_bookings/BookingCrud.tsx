@@ -80,7 +80,7 @@ type Props = {
 const emptyValue = (def: FieldDef) => {
   if (def.type === "bool") return true;
   if (def.type === "localized" || def.type === "localizedText") return { ar: "", en: "" };
-  if (def.type === "files") return [];
+  if (def.type === "files" || def.type === "choices") return [];
   return "";
 };
 
@@ -161,11 +161,14 @@ export default function BookingCrud({
   const [editing, setEditing] = useState<any | null>(null);
   const [creating, setCreating] = useState(false);
   const [values, setValues] = useState<Record<string, any>>({});
+  const visibleFields = fields.filter(f => !(editing && f.hideOnEdit) &&
+    (!f.visibleWhen || values[f.visibleWhen.field] === f.visibleWhen.value));
 
   // The selected city (cityStore) is the default city filter.
   useEffect(() => {
     if (filters.some(f => f.kind === "city") && selectedCityId) {
-      setParams(p => (p.cityId ? p : { ...p, cityId: String(selectedCityId) }));
+      setPage(1);
+      setParams(p => ({ ...p, cityId: String(selectedCityId) }));
     }
   }, [selectedCityId]);
 
@@ -191,13 +194,14 @@ export default function BookingCrud({
     queryFn: () => fetchHelper({ endPoint: [endpoint as any], params: cleanParams, isLocalized: false })
   });
   const rows = rowsOf(listQuery.data);
+  const listError = listQuery.isError || listQuery.data?.success === false;
   const pg = paginationOf(listQuery.data);
   const reload = () => queryClient.invalidateQueries({ queryKey: ["booking", endpoint] });
 
   const saveMutation = useMutation({
     mutationFn: async () => {
       const isEdit = !!editing;
-      const body = multipart ? toFormData(values, fields, isEdit) : toJsonBody(values, fields, isEdit);
+      const body = multipart ? toFormData(values, visibleFields, isEdit) : toJsonBody(values, visibleFields, isEdit);
       return fetchHelper({
         endPoint: isEdit ? [endpoint as any, editing.id] : [endpoint as any],
         method: isEdit ? "PATCH" : "POST",
@@ -231,7 +235,7 @@ export default function BookingCrud({
     const init: Record<string, any> = {};
     fields.forEach(f => (init[f.name] = emptyValue(f)));
     prefillFromFilters.forEach(k => params[k] && (init[k] = params[k]));
-    if (fields.some(f => f.name === "cityId") && !init.cityId && selectedCityId) init.cityId = String(selectedCityId);
+    if (fields.some(f => f.name === "cityId") && !init.cityId) init.cityId = params.cityId || (selectedCityId ? String(selectedCityId) : "");
     setValues(init);
     setEditing(null);
     setCreating(true);
@@ -244,8 +248,14 @@ export default function BookingCrud({
       if (f.type === "file" || f.type === "files") init[f.name] = f.type === "files" ? [] : "";
       else if (f.type === "localized" || f.type === "localizedText") init[f.name] = { ar: v?.ar ?? "", en: v?.en ?? "" };
       else if (f.type === "bool") init[f.name] = v ?? true;
+      else if (f.type === "choices") init[f.name] = Array.isArray(v) ? v : [];
       else if (f.type === "json") init[f.name] = v === undefined || v === null ? "" : typeof v === "string" ? v : JSON.stringify(v, null, 2);
-      else if (f.type === "datetime") init[f.name] = v ? String(v).slice(0, 16) : "";
+      else if (f.type === "datetime") {
+        const date = v ? new Date(v) : null;
+        init[f.name] = date && Number.isFinite(date.getTime())
+          ? new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+          : "";
+      }
       else init[f.name] = v ?? "";
     });
     setValues(init);
@@ -254,12 +264,12 @@ export default function BookingCrud({
   };
 
   const submit = () => {
-    for (const f of fields) {
-      if (editing && f.hideOnEdit) continue;
+    for (const f of visibleFields) {
       const v = values[f.name];
       const empty =
         v === undefined ||
         v === "" ||
+        (f.type === "choices" && (!Array.isArray(v) || v.length === 0 || v.some(choice => !loc(choice.label, "ar").trim()))) ||
         (f.type === "localized" && !(v?.ar || v?.en)) ||
         (f.type === "localizedText" && !(v?.ar || v?.en));
       // An existing image stays when no new file is chosen.
@@ -271,7 +281,13 @@ export default function BookingCrud({
     saveMutation.mutate();
   };
 
-  const set = (name: string, v: any) => setValues(prev => ({ ...prev, [name]: v }));
+  const set = (name: string, v: any) => setValues(prev => {
+    const next = { ...prev, [name]: v };
+    if (name === "cityId" && String(prev.cityId) !== String(v)) {
+      for (const f of fields) if (f.cityScoped) next[f.name] = "";
+    }
+    return next;
+  });
 
   const renderField = (f: FieldDef) => {
     const v = values[f.name];
@@ -297,7 +313,24 @@ export default function BookingCrud({
       case "number":
         return <Input type="number" step="any" value={v ?? ""} disabled={readOnly} onChange={e => set(f.name, e.target.value)} />;
       case "datetime":
-        return <Input type="datetime-local" value={v ?? ""} onChange={e => set(f.name, e.target.value ? new Date(e.target.value).toISOString() : "")} />;
+        return <Input type="datetime-local" value={v ?? ""} onChange={e => set(f.name, e.target.value)} />;
+      case "choices": {
+        const choices: { value: string; label: { ar?: string; en?: string } | string }[] = Array.isArray(v) ? v : [];
+        const update = (index: number, language: "ar" | "en", value: string) => set(f.name,
+          choices.map((choice, i) => {
+            if (i !== index) return choice;
+            const label = typeof choice.label === "string" ? { ar: choice.label, en: choice.label } : choice.label;
+            return { ...choice, label: { ...label, [language]: value } };
+          }));
+        return <div className="space-y-2">
+          {choices.map((choice, i) => <div key={choice.value} className="flex flex-wrap gap-2 sm:flex-nowrap">
+            <Input dir="rtl" placeholder="اسم الاختيار بالعربي" aria-label="اسم الاختيار بالعربي" value={typeof choice.label === "string" ? choice.label : choice.label?.ar ?? ""} onChange={e => update(i, "ar", e.target.value)} />
+            <Input dir="ltr" placeholder="Option in English" aria-label="Option in English" value={typeof choice.label === "string" ? choice.label : choice.label?.en ?? ""} onChange={e => update(i, "en", e.target.value)} />
+            <Button type="button" variant="ghost" className="text-destructive" onClick={() => set(f.name, choices.filter((_, j) => i !== j))}>{locale === "ar" ? "إزالة" : "Remove"}</Button>
+          </div>)}
+          <Button type="button" variant="outline" onClick={() => set(f.name, [...choices, { value: crypto.randomUUID(), label: { ar: "", en: "" } }])}>{locale === "ar" ? "إضافة اختيار" : "Add option"}</Button>
+        </div>;
+      }
       case "bool":
         return <input type="checkbox" className="h-5 w-5" checked={!!v} onChange={e => set(f.name, e.target.checked)} />;
       case "select":
@@ -316,10 +349,13 @@ export default function BookingCrud({
           </Select>
         );
       case "remote":
+        if (f.cityScoped && !values.cityId) return <Input disabled placeholder={t("Select city first")} />;
         return f.name === "cityId" ? (
           <CitySelect value={v} onChange={x => set(f.name, x)} disabled={readOnly} />
         ) : (
-          <RemoteSelect def={f.remote!} value={v} onChange={x => set(f.name, x)} disabled={readOnly} />
+          <RemoteSelect def={{ ...f.remote!, params: {
+            ...f.remote?.params, ...(f.cityScoped ? { cityId: Number(values.cityId) } : {}),
+          } }} value={v} onChange={x => set(f.name, x)} disabled={readOnly} />
         );
       case "file":
         return (
@@ -419,7 +455,15 @@ export default function BookingCrud({
                   <TableCell colSpan={columns.length + 1}>{t("Loading")}...</TableCell>
                 </TableRow>
               )}
-              {!listQuery.isLoading && rows.length === 0 && (
+              {listError && (
+                <TableRow>
+                  <TableCell colSpan={columns.length + 1} className="text-center text-destructive">
+                    {listQuery.data?.message || t("Something went wrong")}{" "}
+                    <Button variant="outline" size="sm" onClick={() => listQuery.refetch()}>{t("Retry")}</Button>
+                  </TableCell>
+                </TableRow>
+              )}
+              {!listError && !listQuery.isLoading && rows.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={columns.length + 1} className="text-center text-muted-foreground">{t("No data")}</TableCell>
                 </TableRow>
@@ -469,8 +513,7 @@ export default function BookingCrud({
             <DialogTitle>{editing ? t("Edit") : t("Add")} - {t(title)}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            {fields
-              .filter(f => !(editing && f.hideOnEdit))
+            {visibleFields
               .map(f => (
                 <div key={f.name} className="space-y-1">
                   <label className="text-sm font-medium">

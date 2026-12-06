@@ -69,6 +69,12 @@ export interface AdminHomeSection {
       Store?: { id: number; name?: LocalizedText; cityId?: number | null } | null;
     } | null;
   }>;
+  Templates?: Array<{
+    id: number;
+    templateId: number;
+    sortOrder: number;
+    Template?: { id: number; name?: LocalizedText; active: boolean } | null;
+  }>;
   Banners?: HomeSectionBannerItem[];
 }
 

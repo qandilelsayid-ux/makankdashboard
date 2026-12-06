@@ -116,6 +116,7 @@ export function BookingPlacesPage() {
           label: "Category",
           type: "remote",
           required: true,
+          cityScoped: true,
           remote: { endpoint: "bookingCategories", params: { type: "GENERIC" } }
         },
         cityField,
@@ -210,9 +211,10 @@ export function BookingFieldsPage() {
         },
         {
           name: "options",
-          label: "Options (SELECT only)",
-          type: "json",
-          help: 'JSON array: [{"value":"a","label":{"ar":"...","en":"..."}}]'
+          label: "Options",
+          type: "choices",
+          required: true,
+          visibleWhen: { field: "type", value: "SELECT" },
         },
         { name: "required", label: "Required", type: "bool" },
         { name: "sortOrder", label: "Sort order", type: "number" },
@@ -249,9 +251,12 @@ export function BookingBannersPage() {
           type: "select",
           options: ["NONE", "PLACE", "CATEGORY", "URL"].map(v => ({ value: v, label: v }))
         },
-        { name: "placeId", label: "Place", type: "remote", remote: { endpoint: "bookingPlaces" }, help: "Used when target is PLACE" },
-        { name: "categoryId", label: "Category", type: "remote", remote: { endpoint: "bookingCategories" }, help: "Used when target is CATEGORY" },
-        { name: "clickUrl", label: "URL", type: "text", help: "Used when target is URL" },
+        { name: "placeId", label: "Place", type: "remote", required: true, cityScoped: true,
+          remote: { endpoint: "bookingPlaces", params: { isActive: true } }, visibleWhen: { field: "targetType", value: "PLACE" } },
+        { name: "categoryId", label: "Category", type: "remote", required: true, cityScoped: true,
+          remote: { endpoint: "bookingCategories", params: { isActive: true } }, visibleWhen: { field: "targetType", value: "CATEGORY" } },
+        { name: "clickUrl", label: "URL", type: "text", required: true, placeholder: "https://…",
+          visibleWhen: { field: "targetType", value: "URL" } },
         { name: "order", label: "Order", type: "number" },
         { name: "active", label: "Active", type: "bool" },
         { name: "startDate", label: "Start date", type: "datetime" },

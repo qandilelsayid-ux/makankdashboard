@@ -37,6 +37,7 @@ export type FieldType =
   | "file"
   | "files"
   | "datetime"
+  | "choices"
   | "json";
 
 export type FieldDef = {
@@ -46,6 +47,8 @@ export type FieldDef = {
   required?: boolean;
   options?: { value: string | number; label: string }[]; // select
   remote?: { endpoint: any; params?: Record<string, unknown> }; // remote select (id + name)
+  cityScoped?: boolean;
+  visibleWhen?: { field: string; value: string };
   hideOnEdit?: boolean; // only sent on create
   readOnlyOnEdit?: boolean;
   placeholder?: string;
@@ -70,6 +73,8 @@ export function toFormData(values: Record<string, any>, defs: FieldDef[], isEdit
     if (v === undefined || v === null || v === "") continue;
     if (def.type === "localized" || def.type === "localizedText") {
       fd.append(def.name, JSON.stringify({ ar: v.ar ?? "", en: v.en ?? "" }));
+    } else if (def.type === "datetime") {
+      fd.append(def.name, new Date(v).toISOString());
     } else if (def.type === "json") {
       fd.append(def.name, typeof v === "string" ? v : JSON.stringify(v));
     } else {

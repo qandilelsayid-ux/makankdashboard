@@ -10,12 +10,14 @@ export const links = ({
   permissions,
   pendingReservationsCount,
   pendingBookingsCount,
+  pendingShippingCount,
   martPendingCount,
   kioskPendingCount
 }: {
   permissions: Permission;
   pendingReservationsCount?: number;
   pendingBookingsCount?: number;
+  pendingShippingCount?: number;
   // Mart / Kiosk orders waiting for the admin (PENDING).
   martPendingCount?: number;
   kioskPendingCount?: number;
@@ -223,15 +225,17 @@ export const links = ({
               </span>
             ) : undefined
           },
-          (permissions?.Orders?.get || permissions?.orders?.get || permissions?.["governorate-shipping"]?.get) && {
-            title: "governorateShipping",
-            url: "/governorate-shipping"
-          },
           (permissions?.Complaints?.get || permissions?.complaints?.get) && {
             title: "complaint",
             url: "/complaint"
           }
         ].filter(Boolean)
+      },
+
+      (permissions?.Orders?.get || permissions?.orders?.get || permissions?.["governorate-shipping"]?.get) && {
+        title: "governorateShipping",
+        url: "/governorate-shipping",
+        info: countBadge(pendingShippingCount)
       },
 
       (permissions?.bookings?.get ||

@@ -5,6 +5,7 @@ import { ImageCell } from "@/components/common/table/columns/img-cell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import CitySelector from "@/components/shared/CitySelector";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -34,10 +35,17 @@ function StatusBadge({ value }: { value: string }) {
 }
 
 export default function BookingsClient() {
+  const selectedCityId = useCityStore(s => s.selectedCityId);
+  const { data: profile } = useQuery({ queryKey: ["profile"], queryFn: () => fetchHelper({ endPoint: ["profile"] }), staleTime: 60_000, retry: false });
+  const managedCityId = Number(profile?.data?.user?.managedCityId) || null;
+  const cityId = managedCityId ?? selectedCityId;
+  return <BookingsQueue key={cityId ?? "all"} cityId={cityId} managed={managedCityId != null} />;
+}
+
+function BookingsQueue({ cityId, managed }: { cityId: number | null; managed: boolean }) {
   const t = useTranslations();
   const locale = useLocale();
   const queryClient = useQueryClient();
-  const selectedCityId = useCityStore(s => s.selectedCityId);
 
   const [status, setStatus] = useState<string>("PENDING");
   const [search, setSearch] = useState("");
@@ -49,7 +57,8 @@ export default function BookingsClient() {
   const [note, setNote] = useState("");
 
   const listQuery = useQuery({
-    queryKey: ["booking", "bookingsAdmin", status, search, fromDate, toDate, page, selectedCityId],
+    queryKey: ["booking", "bookingsAdmin", status, search, fromDate, toDate, page, cityId],
+    refetchInterval: 30_000,
     queryFn: () =>
       fetchHelper({
         endPoint: ["bookings", "bookingsAdmin"],
@@ -62,7 +71,7 @@ export default function BookingsClient() {
           search: search.trim() || undefined,
           fromDate: fromDate || undefined,
           toDate: toDate || undefined,
-          cityId: selectedCityId || undefined
+          cityId: cityId || undefined
         }
       })
   });
@@ -131,8 +140,9 @@ export default function BookingsClient() {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>{t("Bookings")}</CardTitle>
+      <CardHeader className="flex flex-wrap items-start justify-between gap-3 sm:flex-row sm:items-center">
+        <CardTitle>{t("Booking Requests")}</CardTitle>
+        {!managed && <CitySelector className="w-52" />}
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap gap-2">

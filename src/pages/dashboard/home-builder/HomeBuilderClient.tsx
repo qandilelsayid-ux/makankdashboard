@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { fetchHelper } from "@/api/fetch";
+import SelectPaginated from "@/components/common/Inputs/select/SelectPaginatedInput";
 import CityHomeServices from "@/components/pages/CityHomeServices";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,29 @@ import {
 } from "./homeBuilderUtils";
 import SectionEditorDialog from "./SectionEditorDialog";
 
+const STORE_OPTIONS_ENDPOINT: ["stores"] = ["stores"];
+type FloatingBadgeSettings = {
+  enabled: boolean;
+  storeId: number | null;
+  storeName: string;
+  storeLogo?: string;
+  text: string;
+  image: string;
+  customText?: string;
+  customImage?: string;
+};
+
+function floatingBadgeDraft(data: FloatingBadgeSettings) {
+  return {
+    enabled: data.enabled,
+    storeId: data.storeId,
+    storeName: data.storeName || "",
+    storeLogo: data.storeLogo || "",
+    text: data.customText ?? data.text ?? "",
+    image: data.customImage ?? data.image ?? "",
+  };
+}
+
 export default function HomeBuilderClient() {
   const t = useTranslations();
   const locale = useLocale();
@@ -42,6 +66,8 @@ export default function HomeBuilderClient() {
   const [loading, setLoading] = useState(true);
   const [sections, setSections] = useState<AdminHomeSection[]>([]);
   const [specialSections, setSpecialSections] = useState<AdminHomeSection[]>([]);
+  const [homeSectionsError, setHomeSectionsError] = useState(false);
+  const [specialSectionsError, setSpecialSectionsError] = useState(false);
   const [activeTab, setActiveTab] = useState<string>("sections");
   const [editorPage, setEditorPage] = useState<"HOME" | "SPECIAL_SERVICES">("HOME");
   const [cities, setCities] = useState<any[]>([]);
@@ -52,21 +78,16 @@ export default function HomeBuilderClient() {
   const [editingSection, setEditingSection] = useState<AdminHomeSection | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
 
-  const [floatingBadge, setFloatingBadge] = useState<{
-    enabled: boolean;
-    storeId: number | null;
-    storeName?: string;
-    text: string;
-    image: string;
-  }>({
-    enabled: true,
+  const [floatingBadge, setFloatingBadge] = useState(() => floatingBadgeDraft({
+    enabled: false,
     storeId: null,
     storeName: "",
     text: "",
     image: "",
-  });
+  }));
+  const [badgeLoaded, setBadgeLoaded] = useState(false);
   const [savingBadge, setSavingBadge] = useState(false);
-  const [allStores, setAllStores] = useState<any[]>([]);
+  const badgePreviewImage = resolveDashboardImageUrl(floatingBadge.image || floatingBadge.storeLogo);
 
   const [quickServices, setQuickServices] = useState<{
     martImage: string;
@@ -95,7 +116,7 @@ export default function HomeBuilderClient() {
 
   const loadAll = useCallback(async () => {
     setLoading(true);
-    const [secRes, specialSecRes, cityRes, tplRes, bannerRes, badgeRes, storesRes, qsRes] = await Promise.all([
+    const [secRes, specialSecRes, cityRes, tplRes, bannerRes, badgeRes, qsRes] = await Promise.all([
       fetchHelper({
         endPoint: ["homeAdminSections"],
         method: "GET",
@@ -125,15 +146,9 @@ export default function HomeBuilderClient() {
         params: { limit: 100 },
         redirectOnUnauthorized: false,
       }),
-      fetchHelper({
+      fetchHelper<FloatingBadgeSettings>({
         endPoint: ["settings", "floating-badge"],
         method: "GET",
-        redirectOnUnauthorized: false,
-      }),
-      fetchHelper({
-        endPoint: ["stores"],
-        method: "GET",
-        params: { limit: 200 },
         redirectOnUnauthorized: false,
       }),
       fetchHelper({
@@ -143,8 +158,12 @@ export default function HomeBuilderClient() {
       }),
     ]);
 
-    if (Array.isArray(secRes?.data)) setSections(secRes.data);
-    if (Array.isArray(specialSecRes?.data)) setSpecialSections(specialSecRes.data);
+    const homeLoaded = secRes.success && Array.isArray(secRes.data);
+    const specialLoaded = specialSecRes.success && Array.isArray(specialSecRes.data);
+    if (homeLoaded) setSections(secRes.data);
+    if (specialLoaded) setSpecialSections(specialSecRes.data);
+    setHomeSectionsError(!homeLoaded);
+    setSpecialSectionsError(!specialLoaded);
     if (Array.isArray(cityRes?.data)) setCities(cityRes.data);
 
     if (Array.isArray(tplRes?.data)) {
@@ -161,18 +180,11 @@ export default function HomeBuilderClient() {
       setMainBanners(sorted);
     }
 
-    if (badgeRes?.data) {
-      setFloatingBadge({
-        enabled: Boolean(badgeRes.data.enabled),
-        storeId: badgeRes.data.storeId ?? null,
-        storeName: badgeRes.data.storeName || "",
-        text: badgeRes.data.text || "",
-        image: badgeRes.data.image || "",
-      });
-    }
-
-    if (Array.isArray(storesRes?.data)) {
-      setAllStores(storesRes.data);
+    if (badgeRes.success && badgeRes.data) {
+      setFloatingBadge(floatingBadgeDraft(badgeRes.data));
+      setBadgeLoaded(true);
+    } else {
+      setBadgeLoaded(false);
     }
 
     if (qsRes?.success && qsRes.data) {
@@ -191,23 +203,44 @@ export default function HomeBuilderClient() {
     setLoading(false);
   }, []);
 
+  const selectBadgeStore = async (value: unknown) => {
+    const storeId = Number(value) || null;
+    setFloatingBadge((prev) => prev.storeId === storeId ? prev : {
+      ...prev, storeId, storeName: "", storeLogo: "", text: "", image: "",
+    });
+    if (!storeId) return;
+    const result = await fetchHelper({ endPoint: ["stores", storeId] });
+    if (!result.success || !result.data) return;
+    setFloatingBadge((prev) => prev.storeId === storeId ? {
+      ...prev,
+      storeName: getLocalizedText(result.data.name, locale),
+      storeLogo: result.data.logo || "",
+    } : prev);
+  };
+
   const handleSaveFloatingBadge = async () => {
+    if (!badgeLoaded || savingBadge) return;
+    if (floatingBadge.enabled && floatingBadge.storeId == null) {
+      toast.error(isAr ? "اختار مطعم عشان تفعّل الدايرة." : "Choose a restaurant to enable the badge.");
+      return;
+    }
     try {
       setSavingBadge(true);
-      const res = await fetchHelper({
+      const res = await fetchHelper<FloatingBadgeSettings>({
         endPoint: ["settings", "floating-badge"],
         method: "PATCH",
-        data: {
+        body: {
           enabled: floatingBadge.enabled,
           storeId: floatingBadge.storeId,
           text: floatingBadge.text,
           image: floatingBadge.image,
         },
       });
-      if (res?.data) {
+      if (res.success && res.data) {
+        setFloatingBadge(floatingBadgeDraft(res.data));
         toast.success(isAr ? "تم حفظ إعدادات الودجت الدوار بنجاح!" : "Floating badge saved successfully!");
       } else {
-        toast.error(isAr ? "حدث خطأ أثناء الحفظ" : "Failed to save floating badge");
+        toast.error(res.message || (isAr ? "حدث خطأ أثناء الحفظ" : "Failed to save floating badge"));
       }
     } catch (e: any) {
       toast.error(e?.message || (isAr ? "حدث خطأ أثناء الحفظ" : "Failed to save"));
@@ -410,16 +443,17 @@ export default function HomeBuilderClient() {
     index: number,
     delta: -1 | 1,
   ) => {
-    const next = moveArrayItem(list, index, delta).map((item, idx) => ({
+    const moved = moveArrayItem(list, index, delta);
+    if (moved === list) return;
+    const next = moved.map((item, idx) => ({
       ...item,
       order: idx + 1,
     }));
-    if (next === list) return;
     setList(next);
 
     const a = next[index];
     const b = next[index + delta];
-    await Promise.all([
+    const results = await Promise.all([
       fetchHelper({
         endPoint: [endpointKey, a.id],
         method: "PATCH",
@@ -433,6 +467,11 @@ export default function HomeBuilderClient() {
         redirectOnUnauthorized: false,
       }),
     ]);
+    if (results.some((res) => !res.success)) {
+      await loadAll();
+      toast.error(isAr ? "تعذّر حفظ الترتيب بالكامل." : "Could not save the complete order.");
+      return;
+    }
     toast.success(isAr ? "تم حفظ الترتيب" : "Order updated");
   };
 
@@ -458,6 +497,12 @@ export default function HomeBuilderClient() {
   };
 
   const renderSectionSummary = (section: AdminHomeSection) => {
+    if (section.type === "CATEGORIES" && !section.isBuiltIn) {
+      return <span className="text-xs text-muted-foreground">
+        {section.Templates?.map((item) => getLocalizedText(item.Template?.name, locale) || `#${item.templateId}`).join("، ") ||
+          (isAr ? "القسم من غير فئات" : "No categories added")}
+      </span>;
+    }
     if (section.type === "STORES") {
       const count = section.Stores?.length ?? 0;
       if (count === 0) {
@@ -569,11 +614,14 @@ export default function HomeBuilderClient() {
               </CardTitle>
               <CardDescription>
                 {isAr
-                  ? "رتب الأقسام بالأسهم، اخفِ أو أظهر أي قسم، واضغط تعديل لاختيار المطاعم أو المنتجات أو البانرات"
-                  : "Reorder sections with arrows, toggle visibility, and click Edit to curate stores, products, or banners."}
+                  ? "رتّب الأقسام واختار المطاعم والمنتجات والفئات والبانرات اللي تظهر في الهوم."
+                  : "Reorder sections and choose the stores, products, categories, and banners shown on Home."}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
+              {homeSectionsError && <p role="alert" className="text-sm text-destructive">
+                {isAr ? "تعذّر تحميل سكاشن الرئيسية. جرّب تحديث الصفحة." : "Could not load the Home sections. Try refreshing."}
+              </p>}
               {loading && sections.length === 0 ? (
                 <div className="py-12 flex justify-center">
                   <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -703,6 +751,9 @@ export default function HomeBuilderClient() {
               </Button>
             </CardHeader>
             <CardContent className="space-y-3">
+              {specialSectionsError && <p role="alert" className="text-sm text-destructive">
+                {isAr ? "تعذّر تحميل سكاشن الخدمات الخاصة. جرّب تحديث الصفحة." : "Could not load the Special Services sections. Try refreshing."}
+              </p>}
               {loading && specialSections.length === 0 ? (
                 <div className="py-12 flex justify-center">
                   <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -1157,12 +1208,18 @@ export default function HomeBuilderClient() {
                   </span>
                   <Switch
                     checked={floatingBadge.enabled}
+                    disabled={!badgeLoaded || loading || savingBadge}
                     onCheckedChange={(val) => setFloatingBadge((prev) => ({ ...prev, enabled: val }))}
                   />
                 </div>
               </div>
             </CardHeader>
             <CardContent className="space-y-6">
+              {!loading && !badgeLoaded && (
+                <p role="alert" className="text-sm text-destructive">
+                  {isAr ? "تعذّر تحميل إعدادات الدايرة. حدّث الصفحة وحاول تاني." : "Could not load the badge settings. Refresh and try again."}
+                </p>
+              )}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                 {/* Form Controls */}
                 <div className="space-y-4">
@@ -1170,26 +1227,14 @@ export default function HomeBuilderClient() {
                     <label className="text-sm font-medium mb-1 block">
                       {isAr ? "المطعم المرتبط بالودجت" : "Target Store"}
                     </label>
-                    <select
-                      className="w-full h-10 px-3 py-2 rounded-md border bg-background text-sm"
-                      value={floatingBadge.storeId ?? ""}
-                      onChange={(e) => {
-                        const val = e.target.value ? Number(e.target.value) : null;
-                        const s = allStores.find((st) => st.id === val);
-                        setFloatingBadge((prev) => ({
-                          ...prev,
-                          storeId: val,
-                          storeName: s ? getLocalizedText(s.name, locale) : prev.storeName,
-                        }));
-                      }}
-                    >
-                      <option value="">{isAr ? "-- اختر المطعم --" : "-- Select Store --"}</option>
-                      {allStores.map((st) => (
-                        <option key={st.id} value={st.id}>
-                          #{st.id} - {getLocalizedText(st.name, locale)}
-                        </option>
-                      ))}
-                    </select>
+                    <SelectPaginated
+                      name="floating-badge-store"
+                      apiUrl={STORE_OPTIONS_ENDPOINT}
+                      value={floatingBadge.storeId == null ? "" : String(floatingBadge.storeId)}
+                      onChange={selectBadgeStore}
+                      placeholder={isAr ? "ابحث عن المطعم" : "Find a restaurant"}
+                      disabled={!badgeLoaded || loading || savingBadge}
+                    />
                     <p className="text-xs text-muted-foreground mt-1">
                       {isAr
                         ? "عند الضغط على الودجت في الموبايل سيتم فتح صفحة هذا المطعم مباشرة"
@@ -1206,6 +1251,7 @@ export default function HomeBuilderClient() {
                       className="w-full h-10 px-3 py-2 rounded-md border bg-background text-sm"
                       placeholder={isAr ? "مثال: كونترا، السلطان..." : "e.g. Contra, Sultan..."}
                       value={floatingBadge.text}
+                      disabled={!badgeLoaded || loading || savingBadge}
                       onChange={(e) => setFloatingBadge((prev) => ({ ...prev, text: e.target.value }))}
                     />
                     <p className="text-xs text-muted-foreground mt-1">
@@ -1224,6 +1270,7 @@ export default function HomeBuilderClient() {
                       className="w-full h-10 px-3 py-2 rounded-md border bg-background text-sm"
                       placeholder="https://..."
                       value={floatingBadge.image}
+                      disabled={!badgeLoaded || loading || savingBadge}
                       onChange={(e) => setFloatingBadge((prev) => ({ ...prev, image: e.target.value }))}
                     />
                     <p className="text-xs text-muted-foreground mt-1">
@@ -1235,7 +1282,7 @@ export default function HomeBuilderClient() {
 
                   <Button
                     onClick={handleSaveFloatingBadge}
-                    disabled={savingBadge}
+                    disabled={!badgeLoaded || loading || savingBadge}
                     className="w-full sm:w-auto"
                   >
                     {savingBadge && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
@@ -1252,9 +1299,9 @@ export default function HomeBuilderClient() {
                   {floatingBadge.enabled ? (
                     <div className="flex flex-col items-center gap-3">
                       <div className="relative flex items-center justify-center w-24 h-24 rounded-full bg-slate-900 border-2 border-slate-700 shadow-2xl animate-[spin_10s_linear_infinite]">
-                        {floatingBadge.image ? (
+                        {badgePreviewImage ? (
                           <img
-                            src={floatingBadge.image}
+                            src={badgePreviewImage}
                             alt="preview"
                             className="w-16 h-16 rounded-full object-cover"
                           />

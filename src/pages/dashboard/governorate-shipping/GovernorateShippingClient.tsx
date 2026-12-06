@@ -5,6 +5,7 @@ import CitySelector from "@/components/shared/CitySelector";
 import { OrdersTab } from "@/components/pages/_governorate-shipping/OrdersTab";
 import { RoutesTab } from "@/components/pages/_governorate-shipping/RoutesTab";
 import { ShippingOptionsTab } from "@/components/pages/_governorate-shipping/ShippingOptionsTab";
+import { ShippingFormTab } from "@/components/pages/_governorate-shipping/ShippingFormTab";
 import {
   GovernoratesCentersTab,
   VillagesTab,
@@ -17,10 +18,10 @@ import {
 import { apiClient } from "@/lib/axios";
 import { useCityStore } from "@/store/cityStore";
 import { useQuery } from "@tanstack/react-query";
-import { Boxes, Building2, MapPin, Package, ShieldCheck, Truck } from "lucide-react";
+import { Boxes, Building2, ClipboardList, MapPin, Package, ShieldCheck, Truck } from "lucide-react";
 import { useMemo, useState } from "react";
 
-type TabId = "orders" | "routes" | "options" | "villages" | "governorates";
+type TabId = "orders" | "routes" | "options" | "form" | "villages" | "governorates";
 
 export default function GovernorateShippingClient(): JSX.Element {
   const [activeTab, setActiveTab] = useState<TabId>("orders");
@@ -109,6 +110,7 @@ export default function GovernorateShippingClient(): JSX.Element {
     { id: "orders", label: "طلبات الشحن", icon: Package },
     { id: "routes", label: "المسارات والأسعار", icon: Truck },
     { id: "options", label: "الحمولة والأوزان", icon: Boxes },
+    { id: "form", label: "بيلدر صفحة الشحن", icon: ClipboardList },
     { id: "villages", label: "قرى ومناطق المدينة", icon: MapPin },
     { id: "governorates", label: "المحافظات ومراكزها", icon: Building2 },
   ];
@@ -166,7 +168,9 @@ export default function GovernorateShippingClient(): JSX.Element {
         })}
       </div>
 
-      {activeTab === "orders" && <OrdersTab effectiveCityId={effectiveCityId} />}
+      {activeTab === "orders" && <OrdersTab key={effectiveCityId ?? "all"} effectiveCityId={effectiveCityId} />}
+
+      {activeTab === "form" && <ShippingFormTab key={effectiveCityId ?? "all"} cityId={effectiveCityId} />}
 
       {activeTab === "routes" && (
         <RoutesTab

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { fetchHelper } from "@/api/fetch";
+import SelectPaginated from "@/components/common/Inputs/select/SelectPaginatedInput";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -41,6 +42,10 @@ import {
   SECTION_TYPE_META,
 } from "./homeBuilderUtils";
 
+const STORE_PICKER: ["stores"] = ["stores"];
+const CATEGORY_PICKER: ["categories"] = ["categories"];
+const PRODUCT_PICKER: ["services"] = ["services"];
+
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -77,14 +82,22 @@ export default function SectionEditorDialog({
 
   // Curated stores & products
   const [allStores, setAllStores] = useState<any[]>([]);
-  const [allCategories, setAllCategories] = useState<any[]>([]);
   const [allServices, setAllServices] = useState<any[]>([]);
+  const [allTemplates, setAllTemplates] = useState<any[]>([]);
   const [storeFilterId, setStoreFilterId] = useState<string>("ALL");
   const [itemSearch, setItemSearch] = useState("");
+  const [loadingOptions, setLoadingOptions] = useState(false);
+  const [optionsError, setOptionsError] = useState("");
+  const [saveError, setSaveError] = useState("");
 
   const [selectedStores, setSelectedStores] = useState<any[]>([]);
   const [selectedProducts, setSelectedProducts] = useState<any[]>([]);
+  const [selectedTemplates, setSelectedTemplates] = useState<any[]>([]);
   const [banners, setBanners] = useState<HomeSectionBannerItem[]>([]);
+  const pickerScope = useMemo(
+    () => cityId === "ALL" ? undefined : [{ key: "cityId", value: Number(cityId) }],
+    [cityId],
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -111,6 +124,9 @@ export default function SectionEditorDialog({
           )
           .filter(Boolean),
       );
+      setSelectedTemplates((editingSection.Templates || []).map(
+        (item) => item.Template || { id: item.templateId, name: { ar: `#${item.templateId}` } },
+      ));
       setBanners(
         (editingSection.Banners || []).map((b) => ({
           id: b.id,
@@ -134,49 +150,54 @@ export default function SectionEditorDialog({
       setHeaderBannerImage("");
       setSelectedStores([]);
       setSelectedProducts([]);
+      setSelectedTemplates([]);
       setBanners([]);
     }
     setItemSearch("");
     setStoreFilterId("ALL");
+    setOptionsError("");
+    setSaveError("");
   }, [open, editingSection]);
 
-  // Lazy-load pickers data when dialog opens
   useEffect(() => {
-    if (!open) return;
+    if (!open || (type !== "STORES" && type !== "PRODUCTS" && type !== "CATEGORIES")) return;
+    if (type === "CATEGORIES" && editingSection?.isBuiltIn) return;
     let active = true;
-
-    async function loadOptions() {
-      const [storesRes, catsRes, servicesRes] = await Promise.all([
-        fetchHelper({
-          endPoint: ["stores"],
-          method: "GET",
-          params: { limit: 300 },
-          redirectOnUnauthorized: false,
-        }),
-        fetchHelper({
-          endPoint: ["categories"],
-          method: "GET",
-          params: { limit: 200 },
-          redirectOnUnauthorized: false,
-        }),
-        fetchHelper({
-          endPoint: ["services"],
-          method: "GET",
-          params: { limit: 300 },
-          redirectOnUnauthorized: false,
-        }),
-      ]);
+    const endPoint = type === "STORES" ? STORE_PICKER : type === "PRODUCTS" ? PRODUCT_PICKER : ["storeTemplates"] as const;
+    const updateOptions = type === "STORES" ? setAllStores : type === "PRODUCTS" ? setAllServices : setAllTemplates;
+    updateOptions([]);
+    setOptionsError("");
+    setLoadingOptions(true);
+    const search = itemSearch.trim();
+    const timer = setTimeout(async () => {
+      const res = await fetchHelper({
+        endPoint: [...endPoint],
+        params: {
+          limit: 50,
+          ...(cityId === "ALL" ? {} : { cityId: Number(cityId) }),
+          ...(search ? (type === "CATEGORIES" ? { name: search } : { search }) : {}),
+          ...(type === "CATEGORIES" ? { active: true } : {}),
+          ...(type === "PRODUCTS" ? {
+            available: true,
+            status: "ACTIVE",
+            ...(storeFilterId === "ALL" ? {} : { storeId: Number(storeFilterId) }),
+          } : {}),
+        },
+        redirectOnUnauthorized: false,
+      });
       if (!active) return;
-      if (Array.isArray(storesRes?.data)) setAllStores(storesRes.data);
-      if (Array.isArray(catsRes?.data)) setAllCategories(catsRes.data);
-      if (Array.isArray(servicesRes?.data)) setAllServices(servicesRes.data);
-    }
-
-    loadOptions();
+      if (res.success && Array.isArray(res.data)) {
+        updateOptions(res.data);
+      } else {
+        setOptionsError(res.message || (isAr ? "تعذّر تحميل الاختيارات" : "Could not load section items"));
+      }
+      setLoadingOptions(false);
+    }, search ? 250 : 0);
     return () => {
       active = false;
+      clearTimeout(timer);
     };
-  }, [open]);
+  }, [open, type, editingSection?.isBuiltIn, itemSearch, cityId, storeFilterId, isAr]);
 
   const uploadImageFile = async (file: File): Promise<string | null> => {
     const formData = new FormData();
@@ -223,24 +244,15 @@ export default function SectionEditorDialog({
 
   const filteredAvailableStores = useMemo(() => {
     const selectedIds = new Set(selectedStores.map((s) => Number(s.id)));
-    const q = itemSearch.trim().toLowerCase();
     return allStores.filter((s) => {
       if (selectedIds.has(Number(s.id))) return false;
-      if (cityId !== "ALL" && s.cityId != null && Number(s.cityId) !== Number(cityId)) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        getLocalizedText(s.name, "ar").toLowerCase().includes(q) ||
-        getLocalizedText(s.name, "en").toLowerCase().includes(q) ||
-        String(s.id).includes(q)
-      );
+      return !s.isBlocked && s.isStoreAccepted !== false &&
+        (cityId === "ALL" || Number(s.cityId) === Number(cityId));
     });
-  }, [allStores, selectedStores, cityId, itemSearch]);
+  }, [allStores, selectedStores, cityId]);
 
   const filteredAvailableProducts = useMemo(() => {
     const selectedIds = new Set(selectedProducts.map((p) => Number(p.id)));
-    const q = itemSearch.trim().toLowerCase();
     return allServices.filter((svc) => {
       if (selectedIds.has(Number(svc.id))) return false;
       const svcStoreId = svc.storeId ?? svc.Store?.id;
@@ -254,23 +266,32 @@ export default function SectionEditorDialog({
       ) {
         return false;
       }
-      if (!q) return true;
-      return (
-        getLocalizedText(svc.name, "ar").toLowerCase().includes(q) ||
-        getLocalizedText(svc.name, "en").toLowerCase().includes(q) ||
-        getLocalizedText(svc.Store?.name, "ar").toLowerCase().includes(q)
-      );
+      return true;
     });
-  }, [allServices, selectedProducts, storeFilterId, cityId, itemSearch]);
+  }, [allServices, selectedProducts, storeFilterId, cityId]);
 
   const handleSave = async () => {
+    if (saving || uploadingHeader || uploadingBannerIdx !== null) return;
+    setSaveError("");
     if (!titleAr.trim() && !titleEn.trim()) {
       toast.error(isAr ? "اكتب عنوان القسم" : "Section title is required");
       return;
     }
 
-    if (type === "BANNER" && banners.some((b) => !b.image)) {
-      toast.error(isAr ? "ارفع كل صور البانر المختارة" : "All banner items need an image");
+    if (isActive && !editingSection?.isBuiltIn &&
+      ((type === "STORES" && !selectedStores.length) ||
+        (type === "PRODUCTS" && !selectedProducts.length) ||
+        (type === "CATEGORIES" && !selectedTemplates.length) ||
+        (type === "BANNER" && !banners.length))) {
+      setSaveError(isAr ? "أضف محتوى للقسم قبل ما تفعّله." : "Add content before enabling this section.");
+      return;
+    }
+    if (type === "BANNER" && banners.some((b) => !b.image.trim() ||
+      (b.actionType === "STORE" && !b.targetStoreId) ||
+      (b.actionType === "CATEGORY" && !b.targetCategoryId) ||
+      (b.actionType === "PRODUCT" && !b.targetServiceId) ||
+      (b.actionType === "URL" && !b.externalUrl?.trim()))) {
+      setSaveError(isAr ? "كمّل الصورة والوجهة المختارة لكل بانر." : "Complete the image and selected destination for each banner.");
       return;
     }
 
@@ -301,6 +322,8 @@ export default function SectionEditorDialog({
       payload.storeIds = selectedStores.map((s) => Number(s.id));
     } else if (type === "PRODUCTS") {
       payload.productIds = selectedProducts.map((p) => Number(p.id));
+    } else if (type === "CATEGORIES" && !editingSection?.isBuiltIn) {
+      payload.templateIds = selectedTemplates.map((item) => Number(item.id));
     } else if (type === "BANNER") {
       payload.banners = banners.map((b, idx) => ({
         image: b.image,
@@ -330,17 +353,26 @@ export default function SectionEditorDialog({
         });
 
     setSaving(false);
-    if (res?.success) {
+    if (res.success && res.data?.id) {
       toast.success(isAr ? "تم حفظ القسم بنجاح" : "Section saved");
       onOpenChange(false);
       onSaved();
     } else {
-      toast.error(res?.message || (isAr ? "حدث خطأ أثناء الحفظ" : "Save failed"));
+      const message = String(res.message || "");
+      if (res.code === 403 || /forbidden/i.test(message)) {
+        setSaveError(isAr ? "حسابك محتاج صلاحية إضافة أو تعديل السكاشن." : "Your account needs permission to save sections.");
+      } else if (message.includes("must belong to the section city")) {
+        setSaveError(isAr ? "اختار مطاعم ومنتجات من نفس مدينة القسم." : "Choose stores and products in the section city.");
+      } else {
+        setSaveError(message || (isAr ? "حدث خطأ أثناء الحفظ" : "Save failed"));
+      }
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(value) => {
+      if (!saving) onOpenChange(value);
+    }}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
@@ -355,7 +387,10 @@ export default function SectionEditorDialog({
               <Label>{t("sectionType")}</Label>
               <Select
                 value={type}
-                onValueChange={(v) => setType(v as HomeSectionType)}
+                onValueChange={(v) => {
+                  setType(v as HomeSectionType);
+                  setItemSearch("");
+                }}
                 disabled={Boolean(editingSection)}
               >
                 <SelectTrigger>
@@ -365,8 +400,9 @@ export default function SectionEditorDialog({
                   <SelectItem value="STORES">{SECTION_TYPE_META.STORES[isAr ? "ar" : "en"]}</SelectItem>
                   <SelectItem value="PRODUCTS">{SECTION_TYPE_META.PRODUCTS[isAr ? "ar" : "en"]}</SelectItem>
                   <SelectItem value="BANNER">{SECTION_TYPE_META.BANNER[isAr ? "ar" : "en"]}</SelectItem>
+                  <SelectItem value="CATEGORIES">{SECTION_TYPE_META.CATEGORIES[isAr ? "ar" : "en"]}</SelectItem>
                   {editingSection &&
-                    !["STORES", "PRODUCTS", "BANNER"].includes(editingSection.type) && (
+                    !["STORES", "PRODUCTS", "BANNER", "CATEGORIES"].includes(editingSection.type) && (
                       <SelectItem value={editingSection.type}>
                         {SECTION_TYPE_META[editingSection.type][isAr ? "ar" : "en"]}
                       </SelectItem>
@@ -377,7 +413,10 @@ export default function SectionEditorDialog({
 
             <div className="space-y-1.5">
               <Label>{t("selectCityScope")}</Label>
-              <Select value={cityId} onValueChange={setCityId}>
+              <Select value={cityId} onValueChange={(value) => {
+                setCityId(value);
+                setStoreFilterId("ALL");
+              }}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -439,7 +478,7 @@ export default function SectionEditorDialog({
           </div>
 
           {/* Optional Header Banner Image */}
-          <div className="space-y-1.5 border rounded-lg p-3 bg-muted/20">
+          {type !== "BANNER" && <div className="space-y-1.5 border rounded-lg p-3 bg-muted/20">
             <Label>{t("headerBannerOptional")}</Label>
             <div className="flex items-center gap-3 flex-wrap">
               <label className="inline-flex items-center gap-2 px-3 py-1.5 text-sm border rounded-md cursor-pointer hover:bg-accent">
@@ -474,7 +513,56 @@ export default function SectionEditorDialog({
                 </div>
               )}
             </div>
-          </div>
+          </div>}
+
+          {(type === "STORES" || type === "PRODUCTS" ||
+            (type === "CATEGORIES" && !editingSection?.isBuiltIn)) && loadingOptions && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {isAr ? "جاري تحميل الاختيارات…" : "Loading options…"}
+            </p>
+          )}
+          {optionsError && type !== "BANNER" && (
+            <p role="alert" className="text-sm text-destructive">{optionsError}</p>
+          )}
+
+          {type === "CATEGORIES" && !editingSection?.isBuiltIn && (
+            <div className="space-y-3 rounded-lg border p-3">
+              <Label>{isAr ? "الفئات في القسم" : "Categories in this section"}</Label>
+              {selectedTemplates.map((item, index) => (
+                <div key={item.id} className="flex items-center justify-between gap-2 rounded-md border p-2">
+                  <span className="truncate">{getLocalizedText(item.name, locale)}</span>
+                  <div className="flex shrink-0 gap-1">
+                    <Button type="button" size="icon" variant="ghost" disabled={index === 0}
+                      aria-label={isAr ? "حرّك لأعلى" : "Move up"}
+                      onClick={() => setSelectedTemplates((selected) => moveArrayItem(selected, index, -1))}>
+                      <ArrowUp className="h-4 w-4" />
+                    </Button>
+                    <Button type="button" size="icon" variant="ghost" disabled={index === selectedTemplates.length - 1}
+                      aria-label={isAr ? "حرّك لأسفل" : "Move down"}
+                      onClick={() => setSelectedTemplates((selected) => moveArrayItem(selected, index, 1))}>
+                      <ArrowDown className="h-4 w-4" />
+                    </Button>
+                    <Button type="button" size="icon" variant="ghost" className="text-destructive"
+                      aria-label={isAr ? "احذف الفئة من القسم" : "Remove category"}
+                      onClick={() => setSelectedTemplates((selected) => selected.filter((row) => row.id !== item.id))}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+              <Input value={itemSearch} onChange={(e) => setItemSearch(e.target.value)}
+                placeholder={isAr ? "ابحث عن فئة لإضافتها" : "Find a category to add"} />
+              <div className="max-h-48 space-y-1.5 overflow-y-auto">
+                {allTemplates.filter((item) => !selectedTemplates.some((row) => row.id === item.id)).map((item) => (
+                  <button type="button" key={item.id} className="flex w-full items-center justify-between rounded border p-2 text-sm hover:bg-accent"
+                    onClick={() => setSelectedTemplates((selected) => [...selected, item])}>
+                    {getLocalizedText(item.name, locale)}
+                    <Plus className="h-4 w-4 text-primary" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* STORES CURATION */}
           {type === "STORES" && (
@@ -654,21 +742,14 @@ export default function SectionEditorDialog({
               </div>
 
               <div className="space-y-2">
-                <Select value={storeFilterId} onValueChange={setStoreFilterId}>
-                  <SelectTrigger>
-                    <SelectValue placeholder={isAr ? "فلتر بالمطعم" : "Filter by store"} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ALL">
-                      {isAr ? "كل المطاعم" : "All Stores"}
-                    </SelectItem>
-                    {allStores.map((s) => (
-                      <SelectItem key={s.id} value={String(s.id)}>
-                        {getLocalizedText(s.name, locale)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <SelectPaginated
+                  name="section-product-store"
+                  apiUrl={STORE_PICKER}
+                  searchFilters={pickerScope}
+                  value={storeFilterId === "ALL" ? "" : storeFilterId}
+                  onChange={(value) => setStoreFilterId(String(value || "ALL"))}
+                  placeholder={isAr ? "فلتر بالمطعم" : "Filter by store"}
+                />
                 <div className="relative">
                   <Search className="h-4 w-4 absolute left-2.5 top-2.5 text-muted-foreground" />
                   <Input
@@ -813,79 +894,58 @@ export default function SectionEditorDialog({
                       </div>
 
                       {banner.actionType === "STORE" && (
-                        <Select
+                        <SelectPaginated
+                          name={`banner-store-${idx}`}
+                          apiUrl={STORE_PICKER}
+                          searchFilters={pickerScope}
                           value={banner.targetStoreId ? String(banner.targetStoreId) : ""}
-                          onValueChange={(v) =>
+                          onChange={(v) =>
                             setBanners((prev) =>
                               prev.map((item, i) =>
-                                i === idx ? { ...item, targetStoreId: Number(v) } : item,
+                                i === idx ? { ...item, targetStoreId: Number(v) || null } : item,
                               ),
                             )
                           }
-                        >
-                          <SelectTrigger>
-                            <SelectValue placeholder={isAr ? "اختر المطعم" : "Select Store"} />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {allStores.map((s) => (
-                              <SelectItem key={s.id} value={String(s.id)}>
-                                {getLocalizedText(s.name, locale)}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                          placeholder={isAr ? "اختر المطعم" : "Select store"}
+                        />
                       )}
 
                       {banner.actionType === "CATEGORY" && (
-                        <Select
+                        <SelectPaginated
+                          name={`banner-category-${idx}`}
+                          apiUrl={CATEGORY_PICKER}
+                          searchTermKey="name"
                           value={
                             banner.targetCategoryId ? String(banner.targetCategoryId) : ""
                           }
-                          onValueChange={(v) =>
+                          onChange={(v) =>
                             setBanners((prev) =>
                               prev.map((item, i) =>
-                                i === idx ? { ...item, targetCategoryId: Number(v) } : item,
+                                i === idx ? { ...item, targetCategoryId: Number(v) || null } : item,
                               ),
                             )
                           }
-                        >
-                          <SelectTrigger>
-                            <SelectValue placeholder={isAr ? "اختر الفئة" : "Select Category"} />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {allCategories.map((c) => (
-                              <SelectItem key={c.id} value={String(c.id)}>
-                                {getLocalizedText(c.name, locale)}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                          placeholder={isAr ? "اختر الفئة" : "Select category"}
+                        />
                       )}
 
                       {banner.actionType === "PRODUCT" && (
-                        <Select
+                        <SelectPaginated
+                          name={`banner-product-${idx}`}
+                          apiUrl={PRODUCT_PICKER}
+                          searchFilters={pickerScope}
                           value={
                             banner.targetServiceId ? String(banner.targetServiceId) : ""
                           }
-                          onValueChange={(v) =>
+                          onChange={(v) =>
                             setBanners((prev) =>
                               prev.map((item, i) =>
-                                i === idx ? { ...item, targetServiceId: Number(v) } : item,
+                                i === idx ? { ...item, targetServiceId: Number(v) || null } : item,
                               ),
                             )
                           }
-                        >
-                          <SelectTrigger>
-                            <SelectValue placeholder={isAr ? "اختر المنتج" : "Select Product"} />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {allServices.map((svc) => (
-                              <SelectItem key={svc.id} value={String(svc.id)}>
-                                {getLocalizedText(svc.name, locale)}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                          placeholder={isAr ? "اختر المنتج" : "Select product"}
+                        />
                       )}
 
                       {banner.actionType === "URL" && (
@@ -941,11 +1001,12 @@ export default function SectionEditorDialog({
           )}
         </div>
 
+        {saveError && <p role="alert" className="text-sm text-destructive">{saveError}</p>}
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
             {isAr ? "إلغاء" : "Cancel"}
           </Button>
-          <Button onClick={handleSave} disabled={saving}>
+          <Button onClick={handleSave} disabled={saving || uploadingHeader || uploadingBannerIdx !== null}>
             {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
             {isAr ? "حفظ التعديلات" : "Save"}
           </Button>

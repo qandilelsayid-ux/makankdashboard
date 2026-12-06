@@ -13,6 +13,7 @@ import SidebarFooterContent from "./layouts/sidebar/SidebarFooterContent";
 import { links } from "./layouts/sidebar/sidebar-data";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { useCityStore } from "@/store/cityStore";
 
 const FALLBACK_SIDEBAR_PERMISSIONS = {
   statistics: { get: true },
@@ -56,6 +57,7 @@ const FALLBACK_SIDEBAR_PERMISSIONS = {
 } as unknown as Permission;
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+  const selectedCityId = useCityStore((state) => state.selectedCityId);
   const permissionsQuery = useQuery({
     queryKey: ["myPermissions"],
     queryFn: getPermissions,
@@ -80,20 +82,30 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const pendingReservationsCount = (pendingReservationsQuery.data as any)?.data?.pendingCount ?? 0;
 
   const pendingBookingsQuery = useQuery({
-    queryKey: ["bookingsPendingCount"],
-    queryFn: () => fetchHelper({ endPoint: ["bookings", "bookingsPendingCount"], redirectOnUnauthorized: false, silent: true }),
+    queryKey: ["bookingsPendingCount", selectedCityId],
+    queryFn: () => fetchHelper({ endPoint: ["bookings", "bookingsPendingCount"], params: { cityId: selectedCityId ?? undefined }, redirectOnUnauthorized: false, silent: true }),
     staleTime: 30_000,
     refetchInterval: 30_000,
     retry: false
   });
   const pendingBookingsCount = (pendingBookingsQuery.data as any)?.data?.pendingCount ?? 0;
 
+  const pendingShipping = useQuery({
+    queryKey: ["governorateShippingPendingCount", selectedCityId],
+    queryFn: () => fetchHelper<{ pendingCount: number }>({
+      endPoint: ["governorateShipping", "govShippingAdmin", "govShippingOrders", "govShippingPendingCount"],
+      params: { cityId: selectedCityId ?? undefined }, redirectOnUnauthorized: false, silent: true,
+    }),
+    staleTime: 30_000, refetchInterval: 30_000, retry: false,
+  });
+  const pendingShippingCount = pendingShipping.data?.data?.pendingCount ?? 0;
+
   // Mart / Kiosk orders waiting for the admin. Counted on the server from the
   // DB (not from a loaded page), so refetching never double-counts an order.
   const martKioskPendingQuery = useQuery({
-    queryKey: ["martKioskPendingCount"],
+    queryKey: ["martKioskPendingCount", selectedCityId],
     // Silent: a backend that doesn't have this count yet must not toast every 30s.
-    queryFn: () => fetchHelper({ endPoint: ["orders", "martKioskPending"], redirectOnUnauthorized: false, silent: true }),
+    queryFn: () => fetchHelper({ endPoint: ["orders", "martKioskPending"], params: { cityId: selectedCityId ?? undefined }, redirectOnUnauthorized: false, silent: true }),
     staleTime: 30_000,
     refetchInterval: 30_000,
     retry: false
@@ -102,6 +114,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const counts = {
     pendingReservationsCount,
     pendingBookingsCount,
+    pendingShippingCount,
     martPendingCount: Number(martKiosk.mart) || 0,
     kioskPendingCount: Number(martKiosk.kiosk) || 0
   };
@@ -129,7 +142,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     }
 
     return [];
-  }, [permissionsQuery.data, profileQuery.data, pendingReservationsCount, pendingBookingsCount, counts.martPendingCount, counts.kioskPendingCount]);
+  }, [permissionsQuery.data, profileQuery.data, pendingReservationsCount, pendingBookingsCount, pendingShippingCount, counts.martPendingCount, counts.kioskPendingCount]);
   const profile = profileQuery.data?.data?.user;
 
   return (

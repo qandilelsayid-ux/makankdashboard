@@ -133,7 +133,7 @@ export function ShippingOptionsTab({
         cargoDescriptionAr: cargoDescAr.trim() || undefined,
         cargoDescriptionEn: cargoDescEn.trim() || undefined,
         minWeightKg: minWeightKg.trim() ? Number(minWeightKg) : 0,
-        maxWeightKg: maxWeightKg.trim() ? Number(maxWeightKg) : undefined,
+        maxWeightKg: maxWeightKg.trim() ? Number(maxWeightKg) : editingOpt ? null : undefined,
         weightLabel: weightLabel.trim() || undefined,
         extraPrice: Number(extraPrice || 0),
         sortOrder: sortOrder.trim() ? Number(sortOrder) : 0,

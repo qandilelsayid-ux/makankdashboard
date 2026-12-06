@@ -1,7 +1,11 @@
 "use client";
 
+import { resolveDashboardImageUrl } from "../home-builder/homeBuilderUtils";
 import { fetchHelper } from "@/api/fetch";
 import CatalogFloatingBadgeForm from "@/components/pages/CatalogFloatingBadgeForm";
+import CatalogImageField from "@/components/pages/CatalogImageField";
+import CatalogBannerTarget, { catalogBannerDestination } from "@/components/pages/CatalogBannerTarget";
+import CatalogSectionsPanel from "@/components/pages/CatalogSectionsPanel";
 import ReorderProductsDialog from "@/components/pages/_stores/details/ReorderProductsDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -76,6 +80,7 @@ export default function MartClient() {
   const [deptNameAr, setDeptNameAr] = useState("");
   const [deptNameEn, setDeptNameEn] = useState("");
   const [deptImage, setDeptImage] = useState("");
+  const [deptImageUploading, setDeptImageUploading] = useState(false);
   const [deptOrder, setDeptOrder] = useState("0");
 
   // Product Dialog State
@@ -86,6 +91,7 @@ export default function MartClient() {
   const [prodDescAr, setProdDescAr] = useState("");
   const [prodDescEn, setProdDescEn] = useState("");
   const [prodImage, setProdImage] = useState("");
+  const [prodImageUploading, setProdImageUploading] = useState(false);
   const [prodPrice, setProdPrice] = useState("");
   const [prodDiscountPrice, setProdDiscountPrice] = useState("");
   const [prodBarcode, setProdBarcode] = useState("");
@@ -105,21 +111,13 @@ export default function MartClient() {
   const [flashEndsAt, setFlashEndsAt] = useState("");
   const [flashTitleAr, setFlashTitleAr] = useState("عرض خاص لفترة محدودة");
 
-  // Section Dialog State
-  const [isSectionDialogOpen, setIsSectionDialogOpen] = useState(false);
-  const [sectionTitleAr, setSectionTitleAr] = useState("");
-  const [sectionTitleEn, setSectionTitleEn] = useState("");
-  const [sectionOrder, setSectionOrder] = useState("0");
-  const [isAddItemDialogOpen, setIsAddItemDialogOpen] = useState(false);
-  const [selectedSectionId, setSelectedSectionId] = useState<number | null>(null);
-  const [addItemServiceId, setAddItemServiceId] = useState("");
-
   // Banner Dialog State
   const [isBannerDialogOpen, setIsBannerDialogOpen] = useState(false);
   const [bannerNameAr, setBannerNameAr] = useState("");
   const [bannerNameEn, setBannerNameEn] = useState("");
   const [bannerImage, setBannerImage] = useState("");
-  const [bannerCategoryId, setBannerCategoryId] = useState("");
+  const [bannerTarget, setBannerTarget] = useState("");
+  const [bannerUploading, setBannerUploading] = useState(false);
 
   // Cross-Sell ("نسيت حاجة معاك؟") State
   const [isCrossSellDialogOpen, setIsCrossSellDialogOpen] = useState(false);
@@ -281,14 +279,14 @@ export default function MartClient() {
   const departments = Array.isArray(deptsResponse?.data) ? deptsResponse.data : [];
 
   // Flat list of all categories for dropdowns
-  const flatCategoriesList: Array<{ id: number; name: string; isSub: boolean }> = [];
+  const flatCategoriesList: Array<{ id: number; name: string; isSub: boolean; active: boolean }> = [];
   departments.forEach((dept: any) => {
     const dName = typeof dept.name === "object" ? dept.name.ar || dept.name.en : dept.name;
-    flatCategoriesList.push({ id: dept.id, name: dName, isSub: false });
+    flatCategoriesList.push({ id: dept.id, name: dName, isSub: false, active: dept.active !== false });
     if (Array.isArray(dept.Children)) {
       dept.Children.forEach((sub: any) => {
         const sName = typeof sub.name === "object" ? sub.name.ar || sub.name.en : sub.name;
-        flatCategoriesList.push({ id: sub.id, name: `↳ ${sName}`, isSub: true });
+        flatCategoriesList.push({ id: sub.id, name: `↳ ${sName}`, isSub: true, active: dept.active !== false && sub.active !== false });
       });
     }
   });
@@ -326,23 +324,6 @@ export default function MartClient() {
   });
 
   const flashDeals = Array.isArray(flashResponse?.data) ? flashResponse.data : [];
-
-  // 6. Fetch Sections
-  const {
-    data: sectionsResponse,
-    isLoading: isLoadingSections,
-    refetch: refetchSections,
-  } = useQuery({
-    queryKey: ["mart-admin-sections", currentMart?.id],
-    queryFn: () =>
-      fetchHelper({
-        endPoint: `mart/admin/sections/${currentMart.id}` as any,
-        method: "GET",
-      }),
-    enabled: !!currentMart?.id,
-  });
-
-  const sections = Array.isArray(sectionsResponse?.data) ? sectionsResponse.data : [];
 
   // 7. Fetch Banners
   const {
@@ -437,10 +418,11 @@ export default function MartClient() {
   const saveDeptMutation = useMutation({
     mutationFn: (body: any) => {
       if (editingDept) {
+        const { storeId: _storeId, ...patch } = body;
         return fetchHelper({
           endPoint: `mart/admin/department/${editingDept.id}` as any,
           method: "PATCH",
-          body,
+          body: patch,
         });
       }
       return fetchHelper({
@@ -468,7 +450,11 @@ export default function MartClient() {
         endPoint: `mart/admin/department/${id}` as any,
         method: "DELETE",
       }),
-    onSuccess: () => {
+    onSuccess: (res) => {
+      if (!res.success) {
+        toast.error(res.message || "تعذّر تنفيذ التغيير");
+        return;
+      }
       toast.success("تم حذف القسم بنجاح");
       refetchDepts();
     },
@@ -514,7 +500,11 @@ export default function MartClient() {
         endPoint: `mart/admin/product/${id}/toggle` as any,
         method: "PATCH",
       }),
-    onSuccess: () => {
+    onSuccess: (res) => {
+      if (!res.success) {
+        toast.error(res.message || "تعذّر تنفيذ التغيير");
+        return;
+      }
       toast.success("تم تغيير حالة توفر المنتج");
       refetchProds();
     },
@@ -527,7 +517,11 @@ export default function MartClient() {
         endPoint: `mart/admin/product/${id}` as any,
         method: "DELETE",
       }),
-    onSuccess: () => {
+    onSuccess: (res) => {
+      if (!res.success) {
+        toast.error(res.message || "تعذّر تنفيذ التغيير");
+        return;
+      }
       toast.success("تم حذف المنتج بنجاح");
       refetchProds();
     },
@@ -565,68 +559,6 @@ export default function MartClient() {
     },
   });
 
-  // Save Section
-  const saveSectionMutation = useMutation({
-    mutationFn: (body: any) =>
-      fetchHelper({
-        endPoint: "mart/admin/section" as any,
-        method: "POST",
-        body,
-      }),
-    onSuccess: (res) => {
-      if (res.success) {
-        toast.success("تم إنشاء الرف التفاعلي بنجاح!");
-        setIsSectionDialogOpen(false);
-        setSectionTitleAr("");
-        setSectionTitleEn("");
-        refetchSections();
-      } else {
-        toast.error(res.message || "حدث خطأ");
-      }
-    },
-  });
-
-  // Add Item to Section
-  const addSectionItemMutation = useMutation({
-    mutationFn: ({ sectionId, serviceId }: { sectionId: number; serviceId: number }) =>
-      fetchHelper({
-        endPoint: `mart/admin/section/${sectionId}/item` as any,
-        method: "POST",
-        body: { serviceId },
-      }),
-    onSuccess: () => {
-      toast.success("تمت إضافة المنتج للرف بنجاح!");
-      setIsAddItemDialogOpen(false);
-      refetchSections();
-    },
-  });
-
-  // Remove Item from Section
-  const removeSectionItemMutation = useMutation({
-    mutationFn: ({ sectionId, serviceId }: { sectionId: number; serviceId: number }) =>
-      fetchHelper({
-        endPoint: `mart/admin/section/${sectionId}/item/${serviceId}` as any,
-        method: "DELETE",
-      }),
-    onSuccess: () => {
-      toast.success("تم حذف المنتج من الرف");
-      refetchSections();
-    },
-  });
-
-  // Delete Section
-  const deleteSectionMutation = useMutation({
-    mutationFn: (id: number) =>
-      fetchHelper({
-        endPoint: `mart/admin/section/${id}` as any,
-        method: "DELETE",
-      }),
-    onSuccess: () => {
-      toast.success("تم حذف الرف بنجاح");
-      refetchSections();
-    },
-  });
-
   // Save Banner
   const saveBannerMutation = useMutation({
     mutationFn: (body: any) =>
@@ -642,7 +574,7 @@ export default function MartClient() {
         setBannerNameAr("");
         setBannerNameEn("");
         setBannerImage("");
-        setBannerCategoryId("");
+        setBannerTarget("");
         refetchBanners();
       } else {
         toast.error(res.message || "حدث خطأ");
@@ -657,7 +589,11 @@ export default function MartClient() {
         endPoint: `mart/admin/banner/${id}` as any,
         method: "DELETE",
       }),
-    onSuccess: () => {
+    onSuccess: (res) => {
+      if (!res.success) {
+        toast.error(res.message || "تعذّر حذف البانر");
+        return;
+      }
       toast.success("تم حذف البنر");
       refetchBanners();
     },
@@ -1110,7 +1046,7 @@ export default function MartClient() {
               refetchDepts();
               refetchProds();
               refetchFlash();
-              refetchSections();
+              queryClient.invalidateQueries({ queryKey: ["catalog-sections", "mart", currentMart?.id] });
               refetchBanners();
               refetchCrossSells();
               refetchBundles();
@@ -1431,7 +1367,7 @@ export default function MartClient() {
                           <div className="h-10 w-10 rounded-lg bg-gray-50 dark:bg-zinc-800 flex items-center justify-center font-bold text-lg">
                             {dept.image ? (
                               <img
-                                src={dept.image}
+                                src={resolveDashboardImageUrl(dept.image)}
                                 alt={dName}
                                 className="h-8 w-8 object-contain"
                               />
@@ -1618,7 +1554,7 @@ export default function MartClient() {
                             <div className="h-10 w-10 rounded-lg bg-gray-50 dark:bg-zinc-800 flex items-center justify-center overflow-hidden border border-gray-100">
                               {prod.image ? (
                                 <img
-                                  src={prod.image}
+                                  src={resolveDashboardImageUrl(prod.image)}
                                   alt={pName}
                                   className="h-full w-full object-contain"
                                 />
@@ -1782,123 +1718,12 @@ export default function MartClient() {
         </Card>
       )}
 
-      {/* TAB 5: SECTIONS / MERCHANDISING SHELVES */}
       {activeTab === "sections" && (
-        <Card className="border-gray-100 dark:border-zinc-800 shadow-sm">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-base font-bold flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-emerald-600" />
-              الرفوف التفاعلية في الواجهة (مثل الأكثر طلباً، الفطور الصباحي...)
-            </CardTitle>
-            <Button
-              size="sm"
-              onClick={() => setIsSectionDialogOpen(true)}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1"
-            >
-              <Plus className="h-4 w-4" />
-              إنشاء رف جديد
-            </Button>
-          </CardHeader>
-          <CardContent>
-            {sections.length === 0 ? (
-              <div className="text-center py-12 text-gray-500">
-                <Sparkles className="h-12 w-12 mx-auto text-gray-300 mb-2" />
-                <p>لا توجد رفوف تفاعلية مضافة بعد</p>
-              </div>
-            ) : (
-              <div className="space-y-6">
-                {sections.map((sec: any) => {
-                  const sTitle =
-                    typeof sec.title === "object" ? sec.title.ar || sec.title.en : sec.title;
-                  return (
-                    <div
-                      key={sec.id}
-                      className="border border-gray-100 dark:border-zinc-800 rounded-xl p-4 bg-white dark:bg-zinc-900"
-                    >
-                      <div className="flex items-center justify-between mb-3">
-                        <div>
-                          <h3 className="font-bold text-gray-900 dark:text-gray-100">
-                            {sTitle}
-                          </h3>
-                          <p className="text-xs text-gray-400">
-                            الترتيب: {sec.order} • المنتجات المضافة: {sec.Items?.length || 0}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              setSelectedSectionId(sec.id);
-                              if (products.length > 0) {
-                                setAddItemServiceId(String(products[0].id));
-                              }
-                              setIsAddItemDialogOpen(true);
-                            }}
-                            className="text-xs flex items-center gap-1"
-                          >
-                            <Plus className="h-3.5 w-3.5 text-emerald-600" />
-                            إضافة منتج للرف
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              if (confirm("حذف هذا الرف بالكامل؟")) {
-                                deleteSectionMutation.mutate(sec.id);
-                              }
-                            }}
-                          >
-                            <Trash2 className="h-4 w-4 text-red-500" />
-                          </Button>
-                        </div>
-                      </div>
-
-                      {/* Items in section */}
-                      {Array.isArray(sec.Items) && sec.Items.length > 0 ? (
-                        <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3">
-                          {sec.Items.map((item: any) => {
-                            const p = item.Service;
-                            const pName = p?.name?.ar || p?.name || "صنف";
-                            return (
-                              <div
-                                key={item.id}
-                                className="relative group border rounded-lg p-2 bg-gray-50/50 text-center"
-                              >
-                                <img
-                                  src={p?.image}
-                                  alt={pName}
-                                  className="h-12 w-12 object-contain mx-auto mb-1"
-                                />
-                                <p className="text-xs font-semibold truncate">{pName}</p>
-                                <p className="text-xs text-emerald-600 font-bold">{p?.price} ج</p>
-                                <button
-                                  onClick={() =>
-                                    removeSectionItemMutation.mutate({
-                                      sectionId: sec.id,
-                                      serviceId: item.serviceId,
-                                    })
-                                  }
-                                  className="absolute top-1 left-1 bg-red-500 text-white rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                </button>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      ) : (
-                        <p className="text-xs text-gray-400 py-2">
-                          لم يتم ربط أي منتجات بهذا الرف حتى الآن
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        currentMart ? (
+          <CatalogSectionsPanel key={currentMart.id} catalog="mart" storeId={Number(currentMart.id)} products={products} />
+        ) : (
+          <p className="p-6 text-sm text-muted-foreground">اختار مدينة فيها مارت عشان تضيف رفوف المنتجات.</p>
+        )
       )}
 
       {/* TAB 6: BANNERS */}
@@ -1934,7 +1759,7 @@ export default function MartClient() {
                       className="relative border rounded-xl overflow-hidden bg-white group"
                     >
                       <img
-                        src={b.image}
+                        src={resolveDashboardImageUrl(b.image)}
                         alt={bName}
                         className="w-full h-36 object-cover"
                       />
@@ -2365,15 +2190,8 @@ export default function MartClient() {
                 className="mt-1"
               />
             </div>
-            <div>
-              <label className="text-xs font-semibold">مسار الصورة / الأيقونة</label>
-              <Input
-                value={deptImage}
-                onChange={(e) => setDeptImage(e.target.value)}
-                placeholder="uploads/dept-icon.png"
-                className="mt-1"
-              />
-            </div>
+            <CatalogImageField catalog="mart" label="صورة الفئة" value={deptImage}
+              onChange={setDeptImage} onUploadingChange={setDeptImageUploading} />
             <div>
               <label className="text-xs font-semibold">الترتيب (Order)</label>
               <Input
@@ -2384,7 +2202,8 @@ export default function MartClient() {
               />
             </div>
             <DialogFooter>
-              <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700 text-white">
+              <Button type="submit" disabled={deptImageUploading || saveDeptMutation.isPending}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white">
                 حفظ
               </Button>
             </DialogFooter>
@@ -2513,15 +2332,8 @@ export default function MartClient() {
               </div>
             </div>
 
-            <div>
-              <label className="text-xs font-semibold">مسار صورة المنتج</label>
-              <Input
-                value={prodImage}
-                onChange={(e) => setProdImage(e.target.value)}
-                placeholder="uploads/product.png"
-                className="mt-1"
-              />
-            </div>
+            <CatalogImageField catalog="mart" label="صورة المنتج" value={prodImage}
+              onChange={setProdImage} onUploadingChange={setProdImageUploading} />
 
             <div className="flex items-center justify-between p-2 rounded bg-gray-50">
               <span className="text-xs font-semibold">متاح للطلب الفوري في التطبيق</span>
@@ -2529,7 +2341,8 @@ export default function MartClient() {
             </div>
 
             <DialogFooter>
-              <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700 text-white">
+              <Button type="submit" disabled={prodImageUploading || saveProductMutation.isPending}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white">
                 حفظ المنتج
               </Button>
             </DialogFooter>
@@ -2605,99 +2418,6 @@ export default function MartClient() {
         </DialogContent>
       </Dialog>
 
-      {/* Section Dialog */}
-      <Dialog open={isSectionDialogOpen} onOpenChange={setIsSectionDialogOpen}>
-        <DialogContent className="sm:max-w-[450px]">
-          <DialogHeader>
-            <DialogTitle>إنشاء رف تفاعلي في الواجهة</DialogTitle>
-          </DialogHeader>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!currentMart || !sectionTitleAr) return toast.error("عنوان الرف مطلوب");
-              saveSectionMutation.mutate({
-                storeId: currentMart.id,
-                title: { ar: sectionTitleAr, en: sectionTitleEn || sectionTitleAr },
-                order: Number(sectionOrder) || 0,
-              });
-            }}
-            className="space-y-4"
-          >
-            <div>
-              <label className="text-xs font-semibold">عنوان الرف بالعربي (مثلاً: الأكثر طلباً)</label>
-              <Input
-                value={sectionTitleAr}
-                onChange={(e) => setSectionTitleAr(e.target.value)}
-                required
-                className="mt-1"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-semibold">عنوان الرف بالإنجليزي</label>
-              <Input
-                value={sectionTitleEn}
-                onChange={(e) => setSectionTitleEn(e.target.value)}
-                className="mt-1"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-semibold">الترتيب</label>
-              <Input
-                type="number"
-                value={sectionOrder}
-                onChange={(e) => setSectionOrder(e.target.value)}
-                className="mt-1"
-              />
-            </div>
-            <DialogFooter>
-              <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700 text-white">
-                إنشاء الرف
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Add Item to Section Dialog */}
-      <Dialog open={isAddItemDialogOpen} onOpenChange={setIsAddItemDialogOpen}>
-        <DialogContent className="sm:max-w-[450px]">
-          <DialogHeader>
-            <DialogTitle>إضافة منتج لهذا الرف</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <label className="text-xs font-semibold">اختر المنتج</label>
-              <Select value={addItemServiceId} onValueChange={setAddItemServiceId}>
-                <SelectTrigger className="mt-1">
-                  <SelectValue placeholder="اختر المنتج" />
-                </SelectTrigger>
-                <SelectContent>
-                  {products.map((p: any) => (
-                    <SelectItem key={p.id} value={String(p.id)}>
-                      {typeof p.name === "object" ? p.name.ar || p.name.en : p.name} ({p.price} ج)
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <DialogFooter>
-              <Button
-                onClick={() => {
-                  if (!selectedSectionId || !addItemServiceId) return;
-                  addSectionItemMutation.mutate({
-                    sectionId: selectedSectionId,
-                    serviceId: Number(addItemServiceId),
-                  });
-                }}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white"
-              >
-                إضافة
-              </Button>
-            </DialogFooter>
-          </div>
-        </DialogContent>
-      </Dialog>
-
       {/* Banner Dialog */}
       <Dialog open={isBannerDialogOpen} onOpenChange={setIsBannerDialogOpen}>
         <DialogContent className="sm:max-w-[450px]">
@@ -2707,14 +2427,14 @@ export default function MartClient() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (!currentMart || !bannerNameAr || !bannerImage) {
+              if (bannerUploading || !currentMart || !bannerNameAr.trim() || !bannerImage.trim()) {
                 return toast.error("يرجى ملء اسم البنر والصورة");
               }
               saveBannerMutation.mutate({
                 storeId: currentMart.id,
                 name: { ar: bannerNameAr, en: bannerNameEn || bannerNameAr },
                 image: bannerImage,
-                categoryId: bannerCategoryId ? Number(bannerCategoryId) : undefined,
+                ...catalogBannerDestination(bannerTarget),
               });
             }}
             className="space-y-4"
@@ -2728,34 +2448,12 @@ export default function MartClient() {
                 className="mt-1"
               />
             </div>
-            <div>
-              <label className="text-xs font-semibold">مسار صورة البنر</label>
-              <Input
-                value={bannerImage}
-                onChange={(e) => setBannerImage(e.target.value)}
-                placeholder="uploads/mart-banner.png"
-                required
-                className="mt-1"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-semibold">القسم المستهدف عند الضغط (اختياري)</label>
-              <Select value={bannerCategoryId} onValueChange={setBannerCategoryId}>
-                <SelectTrigger className="mt-1">
-                  <SelectValue placeholder="بدون توجيه لقسم" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="">بدون توجيه لقسم</SelectItem>
-                  {flatCategoriesList.map((cat) => (
-                    <SelectItem key={cat.id} value={String(cat.id)}>
-                      {cat.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            <CatalogImageField catalog="mart" label="صورة البانر" value={bannerImage}
+              onChange={setBannerImage} onUploadingChange={setBannerUploading} />
+            <CatalogBannerTarget value={bannerTarget} onChange={setBannerTarget}
+              categories={flatCategoriesList} products={products.filter((product) => product.stockQuantity > 0)} />
             <DialogFooter>
-              <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700 text-white">
+              <Button type="submit" disabled={bannerUploading || saveBannerMutation.isPending} className="bg-emerald-600 hover:bg-emerald-700 text-white">
                 حفظ البنر
               </Button>
             </DialogFooter>

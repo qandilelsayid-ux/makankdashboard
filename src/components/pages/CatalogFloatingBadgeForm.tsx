@@ -4,6 +4,7 @@ import { fetchHelper } from "@/api/fetch";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import CatalogImageField from "./CatalogImageField";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useLocale } from "@/lib/i18n";
@@ -24,6 +25,8 @@ type CatalogItem = {
   name?: string | { ar?: string; en?: string };
   active?: boolean;
   status?: string;
+  available?: boolean;
+  stockQuantity?: number;
   Children?: CatalogItem[];
 };
 
@@ -48,6 +51,7 @@ export default function CatalogFloatingBadgeForm({
   const endPoint = (catalog + "/admin/floating-badge/" + storeId) as any;
   const [draft, setDraft] = useState<BadgeConfig>();
   const [search, setSearch] = useState("");
+  const [uploading, setUploading] = useState(false);
   const load = useQuery({
     queryKey,
     queryFn: async () => {
@@ -82,7 +86,8 @@ export default function CatalogFloatingBadgeForm({
         ...(item.Children ?? []).filter((child) => child.active !== false)
           .map((child) => ({ id: child.id, label: name(item) + " / " + name(child) })),
       ])
-    : products.filter((item) => !item.status || item.status === "ACTIVE")
+    : products.filter((item) => (!item.status || item.status === "ACTIVE") &&
+        item.available !== false && (catalog !== "mart" || Number(item.stockQuantity) > 0))
         .map((item) => ({ id: item.id, label: name(item) }));
   const selected = choices.some((item) => item.id === config?.targetId);
   const searchKey = search.trim().toLowerCase();
@@ -106,6 +111,7 @@ export default function CatalogFloatingBadgeForm({
         ) : (
           <form onSubmit={(event) => {
             event.preventDefault();
+            if (uploading || save.isPending || (config.enabled && !selected)) return;
             save.mutate(config);
           }}>
             <fieldset className="max-w-xl space-y-4" disabled={save.isPending}>
@@ -123,7 +129,7 @@ export default function CatalogFloatingBadgeForm({
                 <Label htmlFor={fieldId + "-type"}>{isAr ? "الدايرة تفتح إيه؟" : "Open"}</Label>
                 <select id={fieldId + "-type"} className={selectClass} value={type} onChange={(event) => {
                   setSearch("");
-                  setDraft({ ...config, targetType: event.target.value as TargetType, targetId: undefined });
+                  setDraft({ ...config, targetType: event.target.value as TargetType, targetId: undefined, text: "", image: "" });
                 }}>
                   <option value="category">{isAr ? "قسم" : "Category"}</option>
                   <option value="product">{isAr ? "منتج" : "Product"}</option>
@@ -148,6 +154,8 @@ export default function CatalogFloatingBadgeForm({
                     ...config,
                     targetType: type,
                     targetId: Number(event.target.value) || undefined,
+                    text: "",
+                    image: "",
                   })}
                 >
                   <option value="">
@@ -167,14 +175,14 @@ export default function CatalogFloatingBadgeForm({
                   onChange={(event) => setDraft({ ...config, text: event.target.value })} />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor={fieldId + "-image"}>{isAr ? "رابط الصورة (اختياري)" : "Image URL (optional)"}</Label>
-                <Input id={fieldId + "-image"} dir="ltr" maxLength={2048} value={config.image ?? ""}
-                  onChange={(event) => setDraft({ ...config, image: event.target.value })} />
+                <CatalogImageField catalog={catalog} label={isAr ? "صورة الدايرة (اختياري)" : "Badge image (optional)"}
+                  value={config.image ?? ""} onUploadingChange={setUploading}
+                  onChange={(image) => setDraft({ ...config, image })} />
                 <p className="text-sm text-muted-foreground">
                   {isAr ? "لو سيبته فاضي هتظهر صورة القسم أو المنتج." : "Leave blank to use the category or product image."}
                 </p>
               </div>
-              <Button type="submit" disabled={!draft || (config.enabled && (!selected || loadingTargets))}>
+              <Button type="submit" disabled={uploading || !draft || (config.enabled && (!selected || loadingTargets))}>
                 {isAr ? "حفظ" : "Save"}
               </Button>
             </fieldset>
