@@ -18,6 +18,7 @@ import { StorePrepTimeButton } from "./details/StorePrepTimeButton";
 import { StoreReportDialog } from "./details/StoreReportDialog";
 import { StoreSettleWalletButton } from "./details/StoreSettleWalletButton";
 import { StoreSettleFortuneDiscountButton } from "./details/StoreSettleFortuneDiscountButton";
+import { StorePickupWalletDebt } from "./details/StorePickupWalletDebt";
 import { useTranslations } from "@/lib/i18n";
 import { AlertTriangle } from "lucide-react";
 
@@ -169,6 +170,7 @@ export default function StoreDetailsPage({
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-8">
           <StoreStats data={data} />
+          <StorePickupWalletDebt storeId={Number(data.id)} branches={(data as any)?.branches ?? []} />
           <StoreAbout data={data} />
         </div>
 

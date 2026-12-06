@@ -15,6 +15,8 @@ import { useRouter } from "@/lib/navigation";
 import { useTranslations } from "@/lib/i18n";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const STATUS_COLOR_MAP: Record<OrderStatus, string> = {
   PENDING: "bg-amber-500",
@@ -31,10 +33,12 @@ const STATUS_COLOR_MAP: Record<OrderStatus, string> = {
 export default function OrderStatusSelect({
   orderId,
   status,
+  type,
   compact = false
 }: {
   orderId: number;
   status: string;
+  type?: string;
   compact?: boolean;
 }) {
   const t = useTranslations();
@@ -43,14 +47,14 @@ export default function OrderStatusSelect({
   const [selectedStatus, setSelectedStatus] = useState<OrderStatus>(
     (ORDER_STATUS_OPTIONS.includes(status as OrderStatus) ? status : "PENDING") as OrderStatus
   );
+  const [pickupConfirmOpen, setPickupConfirmOpen] = useState(false);
+  const [pendingStatus, setPendingStatus] = useState<OrderStatus | null>(null);
 
-  const handleStatusChange = (nextStatus: string) => {
+  const commitStatus = (typedNextStatus: OrderStatus, pickupCashReceived = false) => {
     const previousStatus = selectedStatus;
-    const typedNextStatus = nextStatus as OrderStatus;
     setSelectedStatus(typedNextStatus);
-
     startTransition(() => {
-      toast.promise(updateOrderStatus(orderId, typedNextStatus), {
+      toast.promise(updateOrderStatus(orderId, typedNextStatus, { pickupCashReceived }), {
         loading: t("Updating"),
         success: () => {
           router.refresh();
@@ -62,6 +66,16 @@ export default function OrderStatusSelect({
         }
       });
     });
+  };
+
+  const handleStatusChange = (nextStatus: string) => {
+    const typedNextStatus = nextStatus as OrderStatus;
+    if (type === "PICKUP" && typedNextStatus === "DELIVERED") {
+      setPendingStatus(typedNextStatus);
+      setPickupConfirmOpen(true);
+      return;
+    }
+    commitStatus(typedNextStatus);
   };
 
   return (
@@ -95,6 +109,24 @@ export default function OrderStatusSelect({
           {t("Current")}: {t(selectedStatus)}
         </Badge>
       )}
+      <Dialog open={pickupConfirmOpen} onOpenChange={open => {
+        setPickupConfirmOpen(open);
+        if (!open) setPendingStatus(null);
+      }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("pickupHandoverConfirmTitle")}</DialogTitle>
+            <DialogDescription>{t("pickupHandoverConfirmDescription")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPickupConfirmOpen(false)}>{t("Cancel")}</Button>
+            <Button onClick={() => {
+              if (pendingStatus) commitStatus(pendingStatus, true);
+              setPickupConfirmOpen(false);
+            }}>{t("Confirm")}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

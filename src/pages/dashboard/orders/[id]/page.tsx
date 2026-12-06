@@ -228,7 +228,7 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
               ) : null;
             })()}
           </div>
-          <OrderStatusSelect orderId={data?.id} status={data?.status} />
+          <OrderStatusSelect orderId={data?.id} status={data?.status} type={data?.type} />
         </div>
       </div>
 

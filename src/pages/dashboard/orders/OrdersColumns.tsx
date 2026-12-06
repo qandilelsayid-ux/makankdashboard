@@ -414,7 +414,7 @@ export default function OrdersColumns(): any {
           <div className="flex flex-col items-center gap-3 min-w-[200px]">
             <TableStatusBadge status={status} />
             <div className="">
-              <OrderStatusSelect orderId={row?.original?.id} status={status} compact />
+              <OrderStatusSelect orderId={row?.original?.id} status={status} type={row?.original?.type} compact />
             </div>
           </div>
         );

@@ -2,14 +2,15 @@ import { queryClient } from "@/lib/queryClient";
 import { fetchHelper } from "@/api/fetch";
 import { ORDER_STATUS_OPTIONS, type OrderStatus } from "@/utils/options/orderStatusOptions";
 
-export async function updateOrderStatus(orderId: number, status: OrderStatus) {
+export async function updateOrderStatus(orderId: number, status: OrderStatus, options: { pickupCashReceived?: boolean } = {}) {
   if (!ORDER_STATUS_OPTIONS.includes(status)) {
     throw new Error("Invalid status");
   }
 
   const response = await fetchHelper({
     endPoint: ["orders", orderId, status],
-    method: "PATCH"
+    method: "PATCH",
+    body: options.pickupCashReceived ? { pickupCashReceived: true } : undefined
   });
 
   if (!response?.success) {
