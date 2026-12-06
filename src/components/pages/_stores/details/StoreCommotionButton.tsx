@@ -134,14 +134,16 @@ export function StoreCommotionButton({
 
     if (res.success) {
       const applied = (res.data as any)?.appliedCount;
+      // Setting the store commission to 0 also clears every product commission.
+      const clearedAll = clearProductCommissions || Number((res.data as any)?.removedCount ?? 0) > 0;
       toast.success(t("done"), {
         description:
           scope === "STORE"
-            ? t(clearProductCommissions ? "allMenuCommissionsCleared" : "commotionUpdated")
+            ? t(clearedAll ? "allMenuCommissionsCleared" : "commotionUpdated")
             : t("customCommissionApplied").replace("{count}", String(applied ?? 0))
       });
       if (scope === "STORE") {
-        if (clearProductCommissions) {
+        if (clearedAll) {
           setValue(0);
           setRows([]);
           setConfirmReset(false);

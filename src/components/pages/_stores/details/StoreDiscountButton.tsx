@@ -45,6 +45,10 @@ export function StoreDiscountButton({ storeId }: { storeId: number }) {
       toast.error(t("pleaseEnterValidDiscountValue"));
       return;
     }
+    // No category ticked = the whole store: make that an explicit choice.
+    if (!categoryIds.length && !window.confirm(t("discountWholeStoreConfirm"))) {
+      return;
+    }
 
     if (discountType === "PERCENTAGE" && numericValue > 100) {
       toast.error(t("percentageDiscountCannotExceed100"));
@@ -90,6 +94,9 @@ export function StoreDiscountButton({ storeId }: { storeId: number }) {
   };
 
   const handleRemove = async () => {
+    if (!categoryIds.length && !window.confirm(t("discountRemoveWholeStoreConfirm"))) {
+      return;
+    }
     setIsRemoving(true);
 
     const res = await fetchHelper({
