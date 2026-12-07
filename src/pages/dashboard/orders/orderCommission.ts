@@ -41,8 +41,8 @@ export const getOrderTotalDiscount = (order: Record<string, any>): number => {
 /**
  * What the store commission really earns the platform on this order, from
  * the figures recorded when it was placed: adminCommission = service fee +
- * store commission earned − loyalty (platform-paid). A restaurant's own offer
- * no longer eats into it; only coupons / rewards do (backend rule).
+ * store commission earned − loyalty (platform-paid). On an order with a
+ * below-menu subsidy, a negative amount is the platform's contribution.
  */
 export const getEffectiveStoreCommission = (order: Record<string, any>): number => {
   if (!order) return 0;
@@ -50,7 +50,8 @@ export const getEffectiveStoreCommission = (order: Record<string, any>): number 
   if (Number.isFinite(recorded) && (order?.adminCommission != null || order?.invoice?.summary?.commission != null)) {
     const global = Number(order?.globalCommission ?? order?.invoice?.summary?.globalCommission ?? 0) || 0;
     const loyalty = Number(order?.invoice?.summary?.loyaltyDiscount ?? 0) || 0;
-    return Math.max(0, Number((recorded - global + loyalty).toFixed(2)));
+    const productNet = Number((recorded - global + loyalty).toFixed(2));
+    return Number(order?.invoice?.summary?.menuDiscountSubsidy) > 0 ? productNet : Math.max(0, productNet);
   }
   const excess = order?.invoice?.summary?.excessStoreCommission;
   if (excess !== undefined && excess !== null) return Number(excess) || 0;

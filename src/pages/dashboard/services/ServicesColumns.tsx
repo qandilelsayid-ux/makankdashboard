@@ -4,6 +4,7 @@ import EntityInfoCell from "@/components/common/table/columns/entity-info-cell";
 import IconHeader from "@/components/common/table/columns/icon-header";
 import LocaleViewColumn from "@/components/common/table/columns/locale-view.column";
 import TableStatusBadge from "@/components/common/table/tableHelperComponents/TableStatusBadge";
+import { DefaultCustomerPrice, type DefaultCustomerPricing } from "@/components/pages/_services/DefaultCustomerPrice";
 import { PriceAmount } from "@/components/PriceAmount";
 import { type ColumnDef } from "@tanstack/react-table";
 import ToggleStatus from "@/components/common/table/tableActions/ToggleStatus";
@@ -43,12 +44,22 @@ export default function ServicesColumns(): ColumnDef<Record<string, unknown>>[] 
       cell: ({ getValue }) => <PriceAmount value={getValue() as number} />
     },
     {
-      // What the customer pays in the app (restaurant price + platform commission).
-      accessorKey: "customerEffectivePrice",
-      header: () => <IconHeader columnKey="customerPriceColumn" />,
+      id: "priceWithDefaultOptions",
+      accessorFn: row => {
+        const pricing = row.customerDefaultPricing as DefaultCustomerPricing | undefined;
+        return pricing?.total ?? (row.restaurantPricing ? undefined : row.priceWithDefaultOptions);
+      },
+      header: () => <IconHeader columnKey="PriceWithDefaultOptions" />,
       cell: ({ row }) => {
-        const value = (row.original as any).customerEffectivePrice ?? (row.original as any).customerPrice;
-        return value === undefined || value === null ? <span>—</span> : <PriceAmount value={Number(value)} />;
+        const product = row.original;
+        return (
+          <div className="font-medium">
+            <DefaultCustomerPrice
+              pricing={product.customerDefaultPricing as DefaultCustomerPricing | undefined}
+              fallback={product.restaurantPricing ? null : product.priceWithDefaultOptions}
+            />
+          </div>
+        );
       }
     },
     {
@@ -115,40 +126,6 @@ export default function ServicesColumns(): ColumnDef<Record<string, unknown>>[] 
       header: () => <IconHeader columnKey="CreatedAt" />,
       cell: ({ getValue }) => {
         return <DateCol date={getValue()} />;
-      }
-    },
-    {
-      accessorKey: "priceWithDefaultOptions",
-      header: () => <IconHeader columnKey="PriceWithDefaultOptions" />,
-      cell: ({ row, getValue }) => {
-        const r = row.original as any;
-        const hasDiscount = r.hasDiscount;
-        // Admin/store lists carry restaurant prices (restaurantPricing). This
-        // column is what the customer pays with the default options, so build
-        // it from the customer price (commission included), plus whatever the
-        // default options add on top of the product price.
-        const restaurantEffective = Number(r.effectivePrice ?? r.price) || 0;
-        const optionsExtra = Math.max(0, (Number(getValue()) || 0) - restaurantEffective);
-        const price = (r.restaurantPricing ? Number(r.customerPrice ?? r.price) : Number(r.price)) as number;
-        const effectivePrice = (r.restaurantPricing
-          ? Number(r.customerEffectivePrice ?? r.customerPrice ?? r.effectivePrice) + optionsExtra
-          : r.effectivePrice) as number;
-        const priceWithDefault = (r.restaurantPricing ? effectivePrice : getValue()) as number;
-
-        if (hasDiscount) {
-          return (
-            <div className="flex flex-col">
-              <span className="text-xs text-muted-foreground line-through">
-                <PriceAmount value={price} />
-              </span>
-              <div className="flex items-center gap-1">
-                <span className="bg-destructive text-destructive-foreground text-[10px] px-1 rounded font-bold">Sale</span>
-                <PriceAmount value={effectivePrice || priceWithDefault} />
-              </div>
-            </div>
-          );
-        }
-        return <PriceAmount value={effectivePrice || priceWithDefault || price} />;
       }
     },
     {

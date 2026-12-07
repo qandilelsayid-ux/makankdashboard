@@ -310,7 +310,7 @@ function ProductPricingEditor({
   const [discountMode, setDiscountMode] = useState<"none" | "on">(product.hasDiscount ? "on" : "none");
   const [discountType, setDiscountType] = useState<CommissionType>("PERCENTAGE");
   const [discount, setDiscount] = useState(product.discountPercent > 0 ? String(product.discountPercent) : "");
-  const [share, setShare] = useState(product.platformDiscountShare ? String(product.platformDiscountShare) : "");
+  const [share, setShare] = useState(product.hasDiscount ? String(product.platformDiscountShare ?? 0) : "100");
   const [saving, setSaving] = useState(false);
 
   const save = async () => {

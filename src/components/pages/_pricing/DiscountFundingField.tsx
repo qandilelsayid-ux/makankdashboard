@@ -22,8 +22,8 @@ export function DiscountFundingField({ value, onChange }: { value: string; onCha
       </div>
       <p className="text-xs text-muted-foreground">
         {isAr
-          ? "مكانك تغطي حصتها من عمولة المنتج المتاحة، والباقي يتحمله المطعم."
-          : "Makanak covers its share up to the product commission. The restaurant covers the rest."}
+          ? "الاختيار ده للخصم لحد سعر المنيو. لو السعر النهائي أقل من سعر المنيو، مكانك تغطي العمولة والفرق تحت سعر المنيو يتقسم بالنص بينها وبين المطعم."
+          : "This choice applies up to the menu price. If the final price goes below the menu price, Makanak covers the commission and shares the difference equally with the restaurant."}
       </p>
     </div>
   );

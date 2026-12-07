@@ -54,7 +54,7 @@ export function StoreDiscountButton({
   const [discountType, setDiscountType] = useState<DiscountType>("PERCENTAGE");
   const [value, setValue] = useState<string>("");
   // Share (%) of this offer the platform carries, out of its commission.
-  const [platformShare, setPlatformShare] = useState<string>("");
+  const [platformShare, setPlatformShare] = useState<string>("100");
   const [categoryIds, setCategoryIds] = useState<number[]>([]);
   const [isApplying, setIsApplying] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
@@ -65,7 +65,7 @@ export function StoreDiscountButton({
     if (!embedded) return;
     setDiscountType(current?.type ?? "PERCENTAGE");
     setValue(current ? String(current.value) : "");
-    setPlatformShare(current?.platformShare ? String(current.platformShare) : "");
+    setPlatformShare(current ? String(current.platformShare ?? 0) : "100");
     setCategoryIds(current?.categoryIds ?? []);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [embedded, currentKey]);
@@ -118,7 +118,7 @@ export function StoreDiscountButton({
       setOpen(false);
       if (!embedded) {
         setValue("");
-        setPlatformShare("");
+        setPlatformShare("100");
         setCategoryIds([]);
       }
       router.refresh();
@@ -149,7 +149,7 @@ export function StoreDiscountButton({
       setOpen(false);
       if (!embedded) {
         setValue("");
-        setPlatformShare("");
+        setPlatformShare("100");
         setCategoryIds([]);
       }
       router.refresh();
@@ -167,7 +167,7 @@ export function StoreDiscountButton({
     if (nextOpen) {
       setDiscountType("PERCENTAGE");
       setValue("");
-      setPlatformShare("");
+      setPlatformShare("100");
       setCategoryIds([]);
     }
   };

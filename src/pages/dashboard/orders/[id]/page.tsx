@@ -31,6 +31,12 @@ const getImageUrl = (path?: string | null) => {
   return `${getEnv("VITE_API_IMG_URL")}${path}`;
 };
 
+function recordedAmount(value: unknown) {
+  if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) return null;
+  const amount = Number(value);
+  return Number.isFinite(amount) ? amount : null;
+}
+
 async function page({ params }: { params: Params }): Promise<JSX.Element> {
   const t = await getTranslations();
   const locale = await getLocale();
@@ -56,16 +62,14 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
     return <div className="p-8 text-center text-muted-foreground">{t("No Data Available")}</div>;
 
   const userProfile = (profileResponse?.data as any)?.user ?? (profileResponse as any)?.user;
-  const isSuperAdmin = Boolean(
-    (userProfile?.roleKey === "Admin" || userProfile?.Role?.roleKey === "Admin" || userProfile?.Role?.key === "Admin") &&
-    (userProfile?.Role?.default === true || userProfile?.default === true)
-  );
+  const isAdmin = userProfile?.roleKey === "Admin" || userProfile?.Role?.roleKey === "Admin" || userProfile?.Role?.key === "Admin";
+  const isSuperAdmin = isAdmin && (userProfile?.Role?.default === true || userProfile?.default === true);
   const customDeliveryStations = (data as any)?.Stations ?? (data as any)?.stations ?? [];
   // Admin can change a product's price or remove it until the order is delivered
   // (restaurant orders only — Mart / Kiosk have their own replacement screen).
   const orderStore = (data as any)?.Branch?.Store;
   const canEditItems =
-    ["PENDING", "PREPARING", "READY_PICKUP", "ON_THE_WAY"].includes(String((data as any)?.status)) &&
+    isAdmin && ["PENDING", "PREPARING", "READY_PICKUP", "ON_THE_WAY"].includes(data.status) &&
     (data as any)?.type !== "CUSTOM_DELIVERY" &&
     !orderStore?.isMart && !orderStore?.isKiosk &&
     !(data as any)?.Branch?.isMart && !(data as any)?.Branch?.isKiosk;
@@ -77,12 +81,12 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
   const combinedDiscount = Number((data as any)?.discountValue ?? data?.discountAmount ?? 0);
   const totalPrice = (data as any)?.totalPrice ?? data?.totalPriceAfterDiscount;
   const rawTax = Number(data?.tax ?? data?.invoice?.summary?.tax ?? 0);
-  const rawGlobalCommission = Number((data as any)?.globalCommission ?? (data as any)?.adminCommission ?? 0);
+  const rawGlobalCommission = Number(data.globalCommission ?? data.invoice?.summary?.globalCommission ?? 0);
   const rawServiceFee = Number((data as any)?.serviceFee ?? (data as any)?.service_fee ?? 0);
   const calculatedDiff = Math.max(0, Number(totalPrice || 0) - Number(data?.shipping || 0) - Number(data?.price || 0) + combinedDiscount);
 
   // Use explicit tax/commission if present, or mathematical diff fallback
-  const serviceFee = rawTax || rawGlobalCommission || rawServiceFee || calculatedDiff;
+  const serviceFee = rawTax || rawGlobalCommission || rawServiceFee || (isCustomCourierOrder ? calculatedDiff : 0);
   const orderTip = Number((data as any)?.tip ?? (data as any)?.financialBreakdown?.tip ?? (data as any)?.invoice?.summary?.tip ?? (data as any)?.invoice?.tip ?? 0);
   const totalShipping = Number(data?.shipping ?? 0);
   const baseShipping = isCustomCourierOrder ? totalShipping : Math.max(0, totalShipping - orderTip);
@@ -99,51 +103,23 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
     (isCustomCourierOrder && (data?.invoice?.summary as any)?.freeDelivery)
   );
 
-  // Detailed pricing breakdown
-  let totalItemDiscounts = 0;
-  if (Array.isArray(data?.OrderItems)) {
-    for (const item of data.OrderItems) {
-      const quantity = Number(item.quantity ?? 1);
-      const originalBase = Number((item.Size as any)?.price ?? (item.Service as any)?.price ?? item.price ?? 0);
-      const discountedBase = Number((item.Size as any)?.priceAfterDiscount ?? (item.Service as any)?.priceAfterDiscount ?? originalBase);
-
-      if (originalBase > discountedBase) {
-        totalItemDiscounts += (originalBase - discountedBase) * quantity;
-      }
-    }
-  }
-
-  // The order keeps the platform's net store commission; the commission the
-  // customer paid on top of the products also covers the platform's share of
-  // the restaurant's offer, added back here for the breakdown.
-  const platformContribution = Number((data as any)?.invoice?.summary?.platformDiscountContribution) || 0;
-  const storeCommission =
-    Number(data?.storeCommission ?? (data as any)?.financialBreakdown?.storeCommission ?? 0) + platformContribution;
-  const productsPriceWithCommission = Number(data?.price ?? 0);
-
-  // The restaurant's offer as recorded when the order was placed (newer orders);
-  // older orders fall back to the catalog figures above.
-  const recordedItemDiscount = Number((data as any)?.invoice?.summary?.itemDiscount);
-  if (Number.isFinite(recordedItemDiscount)) {
-    totalItemDiscounts = recordedItemDiscount;
-  } else if (totalItemDiscounts === 0 && (data as any)?.financialBreakdown?.discountAmount) {
-    totalItemDiscounts = Number((data as any)?.financialBreakdown?.discountAmount ?? 0);
-  }
-
-  // Original menu price of items = (Products price with commission - store commission + item discount)
-  const originalProductsPrice = Math.max(0, productsPriceWithCommission - storeCommission + totalItemDiscounts);
-  // Net earnings of the store (Option 1: discount absorbs platform store commission, restaurant receives full menu payout)
-  const excessStoreCommission = Math.max(0, storeCommission - (totalItemDiscounts + combinedDiscount));
-  const storeNetEarnings = Number(
-    (data as any)?.financialBreakdown?.storeNetEarnings ??
-    (data as any)?.financialBreakdown?.payToStoreAmount ??
-    Math.max(0, productsPriceWithCommission - excessStoreCommission)
-  );
+  const invoice = data.invoice?.summary;
+  const financials = (data as any).financialBreakdown;
+  // These numbers describe the order as recorded; catalog edits must not change them.
+  const platformContribution = recordedAmount(invoice?.platformDiscountContribution) ?? 0;
+  const menuDiscountSubsidy = recordedAmount(invoice?.menuDiscountSubsidy) ?? 0;
+  const recordedProductCommission = recordedAmount(data.storeCommission ?? invoice?.storeCommission);
+  const grossProductCommission = recordedProductCommission == null ? null : recordedProductCommission + platformContribution;
+  const productSubtotal = recordedAmount(invoice?.subtotal ?? data.price);
+  const productDiscount = recordedAmount(invoice?.itemDiscount);
+  const productsBase = productSubtotal != null && productDiscount != null && grossProductCommission != null
+    ? productSubtotal - grossProductCommission + productDiscount
+    : null;
+  const storeNetEarnings = recordedAmount(financials?.storeNetEarnings ?? financials?.payToStoreAmount);
+  const netPlatformCommission = recordedAmount(data.adminCommission ?? invoice?.commission);
   // Printed receipt: each line at the restaurant's own price (no commission).
-  const restaurantLine = (item: any) => {
-    const v = item?.restaurantLineTotal;
-    return v !== null && v !== undefined && Number.isFinite(Number(v)) ? Number(v) : Number(item?.price ?? 0);
-  };
+  const restaurantLine = (item: ApiResponse["OrderItems"][number]) =>
+    recordedAmount(item.restaurantLineTotal) ?? item.price;
   const receiptProductsTotal = Array.isArray(data?.OrderItems)
     ? data.OrderItems.reduce((sum: number, item: any) => sum + (item?.isFree ? 0 : restaurantLine(item)), 0)
     : 0;
@@ -310,57 +286,55 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
             </h2>
             <div className="bg-muted/30 dark:bg-muted/10 border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-3.5 text-sm print:hidden">
               {/* 1. Original Menu Price (if discount or store commission exists) */}
-              {(totalItemDiscounts > 0 || storeCommission > 0) && originalProductsPrice > 0 && (
+              {isSuperAdmin && productsBase != null && ((productDiscount ?? 0) > 0 || (grossProductCommission ?? 0) > 0) && (
                 <div className="flex justify-between text-muted-foreground">
-                  <span>- {t("originalProductsPrice") || "سعر المنتجات الأصلي (المنيو)"}</span>
+                  <span>{t("orderProductsBase")}</span>
                   <span className="font-medium">
-                    <PriceAmount value={originalProductsPrice} />
+                    <PriceAmount value={productsBase} />
                   </span>
                 </div>
               )}
 
               {/* 2. Store / Items Discount */}
-              {totalItemDiscounts > 0 && (
+              {isSuperAdmin && productDiscount != null && productDiscount > 0 && (
                 <div className="flex justify-between text-emerald-600 dark:text-emerald-500 font-medium">
-                  <span>- {t("storeProductsDiscount") || "خصم المتجر على المنتجات"}</span>
-                  <span>
-                    - <PriceAmount value={totalItemDiscounts} />
-                  </span>
+                  <div>
+                    <span>{t("orderProductDiscount")}</span>
+                    {platformContribution > 0 && (
+                      <p className="text-xs font-normal text-muted-foreground">
+                        {t("orderPlatformDiscountShare")} <PriceAmount value={platformContribution} />
+                      </p>
+                    )}
+                    {menuDiscountSubsidy > 0 && (
+                      <p className="text-xs font-normal text-muted-foreground">
+                        {t("orderMenuDiscountSubsidy")} <PriceAmount value={menuDiscountSubsidy} />
+                      </p>
+                    )}
+                  </div>
+                  <span>− <PriceAmount value={productDiscount} /></span>
                 </div>
               )}
 
               {/* 3. Store Commission Added — full admin only */}
-              {isSuperAdmin && storeCommission > 0 && (
+              {isSuperAdmin && grossProductCommission != null && grossProductCommission > 0 && (
                 <div className="flex justify-between text-slate-700 dark:text-slate-300">
-                  <span>- {t("storeCommissionAdded") || "عمولة المتجر المضافة"}</span>
+                  <span>{t("orderGrossProductCommission")}</span>
                   <span className="font-medium">
-                    + <PriceAmount value={storeCommission} />
-                  </span>
-                </div>
-              )}
-
-              {/* 3b. Platform share of the restaurant's offer (out of its commission) — full admin only */}
-              {isSuperAdmin && platformContribution > 0 && (
-                <div className="flex justify-between text-violet-700 dark:text-violet-400">
-                  <span>- {t("platformDiscountContribution")}</span>
-                  <span className="font-medium">
-                    − <PriceAmount value={platformContribution} />
+                    + <PriceAmount value={grossProductCommission} />
                   </span>
                 </div>
               )}
 
               {/* 4. Products Price with Commission (Collected from Customer for items) — full admin only */}
-              {isSuperAdmin && (
-              <div className="flex justify-between font-semibold text-slate-900 dark:text-slate-100">
-                <span className="text-muted-foreground">- {t("productsPriceWithCommission") || "سعر المنتجات بالعمولة (المحصل للمنتجات)"}</span>
-                <span className="font-medium">
-                  <PriceAmount value={productsPriceWithCommission} />
-                </span>
-              </div>
+              {isSuperAdmin && !isCustomCourierOrder && productSubtotal != null && (
+                <div className="flex justify-between border-t pt-2 font-semibold text-slate-900 dark:text-slate-100">
+                  <span>{t("orderProductSubtotal")}</span>
+                  <PriceAmount value={productSubtotal} />
+                </div>
               )}
 
               {/* 5. Net Store Earnings (Without Commission) — the restaurant's own figure, shown to everyone */}
-              {!isCustomCourierOrder && (
+              {!isCustomCourierOrder && storeNetEarnings != null && (
                 <div className="flex justify-between text-sky-700 dark:text-sky-400 bg-sky-50/50 dark:bg-sky-950/20 px-3 py-2 rounded-md border border-sky-100 dark:border-sky-900/30">
                   <span className="font-medium">- {t("storeNetEarnings") || "صافي مستحق المطعم (بدون عمولة)"}</span>
                   <span className="font-bold">
@@ -490,17 +464,10 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
                   {data?.paidWithWallet ? t("Yes") : t("No")}
                 </Badge>
               </div>
-              {isSuperAdmin && data?.adminCommission > 0 && (
-                <div className="flex justify-between">
-                  <div>
-                    <span className="text-muted-foreground block">- {t("Admin Commission")}</span>
-                    <span className="text-[11px] text-muted-foreground/70">
-                      ({t("Platform Fee")} + {t("Store Commission")})
-                    </span>
-                  </div>
-                  <span className="font-medium">
-                    <PriceAmount value={data?.adminCommission} />
-                  </span>
+              {isSuperAdmin && netPlatformCommission != null && (!isCustomCourierOrder || netPlatformCommission !== 0) && (
+                <div className="flex justify-between rounded-md border px-3 py-2 font-medium">
+                  <span>{t("orderNetPlatformCommission")}</span>
+                  <PriceAmount value={netPlatformCommission} />
                 </div>
               )}
               {data?.couponId && (

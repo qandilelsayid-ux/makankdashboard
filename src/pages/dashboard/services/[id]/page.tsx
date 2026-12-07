@@ -1,4 +1,6 @@
 import { fetchData } from "@/api/global/fetchData";
+import { DefaultCustomerPrice, type DefaultCustomerPricing } from "@/components/pages/_services/DefaultCustomerPrice";
+import { PriceAmount } from "@/components/PriceAmount";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -78,23 +80,17 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
                     </span>
                   </div>
                 </div>
-                <div className="text-right">
-                  <div className="text-3xl font-bold text-primary">
-                    {(data as any)?.hasDiscount ? (
-                      <div className="flex flex-col items-end">
-                        <span className="text-lg text-muted-foreground line-through">
-                          {data?.price} {currency}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <Badge variant="destructive" className="text-xs">{t("Sale")}</Badge>
-                          <span>{(data as any)?.effectivePrice} {currency}</span>
-                        </div>
-                      </div>
-                    ) : (
-                      <span>{(data as any)?.effectivePrice || data?.priceWithDefaultOptions || data?.price} {currency}</span>
-                    )}
+                <div className="text-end">
+                  <div className="text-xs text-muted-foreground">{t("PriceWithDefaultOptions")}</div>
+                  <div className="text-2xl font-bold text-primary">
+                    <DefaultCustomerPrice pricing={data.customerDefaultPricing}
+                      fallback={data.restaurantPricing ? null : data.priceWithDefaultOptions} />
                   </div>
-                  <div className="text-xs text-muted-foreground mt-1">{t("Starting from")}</div>
+                  {data.restaurantPricing && (
+                    <div className="mt-1 text-xs text-muted-foreground">
+                      {t("restaurantPriceColumn")} <PriceAmount value={data.price} />
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -384,6 +380,8 @@ interface ServicesEntity {
   mostSeller: boolean;
   createdAt: string;
   priceWithDefaultOptions: number;
+  customerDefaultPricing?: DefaultCustomerPricing;
+  restaurantPricing?: boolean;
   Module: ApiResponseModule;
   Category: ApiResponseCategory;
   Store: ApiResponseStore;

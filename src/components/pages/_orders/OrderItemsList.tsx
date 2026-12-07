@@ -54,16 +54,18 @@ export default function OrderItemsList({ items, orderId, canEditItems = false, s
     // ── Single item renderer ───────────────────────────────────────────────
     const renderItem = (item: ApiResponseOrderItemsItem, insideBundle = false) => {
         const pricing = pricingByItem.get(item.id);
+        const customerPrice = pricing?.finalCustomerPrice ?? item.price;
+        const restaurantPrice = item.restaurantLineTotal;
         return (
         <div
             key={item.id}
-            className={`flex items-start gap-4 p-4 rounded-lg border ${
+            className={`flex items-start gap-3 p-3 rounded-lg border sm:gap-4 sm:p-4 ${
                 insideBundle
                     ? "border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
                     : "border"
             }`}
         >
-            <div className="relative h-20 w-20 min-w-20 rounded-md overflow-hidden bg-gray-100 dark:bg-gray-800 print:hidden">
+            <div className="relative h-14 w-14 shrink-0 rounded-md overflow-hidden bg-gray-100 dark:bg-gray-800 print:hidden sm:h-20 sm:w-20">
                 {item.Service?.image ? (
                     <Image
                         src={imgUrl + item.Service.image}
@@ -79,7 +81,7 @@ export default function OrderItemsList({ items, orderId, canEditItems = false, s
             </div>
 
             <div className="flex-1 min-w-0">
-                <div className="flex justify-between items-start gap-2">
+                <div className="flex flex-col items-start gap-2 sm:flex-row sm:justify-between">
                     <div className="flex items-center gap-2 flex-wrap">
                         {(item.Service as any)?.Category?.name && (
                             <Badge variant="outline" className="text-xs bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium">
@@ -102,7 +104,7 @@ export default function OrderItemsList({ items, orderId, canEditItems = false, s
                             )
                         )}
                     </div>
-                    <div className="flex items-center gap-1 font-semibold whitespace-nowrap">
+                    <div className="flex items-center gap-1 self-end font-semibold whitespace-nowrap sm:self-start">
                         {canEditItems && orderId && !insideBundle && !item.isFree && !item.orderBundleId && (
                             <OrderItemActions
                                 orderId={orderId}
@@ -112,12 +114,17 @@ export default function OrderItemsList({ items, orderId, canEditItems = false, s
                                 baseUnitPrice={pricing?.editedUnitBase ?? pricing?.originalUnitBase ?? null}
                             />
                         )}
-                        {item.isFree ? (
-                            <span className="text-green-600 dark:text-green-400 text-sm font-bold">0.00</span>
-                        ) : (
-                            // The restaurant's own price for the line (no platform commission).
-                            <PriceAmount value={Number.isFinite(Number((item as any).restaurantLineTotal)) && (item as any).restaurantLineTotal !== null ? Number((item as any).restaurantLineTotal) : item.price} />
-                        )}
+                        <div className="text-end">
+                            <div className="text-xs font-normal text-muted-foreground">
+                                {showPricing ? t("orderItemCustomerPrice") : t("orderItemRestaurantPayout")}
+                            </div>
+                            <PriceAmount value={item.isFree ? 0 : showPricing ? customerPrice : restaurantPrice ?? item.price} />
+                            {showPricing && !item.isFree && restaurantPrice != null && (
+                                <div className="text-xs font-normal text-muted-foreground">
+                                    {t("orderItemRestaurantPayout")} <PriceAmount value={restaurantPrice} />
+                                </div>
+                            )}
+                        </div>
                     </div>
                 </div>
 
@@ -129,7 +136,6 @@ export default function OrderItemsList({ items, orderId, canEditItems = false, s
                             <span>
                                 <span className="font-medium">{t("Size")}:</span>{" "}
                                 {item.Size?.name[locale as "en" | "ar"] || item.Size?.name.en}
-                                {(item.Size as any)?.price ? ` (+${(item.Size as any).price})` : ""}
                             </span>
                         </>
                     )}
@@ -145,10 +151,9 @@ export default function OrderItemsList({ items, orderId, canEditItems = false, s
                                 {addons.map((addon: any) => {
                                     const addonObj = addon.Addon || addon.addon;
                                     const addonName = addonObj?.name?.[locale as "en" | "ar"] || addonObj?.name?.en || addonObj?.name || "";
-                                    const addonPrice = addonObj?.price;
                                     return (
                                         <Badge key={addon.id || addon.addonId || Math.random()} variant="secondary" className="text-xs">
-                                            • {addonName} {addonPrice ? `(+${addonPrice})` : ""}
+                                            {addonName}
                                         </Badge>
                                     );
                                 })}
@@ -159,12 +164,11 @@ export default function OrderItemsList({ items, orderId, canEditItems = false, s
                 {showPricing && pricing && (
                     <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 border-t pt-2 text-xs sm:grid-cols-3">
                         {[
-                            [isAr ? "أصل سعر القطعة" : "Original unit price", pricing.originalUnitBase, null],
-                            ...(pricing.editedUnitBase == null ? [] : [[isAr ? "أصل سعر القطعة بعد التعديل" : "Edited unit base", pricing.editedUnitBase, null]]),
+                            [isAr ? "سعر القطعة في المنيو وقت الطلب" : "Menu unit price at order time", pricing.originalUnitBase, null],
+                            ...(pricing.editedUnitBase == null ? [] : [[isAr ? "سعر القطعة الأساسي بعد التعديل" : "Edited base price per unit", pricing.editedUnitBase, null]]),
                             [isAr ? "العمولة" : "Commission", pricing.commissionAmount, rate(pricing.commission.commissionType, pricing.commission.commission)],
                             [isAr ? "الخصم" : "Discount", pricing.discountAmount, rate(pricing.discount.type, pricing.discount.value)],
                             [isAr ? "صافي العمولة" : "Net commission", pricing.netCommission, null],
-                            [isAr ? "سعر البند للعميل" : "Customer line total", pricing.finalCustomerPrice, null],
                         ].map(([label, amount, percent]) => (
                             <div key={String(label)}>
                                 <dt className="text-muted-foreground">{label}{percent ? ` (${percent})` : ""}</dt>

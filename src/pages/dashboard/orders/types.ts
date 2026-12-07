@@ -28,6 +28,11 @@ export interface ApiResponseInvoiceSummary {
   shipping: number;
   tip?: number;
   discount?: number;
+  itemDiscount?: number;
+  platformDiscountContribution?: number;
+  menuDiscountSubsidy?: number;
+  storeCommission?: number;
+  globalCommission?: number;
   commission?: number;
   total: number;
 }
@@ -191,6 +196,8 @@ export interface ApiResponseOrderItemsItem {
   sizeId: number;
   quantity: number;
   price: number;
+  restaurantLineTotal?: number | null;
+  restaurantOriginalLineTotal?: number | null;
   isFree?: boolean;
   orderBundleId?: number | null;
   OrderBundle?: ApiResponseOrderBundle | null;
