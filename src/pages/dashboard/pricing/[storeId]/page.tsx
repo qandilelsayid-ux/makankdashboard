@@ -3,6 +3,7 @@
 import { fetchHelper } from "@/api/fetch";
 import CustomHeader from "@/components/layouts/header/CustomHeader";
 import { ResetMenuPricesButton } from "@/components/pages/_pricing/ResetMenuPricesButton";
+import { RestoreVerifiedMenuPrices } from "@/components/pages/_pricing/RestoreVerifiedMenuPrices";
 import { pricingStatusParts, StorePricingDialog } from "@/components/pages/_pricing/StorePricingDialog";
 import { StorePricingProducts } from "@/components/pages/_pricing/StorePricingProducts";
 import { localText, STORE_PRICING_CHANGED, StorePricingSummary } from "@/components/pages/_pricing/pricing-utils";
@@ -86,6 +87,7 @@ export default function StorePricingPage() {
               />
             )}
             {storeId > 0 && <ResetMenuPricesButton storeId={storeId} size="sm" disabled={!!summary?.atMenuPrices} />}
+            {storeId > 0 && <RestoreVerifiedMenuPrices storeId={storeId} />}
           </div>
         </CardHeader>
       </Card>

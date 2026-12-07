@@ -289,7 +289,13 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
               {t("Order Items")}
             </h2>
             {data?.OrderItems && data?.OrderItems.length > 0 ? (
-              <OrderItemsList items={data?.OrderItems} storeCommission={data?.storeCommission} orderId={Number(data?.id)} canEditItems={canEditItems} />
+              <OrderItemsList
+                items={data.OrderItems}
+                orderId={Number(data.id)}
+                canEditItems={canEditItems}
+                showPricing={isSuperAdmin}
+                invoiceItems={Array.isArray((data as any).invoice?.items) ? (data as any).invoice.items : []}
+              />
             ) : (
               <div className="text-center text-muted-foreground py-6 border border-dashed rounded-lg bg-muted/10">
                 {t("No items in this order")}

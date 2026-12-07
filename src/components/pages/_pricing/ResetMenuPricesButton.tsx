@@ -83,7 +83,7 @@ export function ResetMenuPricesButton({
                 {isFetching && !summary ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : nothing ? (
-                  <p>{isAr ? "المتجر ده بأسعار المنيو أصلاً، مفيش عمولة ولا خصم." : "This store is already at menu prices."}</p>
+                  <p>{isAr ? "مفيش عمولة أو خصم مسجلين حاليًا. لو السعر المخزن مختلف عن المنيو، استخدم استرجاع الأسعار من مرجع." : "No commission or discounts are currently set. To correct stored prices, use the verified menu price restore."}</p>
                 ) : (
                   <>
                     <p>{isAr ? "هيتم:" : "This will:"}</p>
@@ -111,8 +111,8 @@ export function ResetMenuPricesButton({
                     </ul>
                     <p className="font-medium text-foreground">
                       {isAr
-                        ? "الأسعار في الأبلكيشن هترجع زي منيو المطعم بالظبط. أسعار المطعم نفسها مش هتتغيّر. ومش هتقدر ترجع الخطوة دي غير لو حطيت العمولة والخصم تاني بإيدك."
-                        : "App prices go back to the exact menu prices. Restaurant prices are not changed. This can't be undone automatically."}
+                        ? "بعد المسح، التطبيق هيعرض أسعار المنيو المخزنة. لو الأسعار المخزنة غلط، استخدم استرجاع الأسعار من مرجع."
+                        : "After clearing the adjustments, the app uses the stored menu prices. Use the verified restore to correct stored prices."}
                     </p>
                   </>
                 )}

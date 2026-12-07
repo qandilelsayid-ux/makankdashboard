@@ -21,6 +21,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Eraser, Loader2, Pencil, Search } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { DiscountFundingField } from "./DiscountFundingField";
 import {
   CommissionType,
   commissionText,
@@ -196,7 +197,9 @@ export function StorePricingProducts({ storeId, manage = false }: Props) {
                   <Fragment key={p.id}>
                     <TableRow>
                       <TableCell>
-                        <div className="font-medium">{localText(p.name, locale)}</div>
+                        <div className="font-medium">
+                          {localText(p.name, locale)} <bdi className="text-xs text-muted-foreground">#{p.id}</bdi>
+                        </div>
                         <div className="text-xs text-muted-foreground">{localText(p.category?.name, locale)}</div>
                       </TableCell>
                       <TableCell className="whitespace-nowrap">{money(p.restaurantPrice, isAr)}</TableCell>
@@ -236,7 +239,9 @@ export function StorePricingProducts({ storeId, manage = false }: Props) {
                       .filter(z => manage || z.restaurantPriceAfterDiscount != null || p.customCommission != null)
                       .map(z => (
                         <TableRow key={`${p.id}-${z.id}`} className="bg-muted/30">
-                          <TableCell className="ps-8 text-sm text-muted-foreground">↳ {localText(z.name, locale)}</TableCell>
+                          <TableCell className="ps-8 text-sm text-muted-foreground">
+                            ↳ {localText(z.name, locale)} <bdi>#{z.id}</bdi>
+                          </TableCell>
                           <TableCell className="whitespace-nowrap text-sm">{money(z.restaurantPrice, isAr)}</TableCell>
                           <TableCell className="text-sm">{discountCell(z)}</TableCell>
                           <TableCell className="whitespace-nowrap text-sm">
@@ -465,12 +470,7 @@ function ProductPricingEditor({
                     ))}
                   </RadioGroup>
                 </div>
-                <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">
-                    {isAr ? "نسبة المنصة من الخصم % (اختياري)" : "Platform share of the discount % (optional)"}
-                  </Label>
-                  <Input type="number" min={0} max={100} value={share} onChange={e => setShare(e.target.value)} placeholder="0" />
-                </div>
+                <DiscountFundingField value={share} onChange={setShare} />
               </div>
             )}
           </div>

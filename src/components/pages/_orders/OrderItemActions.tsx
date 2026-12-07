@@ -23,14 +23,13 @@ interface OrderItemActionsProps {
   itemId: number;
   productName: string;
   quantity: number;
-  /** The restaurant's current price for the whole line (no commission). */
-  restaurantLine?: number | null;
+  baseUnitPrice?: number | null;
 }
 
 // Admin: change the restaurant's price of a product on a live order (the
 // commission is added automatically) or remove it. The customer is notified,
 // and a customer who paid from the app wallet gets the difference back there.
-export default function OrderItemActions({ orderId, itemId, productName, quantity, restaurantLine }: OrderItemActionsProps) {
+export default function OrderItemActions({ orderId, itemId, productName, quantity, baseUnitPrice }: OrderItemActionsProps) {
   const locale = useLocale();
   const isAr = locale === "ar";
   const router = useRouter();
@@ -38,10 +37,7 @@ export default function OrderItemActions({ orderId, itemId, productName, quantit
   const [price, setPrice] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const currentUnit =
-    restaurantLine !== null && restaurantLine !== undefined && quantity > 0
-      ? Math.round((Number(restaurantLine) / quantity) * 100) / 100
-      : null;
+  const currentUnit = baseUnitPrice ?? null;
 
   const open = (next: "price" | "remove") => {
     setPrice(next === "price" && currentUnit !== null ? String(currentUnit) : "");
@@ -133,15 +129,15 @@ export default function OrderItemActions({ orderId, itemId, productName, quantit
                   ? `هيتشال "${productName}" من الأوردر والحساب هيتعمل من جديد. العميل هيوصله إشعار، ولو دافع من المحفظة الفرق هيرجع لمحفظته.`
                   : `"${productName}" will be removed and the order re-priced. The customer is notified; wallet payments get the difference back.`
                 : isAr
-                  ? `اكتب سعر المطعم الجديد للقطعة من "${productName}" (من غير العمولة). العمولة هتتضاف أوتوماتيك، والعميل هيوصله إشعار.`
-                  : `Enter the restaurant's new price per unit of "${productName}" (without commission). The commission is added automatically and the customer is notified.`}
+                  ? `اكتب السعر الأساسي الجديد للقطعة من "${productName}" قبل الإضافات. عمولة وخصم الطلب هيتحسبوا من السعر ده.`
+                  : `Enter the new base price per unit of "${productName}" before add-ons. The order's commission and discount will be recalculated from that price.`}
             </DialogDescription>
           </DialogHeader>
 
           {mode === "price" && (
             <div className="space-y-2">
               <Label htmlFor={`order-item-price-${itemId}`}>
-                {isAr ? "سعر المطعم للقطعة" : "Restaurant price per unit"}
+                {isAr ? "السعر الأساسي للقطعة" : "Base price per unit"}
                 {currentUnit !== null && (
                   <span className="ms-2 text-xs text-muted-foreground">
                     ({isAr ? "دلوقتي" : "now"}: {currentUnit})
@@ -152,6 +148,7 @@ export default function OrderItemActions({ orderId, itemId, productName, quantit
                 id={`order-item-price-${itemId}`}
                 type="number"
                 min={0}
+                step="0.01"
                 value={price}
                 onChange={e => setPrice(e.target.value)}
                 autoFocus

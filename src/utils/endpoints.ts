@@ -167,6 +167,7 @@ export const endpoints = {
   storePricing: "/pricing",
   storePricingProducts: "/pricing/products",
   storePricingReset: "/pricing/reset",
+  storePricingRestoreMenu: "/pricing/restore-menu",
   storePricingClear: "/clear",
   pricingOverview: "/api/stores/pricing/overview",
   driverCommissionReport: "/api/statistics/driver-commission",

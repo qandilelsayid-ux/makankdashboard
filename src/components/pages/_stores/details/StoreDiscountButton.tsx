@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { StoreCategoryCheckboxes } from "./StoreCategoryCheckboxes";
+import { DiscountFundingField } from "@/components/pages/_pricing/DiscountFundingField";
 import { useTranslations } from "@/lib/i18n";
 import { useRouter } from "@/lib/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -214,19 +215,7 @@ export function StoreDiscountButton({
         />
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="store-discount-platform-share">{t("platformDiscountShare")}</Label>
-        <Input
-          id="store-discount-platform-share"
-          type="number"
-          min={0}
-          max={100}
-          value={platformShare}
-          onChange={e => setPlatformShare(e.target.value)}
-          placeholder="0"
-        />
-        <p className="text-xs text-muted-foreground">{t("platformDiscountShareHint")}</p>
-      </div>
+      <DiscountFundingField value={platformShare} onChange={setPlatformShare} />
 
       <div className="space-y-2">
         <Label htmlFor="store-discount-category">{t("Discount Category")}</Label>

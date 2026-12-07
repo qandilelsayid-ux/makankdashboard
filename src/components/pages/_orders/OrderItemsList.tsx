@@ -9,9 +9,30 @@ import OrderItemActions from "./OrderItemActions";
 
 const imgUrl = getEnv("VITE_API_IMG_URL");
 
-export default function OrderItemsList({ items, storeCommission, orderId, canEditItems = false }: { items: ApiResponseOrderItemsItem[], storeCommission?: number, orderId?: number, canEditItems?: boolean }) {
+type PricingSnapshot = {
+    originalUnitBase: number;
+    editedUnitBase: number | null;
+    commission: { commission: number; commissionType: string };
+    discount: { value: number; type: string };
+    commissionAmount: number;
+    discountAmount: number;
+    netCommission: number;
+    finalCustomerPrice: number;
+};
+
+export default function OrderItemsList({ items, orderId, canEditItems = false, showPricing = false, invoiceItems = [] }: {
+    items: ApiResponseOrderItemsItem[];
+    storeCommission?: number;
+    orderId?: number;
+    canEditItems?: boolean;
+    showPricing?: boolean;
+    invoiceItems?: { orderItemId: number; pricing?: PricingSnapshot }[];
+}) {
     const t = useTranslations();
     const locale = useLocale();
+    const isAr = locale === "ar";
+    const pricingByItem = new Map(invoiceItems.map(item => [item.orderItemId, item.pricing]));
+    const rate = (type: string, value: number) => type === "PERCENTAGE" ? `${value.toFixed(2).replace(/\.?0+$/, "")}%` : null;
 
     // ── Group items by bundle ──────────────────────────────────────────────
     const bundleMap = new Map<number, { bundle: NonNullable<ApiResponseOrderItemsItem["OrderBundle"]>; items: ApiResponseOrderItemsItem[] }>();
@@ -31,7 +52,9 @@ export default function OrderItemsList({ items, storeCommission, orderId, canEdi
     }
 
     // ── Single item renderer ───────────────────────────────────────────────
-    const renderItem = (item: ApiResponseOrderItemsItem, insideBundle = false) => (
+    const renderItem = (item: ApiResponseOrderItemsItem, insideBundle = false) => {
+        const pricing = pricingByItem.get(item.id);
+        return (
         <div
             key={item.id}
             className={`flex items-start gap-4 p-4 rounded-lg border ${
@@ -86,7 +109,7 @@ export default function OrderItemsList({ items, storeCommission, orderId, canEdi
                                 itemId={item.id}
                                 productName={(item.Service?.name as any)?.[locale] || (item.Service?.name as any)?.ar || (item.Service?.name as any)?.en || ""}
                                 quantity={Number(item.quantity) || 1}
-                                restaurantLine={(item as any).restaurantLineTotal ?? null}
+                                baseUnitPrice={pricing?.editedUnitBase ?? pricing?.originalUnitBase ?? null}
                             />
                         )}
                         {item.isFree ? (
@@ -133,9 +156,27 @@ export default function OrderItemsList({ items, storeCommission, orderId, canEdi
                         </div>
                     );
                 })()}
+                {showPricing && pricing && (
+                    <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 border-t pt-2 text-xs sm:grid-cols-3">
+                        {[
+                            [isAr ? "أصل سعر القطعة" : "Original unit price", pricing.originalUnitBase, null],
+                            ...(pricing.editedUnitBase == null ? [] : [[isAr ? "أصل سعر القطعة بعد التعديل" : "Edited unit base", pricing.editedUnitBase, null]]),
+                            [isAr ? "العمولة" : "Commission", pricing.commissionAmount, rate(pricing.commission.commissionType, pricing.commission.commission)],
+                            [isAr ? "الخصم" : "Discount", pricing.discountAmount, rate(pricing.discount.type, pricing.discount.value)],
+                            [isAr ? "صافي العمولة" : "Net commission", pricing.netCommission, null],
+                            [isAr ? "سعر البند للعميل" : "Customer line total", pricing.finalCustomerPrice, null],
+                        ].map(([label, amount, percent]) => (
+                            <div key={String(label)}>
+                                <dt className="text-muted-foreground">{label}{percent ? ` (${percent})` : ""}</dt>
+                                <dd><PriceAmount value={Number(amount)} /></dd>
+                            </div>
+                        ))}
+                    </dl>
+                )}
             </div>
         </div>
-    );
+        );
+    };
 
     return (
         <div className="flex flex-col gap-4 w-full">
