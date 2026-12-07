@@ -131,12 +131,12 @@ export default function PricingPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>{isAr ? "المتجر" : "Store"}</TableHead>
-                <TableHead>{isAr ? "عمولة المطعم" : "Store commission"}</TableHead>
-                <TableHead>{isAr ? "منتجات بعمولة خاصة" : "Own commission"}</TableHead>
-                <TableHead>{isAr ? "منتجات عليها خصم" : "Discounted products"}</TableHead>
-                <TableHead>{isAr ? "أحجام عليها خصم" : "Discounted sizes"}</TableHead>
-                <TableHead>{isAr ? "إجراءات" : "Actions"}</TableHead>
+                <TableHead className="text-start">{isAr ? "المتجر" : "Store"}</TableHead>
+                <TableHead className="text-start">{isAr ? "عمولة المطعم" : "Store commission"}</TableHead>
+                <TableHead className="text-start">{isAr ? "منتجات بعمولة خاصة" : "Own commission"}</TableHead>
+                <TableHead className="text-start">{isAr ? "منتجات عليها خصم" : "Discounted products"}</TableHead>
+                <TableHead className="text-start">{isAr ? "أحجام عليها خصم" : "Discounted sizes"}</TableHead>
+                <TableHead className="text-start">{isAr ? "إجراءات" : "Actions"}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

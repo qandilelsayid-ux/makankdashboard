@@ -60,8 +60,8 @@ export default function StorePricingPage() {
             </CardTitle>
             <CardDescription>
               {isAr
-                ? "كل منتجات المتجر بسعر المطعم والخصم والعمولة والسعر النهائي للعميل. عدّل عمولة وخصم أي منتج من هنا، ومتغيّرش سعر المنتج بإيدك عشان تعمل عرض."
-                : "Every product with its menu price, discount, commission and the final customer price."}
+                ? "المنتجات اللي عليها خصم أو عمولة خاصة، بسعر المطعم والخصم والعمولة والسعر النهائي للعميل. العمولة والخصم بيتغيروا من زرار \"الأسعار والعروض\"، ومتغيّرش سعر المنتج بإيدك عشان تعمل عرض."
+                : "Products with a discount or their own commission: restaurant price, discount, commission and the final customer price. Change them from \"Prices & offers\"."}
             </CardDescription>
             <div className="flex flex-wrap gap-1.5 pt-1">
               {pricingStatusParts(summary, isAr).map(p => (
@@ -93,7 +93,7 @@ export default function StorePricingPage() {
       </Card>
 
       <Card>
-        <CardContent className="p-3">{storeId > 0 && <StorePricingProducts storeId={storeId} manage />}</CardContent>
+        <CardContent className="p-3">{storeId > 0 && <StorePricingProducts storeId={storeId} fullHeight />}</CardContent>
       </Card>
     </>
   );
