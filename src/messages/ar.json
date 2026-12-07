@@ -898,7 +898,7 @@
   "Previous": "السابق",
   "Price": "السعر",
   "Price Information": "معلومات السعر",
-  "PriceWithDefaultOptions": "السعر مع الخيارات الافتراضية",
+  "PriceWithDefaultOptions": "سعر العميل مع الاختيارات الافتراضية",
   "Print Invoice": "طباعة الفاتورة",
   "Priority Setup": "إعداد الأولوية",
   "Processing": "جاري المعالجة",
@@ -3647,5 +3647,7 @@
   "driver-commission": "عمولة المناديب",
   "pricingOffers": "الأسعار والعروض",
   "storeAccounts": "حسابات المتجر",
-  "pricing": "الأسعار والعروض"
+  "pricing": "الأسعار والعروض",
+  "currentDiscount": "الخصم الحالي",
+  "noCurrentDiscount": "مفيش خصم على المتجر دلوقتي"
 }

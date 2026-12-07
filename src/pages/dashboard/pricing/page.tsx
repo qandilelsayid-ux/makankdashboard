@@ -3,19 +3,17 @@
 import { fetchHelper } from "@/api/fetch";
 import CustomHeader from "@/components/layouts/header/CustomHeader";
 import { CommissionPauseToggle, COMMISSION_PAUSE_CHANGED } from "@/components/pages/_stores/details/CommissionPauseToggle";
-import { StorePricingProducts } from "@/components/pages/_pricing/StorePricingProducts";
+import { ResetMenuPricesButton } from "@/components/pages/_pricing/ResetMenuPricesButton";
 import { StorePricingDialog } from "@/components/pages/_pricing/StorePricingDialog";
 import {
   commissionText,
   localText,
   PricingOverview,
-  PricingOverviewStore,
   STORE_PRICING_CHANGED
 } from "@/components/pages/_pricing/pricing-utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useLocale } from "@/lib/i18n";
@@ -37,7 +35,6 @@ export default function PricingPage() {
   const [search, setSearch] = useState("");
   const [term, setTerm] = useState("");
   const [page, setPage] = useState(1);
-  const [store, setStore] = useState<PricingOverviewStore | null>(null);
 
   useEffect(() => {
     const id = setTimeout(() => {
@@ -166,14 +163,19 @@ export default function PricingPage() {
                   <TableCell>{s.discountedSizes || "—"}</TableCell>
                   <TableCell>
                     <div className="flex flex-wrap items-center gap-2">
-                      <Button size="sm" variant="outline" onClick={() => setStore(s)}>
-                        {isAr ? "المنتجات" : "Products"}
+                      <Button asChild size="sm" variant="outline">
+                        <Link href={`/pricing/${s.id}`}>{isAr ? "المنتجات" : "Products"}</Link>
                       </Button>
                       <StorePricingDialog
                         storeId={s.id}
                         isMartOrKiosk={s.isMartOrKiosk}
                         initialCommission={s.commission}
                         initialCommissionType={s.commissionType}
+                      />
+                      <ResetMenuPricesButton
+                        storeId={s.id}
+                        size="sm"
+                        disabled={!s.hasCommission && !s.hasDiscount}
                       />
                     </div>
                   </TableCell>
@@ -210,17 +212,6 @@ export default function PricingPage() {
         </CardContent>
       </Card>
 
-      <Dialog open={!!store} onOpenChange={next => !next && setStore(null)}>
-        <DialogContent className="sm:max-w-4xl max-h-[92vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{store ? localText(store.name, locale) : ""}</DialogTitle>
-            <DialogDescription>
-              {isAr ? "المنتجات اللي عليها خصم أو عمولة خاصة، بسعر المطعم وسعر العميل." : "Products with an offer or own commission."}
-            </DialogDescription>
-          </DialogHeader>
-          {store && <StorePricingProducts storeId={store.id} />}
-        </DialogContent>
-      </Dialog>
     </>
   );
 }

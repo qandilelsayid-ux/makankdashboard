@@ -121,10 +121,19 @@ export default function ServicesColumns(): ColumnDef<Record<string, unknown>>[] 
       accessorKey: "priceWithDefaultOptions",
       header: () => <IconHeader columnKey="PriceWithDefaultOptions" />,
       cell: ({ row, getValue }) => {
-        const hasDiscount = row.original.hasDiscount;
-        const price = row.original.price as number;
-        const effectivePrice = row.original.effectivePrice as number;
-        const priceWithDefault = getValue() as number;
+        const r = row.original as any;
+        const hasDiscount = r.hasDiscount;
+        // Admin/store lists carry restaurant prices (restaurantPricing). This
+        // column is what the customer pays with the default options, so build
+        // it from the customer price (commission included), plus whatever the
+        // default options add on top of the product price.
+        const restaurantEffective = Number(r.effectivePrice ?? r.price) || 0;
+        const optionsExtra = Math.max(0, (Number(getValue()) || 0) - restaurantEffective);
+        const price = (r.restaurantPricing ? Number(r.customerPrice ?? r.price) : Number(r.price)) as number;
+        const effectivePrice = (r.restaurantPricing
+          ? Number(r.customerEffectivePrice ?? r.customerPrice ?? r.effectivePrice) + optionsExtra
+          : r.effectivePrice) as number;
+        const priceWithDefault = (r.restaurantPricing ? effectivePrice : getValue()) as number;
 
         if (hasDiscount) {
           return (

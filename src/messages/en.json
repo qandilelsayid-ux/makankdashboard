@@ -843,7 +843,7 @@
   "Previous": "Previous",
   "Price": "Price",
   "Price Information": "Price Information",
-  "PriceWithDefaultOptions": "PriceWithDefaultOptions",
+  "PriceWithDefaultOptions": "Customer price with default options",
   "Print Invoice": "Print Invoice",
   "Priority Setup": "Priority Setup",
   "Processing": "Processing",
@@ -3644,5 +3644,7 @@
   "driver-commission": "Driver commission",
   "pricingOffers": "Prices & offers",
   "storeAccounts": "Store accounts",
-  "pricing": "Prices & offers"
+  "pricing": "Prices & offers",
+  "currentDiscount": "Current discount",
+  "noCurrentDiscount": "No discount on this store now"
 }

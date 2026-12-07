@@ -15,13 +15,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLocale } from "@/lib/i18n";
 import { useRouter } from "@/lib/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, RotateCcw, Tags } from "lucide-react";
+import { Loader2, Tags } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { toast } from "sonner";
 import { CommissionPauseToggle, COMMISSION_PAUSE_CHANGED } from "../_stores/details/CommissionPauseToggle";
 import { CUSTOM_COMMISSION_CHANGED } from "../_stores/details/StoreCustomCommissionBadge";
 import { StoreCommotionButton } from "../_stores/details/StoreCommotionButton";
-import { StoreDiscountButton } from "../_stores/details/StoreDiscountButton";
+import { CurrentStoreDiscount, StoreDiscountButton } from "../_stores/details/StoreDiscountButton";
+import { ResetMenuPricesButton } from "./ResetMenuPricesButton";
 import { StorePricingProducts } from "./StorePricingProducts";
 import { commissionText, localText, money, STORE_PRICING_CHANGED, StorePricingSummary } from "./pricing-utils";
 
@@ -70,8 +70,6 @@ export function StorePricingDialog({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState(isMartOrKiosk ? "discount" : "commission");
-  const [confirmReset, setConfirmReset] = useState(false);
-  const [resetting, setResetting] = useState(false);
 
   const { data, refetch, isFetching } = useQuery({
     queryKey: ["storePricing", storeId],
@@ -96,29 +94,34 @@ export function StorePricingDialog({
     window.dispatchEvent(new Event(STORE_PRICING_CHANGED));
   }, []);
 
-  const reset = async () => {
-    setResetting(true);
-    const res = await fetchHelper({ endPoint: ["stores", storeId, "storePricingReset"], method: "POST" });
-    setResetting(false);
-    if (res.success) {
-      const d: any = res.data ?? {};
-      toast.success(isAr ? "رجعت أسعار المنيو" : "Back to menu prices", {
-        description: isAr
-          ? `اتشالت العمولة وعمولة ${d.productCommissionsCleared ?? 0} منتج، وخصم ${d.productDiscountsCleared ?? 0} منتج و${d.sizeDiscountsCleared ?? 0} حجم. أسعار المطعم زي ما هي.`
-          : "Commission and every discount removed. Restaurant prices unchanged."
-      });
-      setConfirmReset(false);
-      window.dispatchEvent(new Event(CUSTOM_COMMISSION_CHANGED));
-      changed();
-      router.refresh();
-    } else {
-      toast.error(isAr ? "محصلش تغيير" : "Nothing changed", { description: res?.result?.message ?? "" });
-    }
-  };
-
   const parts = pricingStatusParts(summary, isAr);
   const commission = summary?.commission ?? initialCommission;
   const commissionType = summary?.commissionType ?? initialCommissionType;
+
+  // The offer on the store now, so the discount form opens filled in.
+  const currentDiscount: CurrentStoreDiscount | null =
+    summary && summary.discounts.products + summary.discounts.sizes > 0 && summary.discounts.byPercent.length
+      ? {
+          value: summary.discounts.byPercent[0].percent,
+          type: "PERCENTAGE",
+          platformShare: summary.discounts.platformShare ?? 0,
+          categoryIds: summary.discounts.wholeStore ? [] : summary.discounts.categories.map(c => c.categoryId).filter(Boolean),
+          label:
+            `${summary.discounts.byPercent.map(b => `${b.percent}%`).join(" / ")} ` +
+            (isAr
+              ? summary.discounts.wholeStore
+                ? "على المتجر كله"
+                : `على ${summary.discounts.products} منتج (${summary.discounts.categories.map(c => localText(c.name, locale)).filter(Boolean).join("، ")})`
+              : summary.discounts.wholeStore
+                ? "on the whole store"
+                : `on ${summary.discounts.products} products`) +
+            (summary.discounts.platformShare > 0
+              ? isAr
+                ? `، المنصة بتشيل ${summary.discounts.platformShare}%`
+                : `, platform carries ${summary.discounts.platformShare}%`
+              : "")
+        }
+      : null;
 
   return (
     <>
@@ -127,7 +130,7 @@ export function StorePricingDialog({
         {isAr ? "الأسعار والعروض" : "Prices & offers"}
       </Button>
 
-      <Dialog open={open} onOpenChange={next => !resetting && setOpen(next)}>
+      <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-4xl max-h-[92vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{isAr ? "الأسعار والعروض" : "Prices & offers"}</DialogTitle>
@@ -209,7 +212,7 @@ export function StorePricingDialog({
               </TabsContent>
             )}
             <TabsContent value="discount" className="pt-2">
-              <StoreDiscountButton embedded storeId={storeId} onChanged={changed} />
+              <StoreDiscountButton embedded storeId={storeId} onChanged={changed} current={currentDiscount} />
             </TabsContent>
             <TabsContent value="products" className="pt-2">
               <StorePricingProducts storeId={storeId} />
@@ -222,67 +225,11 @@ export function StorePricingDialog({
                 ? "عايز ترجّع المتجر لأسعار المنيو بالظبط؟ ده بيشيل العمولة وكل الخصومات مرة واحدة."
                 : "Put the store back to its exact menu prices: removes the commission and every discount at once."}
             </p>
-            <Button
-              variant="destructive"
-              className="gap-1.5"
-              onClick={() => setConfirmReset(true)}
-              disabled={resetting || !!summary?.atMenuPrices}
-            >
-              <RotateCcw className="h-4 w-4" />
-              {isAr ? "إرجاع أسعار المنيو" : "Back to menu prices"}
-            </Button>
+            <ResetMenuPricesButton storeId={storeId} disabled={!!summary?.atMenuPrices} />
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={confirmReset} onOpenChange={next => !resetting && setConfirmReset(next)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{isAr ? "إرجاع أسعار المنيو" : "Back to menu prices"}</DialogTitle>
-            <DialogDescription asChild>
-              <div className="space-y-2 text-sm">
-                <p>{isAr ? "هيتم:" : "This will:"}</p>
-                <ul className="list-disc space-y-1 ps-5">
-                  {!isMartOrKiosk && (summary?.commission ?? 0) > 0 && (
-                    <li>
-                      {isAr ? "إلغاء عمولة المطعم" : "Remove the store commission"} (
-                      {commissionText(summary!.commission, summary!.commissionType, isAr)})
-                    </li>
-                  )}
-                  {!isMartOrKiosk && (summary?.productCommissionCount ?? 0) > 0 && (
-                    <li>
-                      {isAr
-                        ? `إلغاء العمولة الخاصة من ${summary!.productCommissionCount} منتج`
-                        : `Remove own commission from ${summary!.productCommissionCount} products`}
-                    </li>
-                  )}
-                  {(summary?.discounts.products ?? 0) + (summary?.discounts.sizes ?? 0) > 0 && (
-                    <li>
-                      {isAr
-                        ? `إزالة الخصم من ${summary!.discounts.products} منتج و${summary!.discounts.sizes} حجم`
-                        : `Remove the discount from ${summary!.discounts.products} products and ${summary!.discounts.sizes} sizes`}
-                    </li>
-                  )}
-                </ul>
-                <p className="font-medium text-foreground">
-                  {isAr
-                    ? "الأسعار في الأبلكيشن هترجع زي منيو المطعم بالظبط. أسعار المطعم نفسها مش هتتغيّر. ومش هتقدر ترجع الخطوة دي غير لو حطيت العمولة والخصم تاني بإيدك."
-                    : "App prices go back to the exact menu prices. Restaurant prices are not changed. This can't be undone automatically."}
-                </p>
-              </div>
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setConfirmReset(false)} disabled={resetting}>
-              {isAr ? "إلغاء" : "Cancel"}
-            </Button>
-            <Button variant="destructive" onClick={reset} disabled={resetting}>
-              {resetting && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
-              {isAr ? "أيوه، رجّع أسعار المنيو" : "Yes, back to menu prices"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
   );
 }

@@ -27,6 +27,10 @@ export interface StorePricingSummary {
     byPercent: { percent: number; count: number }[];
     categories: { categoryId: number; name: any; products: number }[];
     platformShareProducts: number;
+    /** Most common platform share on the current offer (0 = none). */
+    platformShare: number;
+    /** Every product on the menu carries the offer. */
+    wholeStore: boolean;
   };
   atMenuPrices: boolean;
   examples: ({ id: number; name: any } & PriceSet)[];
@@ -40,6 +44,7 @@ export interface PricingProduct extends PriceSet {
   customCommissionType: CommissionType | null;
   platformDiscountShare: number | null;
   hasDiscount: boolean;
+  appliedCommission: { commission: number; commissionType: CommissionType; source: "product" | "store" | "paused" | "none" };
   sizes: ({ id: number; name: any } & PriceSet)[];
 }
 

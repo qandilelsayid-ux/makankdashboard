@@ -17,18 +17,31 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { StoreCategoryCheckboxes } from "./StoreCategoryCheckboxes";
 import { useTranslations } from "@/lib/i18n";
 import { useRouter } from "@/lib/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Percent, Trash2, Loader2 } from "lucide-react";
 
 type DiscountType = "PERCENTAGE" | "FIXED";
 
+/** The offer that is on the store now, to prefill the form. */
+export interface CurrentStoreDiscount {
+  value: number;
+  type: DiscountType;
+  platformShare: number;
+  categoryIds: number[];
+  /** e.g. "5% على المتجر كله" */
+  label: string;
+}
+
 export function StoreDiscountButton({
   storeId,
   embedded = false,
-  onChanged
+  onChanged,
+  current = null
 }: {
   storeId: number;
+  /** Current offer (from the pricing summary): prefills the form. */
+  current?: CurrentStoreDiscount | null;
   /** Rendered inside the "Prices & offers" dialog instead of its own dialog. */
   embedded?: boolean;
   /** Called after any change, so the pricing summary can reload. */
@@ -44,6 +57,17 @@ export function StoreDiscountButton({
   const [categoryIds, setCategoryIds] = useState<number[]>([]);
   const [isApplying, setIsApplying] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
+
+  // Show the offer that is on the store now instead of an empty form.
+  const currentKey = current ? JSON.stringify(current) : "";
+  useEffect(() => {
+    if (!embedded) return;
+    setDiscountType(current?.type ?? "PERCENTAGE");
+    setValue(current ? String(current.value) : "");
+    setPlatformShare(current?.platformShare ? String(current.platformShare) : "");
+    setCategoryIds(current?.categoryIds ?? []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [embedded, currentKey]);
 
   const numericValue = useMemo(() => {
     const val = Number(value);
@@ -91,9 +115,11 @@ export function StoreDiscountButton({
       });
       onChanged?.();
       setOpen(false);
-      setValue("");
-      setPlatformShare("");
-      setCategoryIds([]);
+      if (!embedded) {
+        setValue("");
+        setPlatformShare("");
+        setCategoryIds([]);
+      }
       router.refresh();
     } else {
       toast.error(t("error"), {
@@ -120,9 +146,11 @@ export function StoreDiscountButton({
       toast.success(t("discountRemovedSuccessfully"));
       onChanged?.();
       setOpen(false);
-      setValue("");
-      setPlatformShare("");
-      setCategoryIds([]);
+      if (!embedded) {
+        setValue("");
+        setPlatformShare("");
+        setCategoryIds([]);
+      }
       router.refresh();
     } else {
       toast.error(t("error"), {
@@ -145,6 +173,18 @@ export function StoreDiscountButton({
 
   const body = (
     <div className="space-y-4 py-2">
+      {embedded && (
+        <p className="rounded-md border bg-muted/40 p-2.5 text-sm">
+          {current ? (
+            <>
+              <span className="text-muted-foreground">{t("currentDiscount")}: </span>
+              <span className="font-semibold">{current.label}</span>
+            </>
+          ) : (
+            <span className="text-muted-foreground">{t("noCurrentDiscount")}</span>
+          )}
+        </p>
+      )}
       <RadioGroup
         value={discountType}
         onValueChange={nextType => setDiscountType(nextType as DiscountType)}
