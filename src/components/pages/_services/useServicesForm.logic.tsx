@@ -4,7 +4,7 @@ import { extractFormNameInputs } from "@/utils/extractFormNameInputs";
 import { useFormAction } from "@/utils/FormActions";
 import { getEnv } from "@/lib/env";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useTranslations } from "@/lib/i18n";
+import { useLocale, useTranslations } from "@/lib/i18n";
 import { useEffect } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -19,6 +19,7 @@ import { ServicesSchema, type ServicesType } from "./services.schema";
 
 export default function useServicesLogic({ data, hideStoreInput }: { data?: ServicesType; hideStoreInput?: boolean }) {
   const t = useTranslations();
+  const isAr = useLocale() === "ar";
   const formAction = useFormAction();
   const inputs = ServicesInputs({
     storeId: data?.storeId as number ?? null,
@@ -148,6 +149,28 @@ export default function useServicesLogic({ data, hideStoreInput }: { data?: Serv
     };
 
     delete (formattedData as any).priceBeforeDiscount;
+
+    // Raising a product's price by hand to "make an offer" (raise 10%, then
+    // discount it) saved the inflated price as the restaurant's real price, and
+    // removing the offer later left the customer paying it. Make the admin say
+    // it on purpose, and point to commission/discount instead.
+    const oldPrice = Number((data as any)?.price);
+    const newPrice = Number(formattedData.price);
+    if (isEdit && oldPrice > 0 && newPrice > oldPrice) {
+      const pct = Math.round((newPrice / oldPrice - 1) * 1000) / 10;
+      const ok = window.confirm(
+        isAr
+          ? `انت بتزوّد سعر المطعم للمنتج ده من ${oldPrice} لـ ${newPrice} (+${pct}%).\n\n` +
+              `السعر ده هيتسجّل على إنه سعر المطعم الحقيقي. لو قصدك تعمل عرض أو تاخد عمولة، متزوّدش السعر: ` +
+              `استخدم "الأسعار والعروض" في صفحة المتجر، عشان لما العرض يتشال السعر يرجع زي المنيو.\n\n` +
+              `المطعم فعلاً غلّى سعره؟ كمّل.`
+          : `You are raising the restaurant's price of this product from ${oldPrice} to ${newPrice} (+${pct}%).\n\n` +
+              `This is saved as the restaurant's real price. To make an offer or take a commission, don't raise the price: ` +
+              `use "Prices & offers" on the store page.\n\nDid the restaurant really raise its price? Continue.`
+      );
+      if (!ok) return;
+    }
+
     const payload = extractFormNameInputs({ inputs, data: formattedData });
     if (isEdit && !hasGlobalDiscount) {
       if (payload instanceof FormData) payload.set("priceAfterDiscount", "");

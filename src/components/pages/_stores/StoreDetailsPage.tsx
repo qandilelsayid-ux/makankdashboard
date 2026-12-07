@@ -1,9 +1,7 @@
 import { stores } from "@/pages/dashboard/stores/types";
 import ResetPeriodButton from "@/components/pages/_dashboard/ResetPeriodButton";
 import { StoreAbout } from "./details/StoreAbout";
-import { StoreCommotionButton } from "./details/StoreCommotionButton";
-import { CommissionPauseToggle } from "./details/CommissionPauseToggle";
-import { StoreCustomCommissionBadge } from "./details/StoreCustomCommissionBadge";
+import { StorePricingChip, StorePricingDialog } from "../_pricing/StorePricingDialog";
 import { ApplyTemplateButton } from "./details/ApplyTemplateButton";
 import { StoreApprovalAction } from "./StoreApprovalAction";
 import { StoreHero } from "./details/StoreHero";
@@ -11,7 +9,6 @@ import { StoreSidebar } from "./details/StoreSidebar";
 import { StoreStats } from "./details/StoreStats";
 import { StoreTabs } from "./details/StoreTabs";
 import { StoreManagedByAdminToggle } from "./details/StoreManagedByAdminToggle";
-import { StoreDiscountButton } from "./details/StoreDiscountButton";
 import { RestaurantCouponButton } from "./details/RestaurantCouponButton";
 import { StorePickupToggle } from "./details/StorePickupToggle";
 import { StorePrepTimeButton } from "./details/StorePrepTimeButton";
@@ -48,8 +45,6 @@ export default function StoreDetailsPage({
   const currentCommissionType = ((data as any)?.commissionType === "FIXED" ? "FIXED" : "PERCENTAGE") as
     | "PERCENTAGE"
     | "FIXED";
-  const commissionLabel =
-    currentCommissionType === "PERCENTAGE" ? `${currentCommission}%` : String(currentCommission);
 
   const walletBalance =
     ((data as any)?.branches || []).reduce(
@@ -83,20 +78,13 @@ export default function StoreDetailsPage({
         <StoreHero data={data} />
         {/* Info badges — commission & discount */}
         <div className="flex flex-wrap items-center gap-2 px-1">
-          {isMartOrKiosk ? (
+          {isMartOrKiosk && (
             <div className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground bg-muted/50 px-3 py-1.5 rounded-lg border">
               {t("martKioskNoCommission")}
             </div>
-          ) : (
-            <>
-              <div className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground bg-muted/50 px-3 py-1.5 rounded-lg border">
-                <span>{t("Store Commission")}:</span>
-                <span className="text-foreground font-semibold">{commissionLabel}</span>
-                <span className="text-xs">({t(currentCommissionType)})</span>
-              </div>
-              <StoreCustomCommissionBadge storeId={Number(data.id)} />
-            </>
           )}
+          {/* Commission, product commissions, discounts and pause in one line */}
+          <StorePricingChip storeId={Number(data.id)} />
           {accumulatedDiscount > 0 && (
             <div className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground bg-amber-500/10 dark:bg-amber-500/20 px-3 py-1.5 rounded-lg border border-amber-400/40">
               <span>{t("Unsettled Fortune Discounts") || "خصومات معلقة"}:</span>
@@ -119,13 +107,18 @@ export default function StoreDetailsPage({
             />
           </div>
           <div className="flex items-center gap-2 shrink-0 flex-nowrap">
+            <StorePricingDialog
+              storeId={Number(data.id)}
+              isMartOrKiosk={isMartOrKiosk}
+              initialCommission={currentCommission}
+              initialCommissionType={currentCommissionType}
+            />
             {!isMartOrKiosk && (
               <RestaurantCouponButton
                 storeId={data.id}
                 coupon={data.Coupon?.id === data.editableRestaurantCouponId ? data.Coupon : undefined}
               />
             )}
-            <StoreDiscountButton storeId={data.id} />
             <ApplyTemplateButton storeId={Number(data.id)} />
             <StorePrepTimeButton
               storeId={Number(data.id)}
@@ -134,14 +127,12 @@ export default function StoreDetailsPage({
               initialDeliveryMax={Number((data as any)?.deliveryTimeMaxMinutes ?? 0)}
               initialMinOrderAmount={Number((data as any)?.minOrderAmount ?? 0)}
             />
-            {!isMartOrKiosk && <CommissionPauseToggle storeId={Number(data.id)} />}
-            {!isMartOrKiosk && (
-              <StoreCommotionButton
-                storeId={Number(data.id)}
-                initialValue={currentCommission}
-                initialType={currentCommissionType}
-              />
-            )}
+          </div>
+          {/* Store accounts (money), kept apart from prices so they aren't hit by mistake */}
+          <div className="flex items-center gap-2 shrink-0 flex-nowrap border-s ps-3 ms-1">
+            <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
+              {t("storeAccounts") || "حسابات المتجر"}
+            </span>
             <ResetPeriodButton
               endPoint={["storeResetPeriod"]}
               label={t("Reset Store Period") || "تصفير فترة المتجر"}

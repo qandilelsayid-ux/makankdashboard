@@ -23,7 +23,17 @@ import { Percent, Trash2, Loader2 } from "lucide-react";
 
 type DiscountType = "PERCENTAGE" | "FIXED";
 
-export function StoreDiscountButton({ storeId }: { storeId: number }) {
+export function StoreDiscountButton({
+  storeId,
+  embedded = false,
+  onChanged
+}: {
+  storeId: number;
+  /** Rendered inside the "Prices & offers" dialog instead of its own dialog. */
+  embedded?: boolean;
+  /** Called after any change, so the pricing summary can reload. */
+  onChanged?: () => void;
+}) {
   const t = useTranslations();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -79,6 +89,7 @@ export function StoreDiscountButton({ storeId }: { storeId: number }) {
       toast.success(t("discountAppliedSuccessfully"), {
         description: reportText
       });
+      onChanged?.();
       setOpen(false);
       setValue("");
       setPlatformShare("");
@@ -107,6 +118,7 @@ export function StoreDiscountButton({ storeId }: { storeId: number }) {
 
     if (res.success) {
       toast.success(t("discountRemovedSuccessfully"));
+      onChanged?.();
       setOpen(false);
       setValue("");
       setPlatformShare("");
@@ -131,6 +143,98 @@ export function StoreDiscountButton({ storeId }: { storeId: number }) {
     }
   };
 
+  const body = (
+    <div className="space-y-4 py-2">
+      <RadioGroup
+        value={discountType}
+        onValueChange={nextType => setDiscountType(nextType as DiscountType)}
+        className="grid grid-cols-2 gap-3"
+      >
+        {(["PERCENTAGE", "FIXED"] as DiscountType[]).map(type => (
+          <Label
+            key={type}
+            className="flex cursor-pointer items-center gap-2 rounded-md border p-3 text-sm font-medium hover:bg-muted/50"
+          >
+            <RadioGroupItem value={type} />
+            {t(type)}
+          </Label>
+        ))}
+      </RadioGroup>
+
+      <div className="space-y-2">
+        <Label htmlFor="store-discount-value">{t("Discount Value")}</Label>
+        <Input
+          id="store-discount-value"
+          type="number"
+          min={0}
+          max={discountType === "PERCENTAGE" ? 100 : undefined}
+          value={value}
+          onChange={e => setValue(e.target.value)}
+          placeholder={discountType === "PERCENTAGE" ? "0 - 100" : "0"}
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="store-discount-platform-share">{t("platformDiscountShare")}</Label>
+        <Input
+          id="store-discount-platform-share"
+          type="number"
+          min={0}
+          max={100}
+          value={platformShare}
+          onChange={e => setPlatformShare(e.target.value)}
+          placeholder="0"
+        />
+        <p className="text-xs text-muted-foreground">{t("platformDiscountShareHint")}</p>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="store-discount-category">{t("Discount Category")}</Label>
+        <StoreCategoryCheckboxes storeId={storeId} value={categoryIds} onChange={setCategoryIds} />
+        <p className="text-xs text-muted-foreground">{t("discountCategoryHint")}</p>
+      </div>
+    </div>
+  );
+
+  const actions = (
+    <>
+      <Button
+        variant="destructive"
+        className="gap-2 sm:mr-auto"
+        onClick={handleRemove}
+        disabled={isRemoving || isApplying}
+      >
+        {isRemoving ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : (
+          <Trash2 className="h-4 w-4" />
+        )}
+        {categoryIds.length ? t("Remove Category Discount") : t("Remove Discount")}
+      </Button>
+
+      <div className="flex gap-2">
+        {!embedded && (
+          <Button variant="outline" onClick={() => setOpen(false)}>
+            {t("cancel")}
+          </Button>
+        )}
+        <Button onClick={handleApply} disabled={isApplying || isRemoving}>
+          {isApplying && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+          {t("apply")}
+        </Button>
+      </div>
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <div className="space-y-3">
+        {body}
+        <div className="flex flex-col sm:flex-row justify-between gap-2">{actions}</div>
+      </div>
+    );
+  }
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
@@ -148,81 +252,10 @@ export function StoreDiscountButton({ storeId }: { storeId: number }) {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 py-2">
-          <RadioGroup
-            value={discountType}
-            onValueChange={nextType => setDiscountType(nextType as DiscountType)}
-            className="grid grid-cols-2 gap-3"
-          >
-            {(["PERCENTAGE", "FIXED"] as DiscountType[]).map(type => (
-              <Label
-                key={type}
-                className="flex cursor-pointer items-center gap-2 rounded-md border p-3 text-sm font-medium hover:bg-muted/50"
-              >
-                <RadioGroupItem value={type} />
-                {t(type)}
-              </Label>
-            ))}
-          </RadioGroup>
-
-          <div className="space-y-2">
-            <Label htmlFor="store-discount-value">{t("Discount Value")}</Label>
-            <Input
-              id="store-discount-value"
-              type="number"
-              min={0}
-              max={discountType === "PERCENTAGE" ? 100 : undefined}
-              value={value}
-              onChange={e => setValue(e.target.value)}
-              placeholder={discountType === "PERCENTAGE" ? "0 - 100" : "0"}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="store-discount-platform-share">{t("platformDiscountShare")}</Label>
-            <Input
-              id="store-discount-platform-share"
-              type="number"
-              min={0}
-              max={100}
-              value={platformShare}
-              onChange={e => setPlatformShare(e.target.value)}
-              placeholder="0"
-            />
-            <p className="text-xs text-muted-foreground">{t("platformDiscountShareHint")}</p>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="store-discount-category">{t("Discount Category")}</Label>
-            <StoreCategoryCheckboxes storeId={storeId} value={categoryIds} onChange={setCategoryIds} />
-            <p className="text-xs text-muted-foreground">{t("discountCategoryHint")}</p>
-          </div>
-        </div>
+        {body}
 
         <DialogFooter className="flex flex-col sm:flex-row justify-between gap-2">
-          <Button
-            variant="destructive"
-            className="gap-2 sm:mr-auto"
-            onClick={handleRemove}
-            disabled={isRemoving || isApplying}
-          >
-            {isRemoving ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Trash2 className="h-4 w-4" />
-            )}
-            {categoryIds.length ? t("Remove Category Discount") : t("Remove Discount")}
-          </Button>
-
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setOpen(false)}>
-              {t("cancel")}
-            </Button>
-            <Button onClick={handleApply} disabled={isApplying || isRemoving}>
-              {isApplying && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              {t("apply")}
-            </Button>
-          </div>
+          {actions}
         </DialogFooter>
       </DialogContent>
     </Dialog>

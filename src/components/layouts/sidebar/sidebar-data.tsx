@@ -54,6 +54,10 @@ export const links = ({
         url: "/mart"
       },
       permissions?.Stores?.get && {
+        title: "pricingOffers",
+        url: "/pricing"
+      },
+      permissions?.Stores?.get && {
         title: "storePricingAndAnnouncements",
         url: "/stores/pricing-announcements"
       },
