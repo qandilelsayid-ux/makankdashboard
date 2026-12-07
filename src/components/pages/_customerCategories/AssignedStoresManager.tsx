@@ -1,5 +1,6 @@
 "use client";
 
+import { StorePicker } from "@/components/common/StorePicker";
 import { fetchHelper } from "@/api/fetch";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,13 +12,6 @@ import {
   DialogTitle,
   DialogTrigger
 } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useTranslations } from "@/lib/i18n";
 import { useRouter } from "@/lib/navigation";
@@ -47,19 +41,11 @@ export default function AssignedStoresManager({ customerCategoryId }: AssignedSt
     queryFn: () => fetchHelper({ endPoint: ["customerCategories", customerCategoryId, "/stores" as any] }),
   });
 
-  // Fetch all stores for the assign dialog
-  const { data: allStoresRes, isLoading: storesLoading } = useQuery({
-    queryKey: ["stores", "forAssign"],
-    queryFn: () => fetchHelper({ endPoint: ["stores"], params: { limit: 100 } }),
-    enabled: assignOpen
-  });
 
   const assignedStores = assignedRes?.data || [];
-  const allStores = allStoresRes?.data || [];
 
   // Filter out already-assigned stores
-  const assignedIds = new Set(assignedStores.map((s: any) => s.id));
-  const availableStores = allStores.filter((s: any) => !assignedIds.has(s.id));
+  const assignedIds = new Set<number>(assignedStores.map((s: any) => Number(s.id)));
 
   const handleAssign = useCallback(async () => {
     if (!selectedStore) return;
@@ -138,23 +124,12 @@ export default function AssignedStoresManager({ customerCategoryId }: AssignedSt
             </DialogHeader>
 
             <div className="space-y-3 py-4">
-              <Select value={selectedStore} onValueChange={setSelectedStore} disabled={storesLoading}>
-                <SelectTrigger>
-                  <SelectValue placeholder={t("selectStore")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {availableStores.map((store: any) => (
-                    <SelectItem key={store.id} value={String(store.id)}>
-                      {store.name?.ar || store.name?.en || store.name} — #{store.id}
-                    </SelectItem>
-                  ))}
-                  {availableStores.length === 0 && !storesLoading && (
-                    <div className="px-2 py-4 text-center text-sm text-muted-foreground">
-                      {t("No results found")}
-                    </div>
-                  )}
-                </SelectContent>
-              </Select>
+              <StorePicker
+                value={selectedStore}
+                onChange={value => setSelectedStore(value)}
+                excludeIds={assignedIds}
+                placeholder={t("selectStore")}
+              />
             </div>
 
             <DialogFooter className="gap-2">

@@ -26,6 +26,7 @@ import { useRouter } from "@/lib/navigation";
 import { useMemo, useState, useEffect } from "react";
 import { toast } from "sonner";
 import { useApiQuery } from "@/hooks/useApiQuery";
+import { matchesSearch } from "@/utils/arabicSearch";
 
 type RewardType = "DISCOUNT" | "FREE_DELIVERY" | "FIXED_AMOUNT" | "NONE" | "CUSTOM";
 
@@ -137,7 +138,7 @@ export default function FortuneWheelClient() {
   });
   const { data: storesRes } = useApiQuery({
     queryKey: ["fortuneWheelStores"],
-    endPoint: ["stores"],
+    endPoint: ["storesPicker"],
     params: { limit: -1 }
   });
   const { data: citiesRes } = useApiQuery({
@@ -174,8 +175,8 @@ export default function FortuneWheelClient() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingItemId, setEditingItemId] = useState<number | null>(null);
 
-  // The stores API returns at most one page (about 50), so typing searches
-  // the server too: every store can be found, not only the first page.
+  // The picker endpoint returns every store; typing also asks the server,
+  // which matches any part of the name in any Arabic spelling.
   const [storePickerOpen, setStorePickerOpen] = useState(false);
   const [debouncedStoreSearch, setDebouncedStoreSearch] = useState("");
   const [pickedStores, setPickedStores] = useState<Record<string, { id: number; name: any; logo?: string; cityId?: number | null }>>({});
@@ -185,8 +186,8 @@ export default function FortuneWheelClient() {
   }, [storeSearch]);
   const { data: storeSearchRes, isFetching: isSearchingStores } = useApiQuery({
     queryKey: ["fortuneWheelStoreSearch", debouncedStoreSearch],
-    endPoint: ["stores"],
-    params: { search: debouncedStoreSearch, limit: 50 },
+    endPoint: ["storesPicker"],
+    params: { search: debouncedStoreSearch, limit: 200 },
     enabled: debouncedStoreSearch.length > 0
   });
   const searchedStores: Array<{ id: number; name: any; logo?: string; cityId?: number | null }> =
@@ -203,18 +204,12 @@ export default function FortuneWheelClient() {
       list = list.filter(store => !store.cityId || store.cityId === selectedCityNum);
     }
     if (!storeSearch.trim()) return list;
-    const term = storeSearch.trim().toLowerCase();
+    const term = storeSearch.trim();
+    const serverMatches = new Set(searchedStores.map(s => s.id));
     return list.filter(store => {
       if (form.storeId && String(store.id) === String(form.storeId)) return true;
-      const arName = typeof store.name === "object" ? (store.name?.ar || "") : "";
-      const enName = typeof store.name === "object" ? (store.name?.en || "") : "";
-      const rawName = typeof store.name === "string" ? store.name : "";
-      return (
-        arName.toLowerCase().includes(term) ||
-        enName.toLowerCase().includes(term) ||
-        rawName.toLowerCase().includes(term) ||
-        String(store.id).includes(term)
-      );
+      if (serverMatches.has(store.id)) return true;
+      return matchesSearch(term, store.name, String(store.id));
     });
   }, [stores, searchedStores, storeSearch, form.storeId, form.cityId]);
 

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import Select, { type MultiValue, type SingleValue } from "react-select";
 import CreatableSelect from "react-select/creatable";
 import { toast } from "sonner";
+import { matchesSearch } from "@/utils/arabicSearch";
 import {
   type ApiResponseItem,
   type Option,
@@ -45,6 +46,13 @@ export default function SelectPaginated({
   const assigningOrder = apiUrl?.[0] === "assignDrivers" &&
     searchFilters?.some(filter => filter.key === "orderIds");
   const pageSize = assigningOrder ? 50 : PAGE_SIZE;
+  // Store lists read the light picker endpoint: every store can come back,
+  // and its search matches any part of the name in any Arabic spelling.
+  const usesStorePicker = apiUrl?.length === 1 && apiUrl[0] === "stores";
+  const listUrl = (usesStorePicker ? ["storesPicker"] : apiUrl) as endpointType;
+  // Only the newest request may fill the list (a slow old search used to
+  // overwrite the results of what was typed after it).
+  const requestIdRef = useRef(0);
   const [apiOptions, setApiOptions] = useState<Option[]>([]);
   const [customOptions, setCustomOptions] = useState<Option[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -152,15 +160,16 @@ export default function SelectPaginated({
       if (!apiUrl || apiUrl.length === 0) return;
       if (!hasMore && !isNewSearch) return;
 
+      const requestId = ++requestIdRef.current;
       try {
         setIsLoading(true);
         const currentPage = isNewSearch ? 1 : page;
 
         let data = await fetchHelper({
-          endPoint: apiUrl,
+          endPoint: listUrl,
           revalidate: 120,
           isLocalized: true,
-          tags: apiUrl,
+          tags: listUrl,
           params: {
             ...searchParamsFilter?.reduce(
               (acc, curr) => ({ ...acc, [curr]: searchParams.get(curr) }),
@@ -174,6 +183,7 @@ export default function SelectPaginated({
             ...searchFilters?.reduce((acc, curr) => ({ ...acc, [curr.key]: curr.value }), {}),
           },
         });
+        if (requestId !== requestIdRef.current) return;
         if (assigningOrder && !data?.success) {
           throw new Error(data?.message || t("Failed to load eligible drivers"));
         }
@@ -210,19 +220,29 @@ export default function SelectPaginated({
           setPage(currentPage + 1);
         }
 
-        // More to load only when this page came back full.
-        setHasMore(newOptions.length >= pageSize);
+        // More to load while the server says there are more rows. Some lists
+        // cap the page size below what we asked, so a short page alone
+        // doesn't mean the end.
+        const total = Number((data as any)?.total);
+        setHasMore(
+          newOptions.length > 0 &&
+            (Number.isFinite(total) && total > 0
+              ? currentPage * Math.min(pageSize, newOptions.length) < total
+              : newOptions.length >= pageSize),
+        );
       } catch (error: unknown) {
+        if (requestId !== requestIdRef.current) return;
         toast.error(error instanceof Error ? error.message : String(error));
         if (isNewSearch) {
           setApiOptions([]);
         }
       } finally {
-        setIsLoading(false);
+        if (requestId === requestIdRef.current) setIsLoading(false);
       }
     },
     [
       apiUrl,
+      listUrl,
       assigningOrder,
       pageSize,
       t,
@@ -434,6 +454,13 @@ export default function SelectPaginated({
         }}
         isLoading={isLoading}
         onInputChange={inputValue => setSearchTerm(inputValue)}
+        // Typed text is matched by the server; on screen only fold Arabic
+        // spelling (أ/ا, ة/ه, ى/ي) so a server match is never hidden again.
+        filterOption={
+          usesStorePicker
+            ? null
+            : (option: { label: string; data?: Option }, input: string) => matchesSearch(input, option.label)
+        }
         menuPortalTarget={portalTarget}
         menuPosition={portalTarget ? "fixed" : "absolute"}
       />

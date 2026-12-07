@@ -21,6 +21,7 @@ import {
   TableRow
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { StorePicker } from "@/components/common/StorePicker";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { useLocale, useTranslations } from "@/lib/i18n";
 import { Link } from "@/lib/navigation";
@@ -417,13 +418,7 @@ function RewardsTab() {
     params: { limit: -1 },
     staleTime: 0
   });
-  const { data: storesRes } = useApiQuery({
-    queryKey: ["loyaltyStores"],
-    endPoint: ["stores"],
-    params: { limit: -1 }
-  });
   const rewards = extractList<LoyaltyReward>(data);
-  const stores = extractList<{ id: number; name: any }>(storesRes);
 
   const [form, setForm] = useState<RewardForm>(emptyRewardForm);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -662,24 +657,12 @@ function RewardsTab() {
                 </div>
                 <div className="grid gap-2">
                   <Label>{t("loyaltyStore")}</Label>
-                  <Select
+                  <StorePicker
                     value={form.storeId}
-                    onValueChange={value =>
-                      setForm(prev => ({ ...prev, storeId: value, serviceId: "", serviceName: "" }))
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder={t("loyaltyChooseStore")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {!isFreeProduct && <SelectItem value="all">{t("loyaltyAllStores")}</SelectItem>}
-                      {stores.map(store => (
-                        <SelectItem key={store.id} value={String(store.id)}>
-                          {localized(store.name, locale)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    onChange={value => setForm(prev => ({ ...prev, storeId: value, serviceId: "", serviceName: "" }))}
+                    allOption={!isFreeProduct ? { value: "all", label: t("loyaltyAllStores") } : undefined}
+                    placeholder={t("loyaltyChooseStore")}
+                  />
                 </div>
                 {isFreeProduct && (
                   <ProductPicker

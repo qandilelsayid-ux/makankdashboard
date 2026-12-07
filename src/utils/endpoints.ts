@@ -61,6 +61,7 @@ export const endpoints = {
   profile: "/api/users/me",
   users: "/api/users",
   stores: "/api/stores",
+  storesPicker: "/api/stores/picker",
   store: "/store",
   storePartner: "/partner",
   partnerSettlements: "/api/stores/partner-settlements",
