@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { MAP_TILE_ATTRIBUTION, mapTileUrl } from "@/utils/mapTiles";
 import {
   FeatureGroup,
   MapContainer,
@@ -227,9 +228,7 @@ export default function MapZoneInput({
 
   // Optional: switch tiles in dark mode (remove if you want OSM always)
   const tileUrl = useMemo(() => {
-    const light = "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
-    const dark = "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
-    return isDark ? dark : light;
+    return mapTileUrl(isDark);
   }, [isDark]);
 
   const scope = "map-zone-scope";
@@ -272,7 +271,7 @@ export default function MapZoneInput({
               }}
             />
 
-            <TileLayer url={tileUrl} />
+            <TileLayer url={tileUrl} {...({ attribution: MAP_TILE_ATTRIBUTION } as any)} />
 
             {/* ✅ The missing “location icon” */}
             {pickedLocation ? <Marker position={pickedLocation} /> : null}

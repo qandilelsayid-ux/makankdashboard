@@ -1,5 +1,6 @@
 "use strict";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { MAP_TILE_ATTRIBUTION, mapTileUrl } from "@/utils/mapTiles";
 import { FeatureGroup, MapContainer, Marker, TileLayer, useMap } from "react-leaflet";
 import { EditControl } from "react-leaflet-draw";
 
@@ -191,9 +192,7 @@ export default function MapPointerInput({
   };
 
   const tileUrl = useMemo(() => {
-    const light = "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
-    const dark = "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
-    return isDark ? dark : light;
+    return mapTileUrl(isDark);
   }, [isDark]);
 
   const scope = "map-pointer-scope";
@@ -236,7 +235,7 @@ export default function MapPointerInput({
                 setReady(true);
               }}
             />
-            <TileLayer url={tileUrl} />
+            <TileLayer url={tileUrl} {...({ attribution: MAP_TILE_ATTRIBUTION } as any)} />
 
             {pickedLocation && <Marker position={pickedLocation} />}
 

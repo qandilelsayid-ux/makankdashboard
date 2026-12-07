@@ -1,6 +1,7 @@
 import L from "leaflet";
 import { useEffect, useMemo, useState } from "react";
 import { MapContainer, TileLayer, useMap } from "react-leaflet";
+import { MAP_TILE_ATTRIBUTION, mapTileUrl } from "@/utils/mapTiles";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore – CSS side-effect import handled by Next.js bundler
@@ -85,13 +86,7 @@ export default function RouteMapView({
 }: RouteMapViewProps) {
     const isDark = useHtmlDarkClass();
 
-    const tileUrl = useMemo(
-        () =>
-            isDark
-                ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-                : "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-        [isDark]
-    );
+    const tileUrl = useMemo(() => mapTileUrl(isDark), [isDark]);
 
     const hasValidPickup = typeof pickup?.lat === "number" && typeof pickup?.lng === "number";
     const hasValidDelivery = typeof delivery?.lat === "number" && typeof delivery?.lng === "number";
@@ -133,7 +128,7 @@ export default function RouteMapView({
                     scrollWheelZoom: false,
                 } as any)}
             >
-                <TileLayer url={tileUrl} />
+                <TileLayer url={tileUrl} {...({ attribution: MAP_TILE_ATTRIBUTION } as any)} />
                 <Markers
                     pickup={pickup}
                     delivery={delivery}

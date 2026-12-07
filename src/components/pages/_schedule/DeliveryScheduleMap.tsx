@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { MAP_TILE_ATTRIBUTION, mapTileUrl } from "@/utils/mapTiles";
 import {
   Circle,
   MapContainer,
@@ -86,9 +87,7 @@ export default function DeliveryScheduleMap({
   }, [activeSchedule]);
 
   const tileUrl = useMemo(() => {
-    const light = "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
-    const dark = "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
-    return isDark ? dark : light;
+    return mapTileUrl(isDark);
   }, [isDark]);
 
   const scope = "delivery-schedule-map-scope";
@@ -107,7 +106,7 @@ export default function DeliveryScheduleMap({
         >
           <TileLayer 
             url={tileUrl}
-            {...({ attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' } as any)}
+            {...({ attribution: MAP_TILE_ATTRIBUTION } as any)}
           />
           
           {mapReady && (
