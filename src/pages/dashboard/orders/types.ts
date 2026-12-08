@@ -197,6 +197,7 @@ export interface ApiResponseOrderItemsItem {
   quantity: number;
   price: number;
   restaurantLineTotal?: number | null;
+  restaurantCounterLineTotal?: number | null;
   restaurantOriginalLineTotal?: number | null;
   isFree?: boolean;
   orderBundleId?: number | null;
@@ -243,6 +244,7 @@ export interface ApiResponse {
   totalPriceAfterDiscount: number;
   discountAmount: number;
   paidWithWallet: boolean;
+  isPartnerStore?: boolean;
   adminCommission: number;
   globalCommission?: number;
   storeCommission?: number;

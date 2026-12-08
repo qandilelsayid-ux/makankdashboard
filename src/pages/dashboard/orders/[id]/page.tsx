@@ -117,12 +117,20 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
     : null;
   const storeNetEarnings = recordedAmount(financials?.storeNetEarnings ?? financials?.payToStoreAmount);
   const netPlatformCommission = recordedAmount(data.adminCommission ?? invoice?.commission);
-  // Printed receipt: each line at the restaurant's own price (no commission).
+  // An older funded offer separates the amount paid at the counter from
+  // the restaurant's wallet credit. Print the amount actually paid.
+  const counterCollection = data.type === "DELIVERY" && data.paymentMethod === "CASH" &&
+      !data.isPartnerStore && !data.paidWithWallet && !data.transferType && !data.transferImage && menuDiscountSubsidy > 0
+    ? recordedAmount(financials?.payToStoreAmount)
+    : null;
   const restaurantLine = (item: ApiResponse["OrderItems"][number]) =>
-    recordedAmount(item.restaurantLineTotal) ?? item.price;
+    item.isFree ? 0 : (counterCollection != null ? recordedAmount(item.restaurantCounterLineTotal) : null)
+      ?? recordedAmount(item.restaurantLineTotal) ?? item.price;
   const receiptProductsTotal = Array.isArray(data?.OrderItems)
     ? data.OrderItems.reduce((sum: number, item: any) => sum + (item?.isFree ? 0 : restaurantLine(item)), 0)
     : 0;
+  const receiptTotal = counterCollection ?? receiptProductsTotal;
+  const receiptWalletCredit = Math.max(0, Math.round((receiptProductsTotal - receiptTotal) * 100) / 100);
   const receiptItemDiscount = Array.isArray(data?.OrderItems)
     ? data.OrderItems.reduce((sum: number, item: any) => {
         const original = Number(item?.restaurantOriginalLineTotal);
@@ -912,9 +920,15 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
               </div>
             </>
           )}
+          {receiptWalletCredit > 0 && (
+            <div className="flex justify-between">
+              <span>تسوية المحفظة:</span>
+              <span className="font-sans">- {formatMoneyVal(receiptWalletCredit)} ج.م</span>
+            </div>
+          )}
           <div className="flex justify-between border-t border-double border-black pt-2 font-black text-sm">
-            <span>إجمالي المنتجات:</span>
-            <span className="font-sans">{formatMoneyVal(receiptProductsTotal)} ج.م</span>
+            <span>{counterCollection != null ? "المبلغ عند الاستلام:" : "إجمالي المنتجات:"}</span>
+            <span className="font-sans">{formatMoneyVal(receiptTotal)} ج.م</span>
           </div>
         </div>
 
