@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiClient } from "@/lib/axios";
+import { useIsCityAdmin } from "@/hooks/useIsMainAdmin";
 import { useLocale } from "@/lib/i18n";
 import { Link } from "@/lib/navigation";
 import { toast } from "sonner";
@@ -53,6 +54,8 @@ export default function CouponsHub({
   const locale = useLocale();
   const ar = locale === "ar";
   const [tab, setTab] = useState<"coupons" | "batches">("coupons");
+  // Printed-code batches are the main admin's; a city admin sees his city's coupons.
+  const isCityAdmin = useIsCityAdmin();
   const [filter, setFilter] = useState<Filter>("ALL");
   const [hiddenOnly, setHiddenOnly] = useState(false);
   const [search, setSearch] = useState("");
@@ -80,6 +83,7 @@ export default function CouponsHub({
 
   const batches = useQuery({
     queryKey: ["couponBatches"],
+    enabled: !isCityAdmin,
     queryFn: async () => {
       const res = await apiClient.get("/api/coupons/batches");
       return (res?.data?.data ?? []) as any[];
@@ -160,9 +164,11 @@ export default function CouponsHub({
         </div>
         {canCreate && (
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => setBatchOpen(true)}>
-              <Printer className="me-2 h-4 w-4" /> {ar ? "أكواد مطبوعة" : "Printed codes"}
-            </Button>
+            {!isCityAdmin && (
+              <Button variant="outline" onClick={() => setBatchOpen(true)}>
+                <Printer className="me-2 h-4 w-4" /> {ar ? "أكواد مطبوعة" : "Printed codes"}
+              </Button>
+            )}
             <Button asChild>
               <Link href="/coupons/create">
                 <Plus className="me-2 h-4 w-4" /> {ar ? "كوبون جديد" : "New coupon"}
@@ -175,10 +181,12 @@ export default function CouponsHub({
       <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
         <TabsList>
           <TabsTrigger value="coupons">{ar ? "الكوبونات" : "Coupons"}</TabsTrigger>
-          <TabsTrigger value="batches">
-            {ar ? "الأكواد المطبوعة" : "Printed codes"}
-            {batches.data?.length ? <span className="ms-1.5 rounded-full bg-muted px-1.5 text-[10px]">{batches.data.length}</span> : null}
-          </TabsTrigger>
+          {!isCityAdmin && (
+            <TabsTrigger value="batches">
+              {ar ? "الأكواد المطبوعة" : "Printed codes"}
+              {batches.data?.length ? <span className="ms-1.5 rounded-full bg-muted px-1.5 text-[10px]">{batches.data.length}</span> : null}
+            </TabsTrigger>
+          )}
         </TabsList>
 
         {/* Coupons */}
