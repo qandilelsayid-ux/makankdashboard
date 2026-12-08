@@ -19,7 +19,7 @@ import CitySelector from "@/components/shared/CitySelector";
 import { Navigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import getPermissions from "@/api/permissions";
-import { useIsMainAdmin } from "@/hooks/useIsMainAdmin";
+import { useIsCityAdmin, useIsMainAdmin } from "@/hooks/useIsMainAdmin";
 import { links } from "@/components/layouts/sidebar/sidebar-data";
 
 function formatMoney(value: number | string | null | undefined, locale: string) {
@@ -30,8 +30,10 @@ function formatMoney(value: number | string | null | undefined, locale: string) 
 }
 
 /**
- * The overview shows money (order totals, commissions). Staff without the
- * statistics permission are sent to the first page their roles open instead.
+ * The home page. Staff who handle orders see it too (their city's orders for
+ * a city admin — the API scopes them), without the platform's money:
+ * commissions and taxes need the statistics permission (the main admin).
+ * Staff with neither go to the first page their roles open.
  */
 export default function DashboardPage() {
   const locale = useLocale();
@@ -42,16 +44,19 @@ export default function DashboardPage() {
     staleTime: 60_000,
     retry: false
   });
-  if (isMainAdmin) return <DashboardOverview />;
+  if (isMainAdmin) return <DashboardOverview showMoney />;
   if (isLoading) return null;
-  if ((permissions as any)?.statistics?.get) return <DashboardOverview />;
+  const p: any = permissions ?? {};
+  if (p.statistics?.get) return <DashboardOverview showMoney />;
+  if (p.orders?.get || p.Orders?.get) return <DashboardOverview showMoney={false} />;
   const first: any = links({ permissions: (permissions ?? {}) as any })[0];
   const url = first?.items?.[0]?.url ?? first?.url;
   if (url && url !== "/dashboard") return <Navigate to={`/${locale}${url}`} replace />;
   return null;
 }
 
-function DashboardOverview() {
+function DashboardOverview({ showMoney }: { showMoney: boolean }) {
+  const isCityAdmin = useIsCityAdmin();
   const t = useTranslations();
   const locale = useLocale();
   const [searchParams] = useSearchParams();
@@ -64,7 +69,8 @@ function DashboardOverview() {
   const { data: statsResponse } = useApiQuery({
     queryKey: ["statistics", cityParam],
     endPoint: ["statistics"],
-    params: cityParam
+    params: cityParam,
+    enabled: showMoney
   });
 
   const { data: ordersResponse } = useApiQuery({
@@ -88,11 +94,13 @@ function DashboardOverview() {
   // Data mapping for Overview
   const stats = (statsResponse?.data ?? {}) as any;
   const rawOrders = (ordersResponse?.data?.data ?? ordersResponse?.data ?? []) as any[];
-  const todayStr = new Date().toISOString().split("T")[0];
+  // Today = the Cairo day (after midnight UTC is still on the previous day).
+  const cairoDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(d);
+  const todayStr = cairoDay(new Date());
   const orders = rawOrders.filter(order => {
     const orderDateStr = order.createdAt || order.date;
     if (!orderDateStr) return true;
-    return new Date(orderDateStr).toISOString().split("T")[0] === todayStr;
+    return cairoDay(new Date(orderDateStr)) === todayStr;
   });
   const totalCustomers = stats.totalCustomers ?? 0;
   const totalDelivery = deliveryResponse?.total ?? deliveryResponse?.data?.length ?? deliveryResponse?.data?.data?.length ?? stats.totalDelivery ?? 0;
@@ -111,13 +119,15 @@ function DashboardOverview() {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <CitySelector />
+          {/* A city admin only ever sees his own city. */}
+          {!isCityAdmin && <CitySelector />}
         </div>
       </div>
 
       {/* OVERVIEW CONTENT */}
       <div className="space-y-8">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className={`grid grid-cols-1 gap-6 ${showMoney ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
+          {showMoney && (
           <Link to={`/${locale}/customers`} className="block transition-transform hover:scale-[1.02]">
             <Card className="border-border/60 shadow-sm bg-sky-50 dark:bg-sky-950/20 hover:border-sky-300">
               <CardContent className="p-6 flex items-center justify-between">
@@ -131,6 +141,7 @@ function DashboardOverview() {
               </CardContent>
             </Card>
           </Link>
+          )}
 
           <Link to={`/${locale}/delivery`} className="block transition-transform hover:scale-[1.02]">
             <Card className="border-border/60 shadow-sm bg-purple-50 dark:bg-purple-950/20 hover:border-purple-300">
@@ -168,12 +179,21 @@ function DashboardOverview() {
               <Receipt className="h-5 w-5 text-primary" />
               <span>{t("Recent Orders") || "طلبات اليوم (Today Orders)"}</span>
             </CardTitle>
-            <Link
-              to={`/${locale}/analytics`}
-              className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
-            >
-              عرض تحليلات النشاط الكاملة ←
-            </Link>
+            {showMoney ? (
+              <Link
+                to={`/${locale}/analytics`}
+                className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
+              >
+                عرض تحليلات النشاط الكاملة ←
+              </Link>
+            ) : (
+              <Link
+                to={`/${locale}/orders`}
+                className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
+              >
+                {locale === "ar" ? "كل الطلبات ←" : "All orders →"}
+              </Link>
+            )}
           </CardHeader>
           <CardContent className="p-0 overflow-x-auto">
             <Table>
@@ -183,9 +203,13 @@ function DashboardOverview() {
                   <TableHead className="text-center">{t("Delivery Name") || "اسم المندوب"}</TableHead>
                   <TableHead className="text-center">{t("Total Amount") || "إجمالي المبالغ"}</TableHead>
                   <TableHead className="text-center">{t("Product Price") || "سعر المنتج"}</TableHead>
-                  <TableHead className="text-center">{t("Store Commission") || "عمولة المتجر"}</TableHead>
-                  <TableHead className="text-center">{t("General Commission") || "العمولة العامة"}</TableHead>
-                  <TableHead className="text-center">{t("Taxes") || "الضرائب"}</TableHead>
+                  {showMoney && (
+                    <>
+                      <TableHead className="text-center">{t("Store Commission") || "عمولة المتجر"}</TableHead>
+                      <TableHead className="text-center">{t("General Commission") || "العمولة العامة"}</TableHead>
+                      <TableHead className="text-center">{t("Taxes") || "الضرائب"}</TableHead>
+                    </>
+                  )}
                   <TableHead className="text-center">{t("Fixed Delivery Price") || "سعر التوصيل الثابت (اختياري)"}</TableHead>
                   <TableHead className="text-center">{t("Details") || "التفاصيل"}</TableHead>
                 </TableRow>
@@ -193,7 +217,7 @@ function DashboardOverview() {
               <TableBody>
                 {orders.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={9} className="py-10 text-center text-muted-foreground">
+                    <TableCell colSpan={showMoney ? 9 : 6} className="py-10 text-center text-muted-foreground">
                       {t("No Data Available")}
                     </TableCell>
                   </TableRow>
@@ -245,15 +269,19 @@ function DashboardOverview() {
                         <TableCell className="text-center text-muted-foreground">
                           {formatMoney(productPrice, locale)}
                         </TableCell>
-                        <TableCell className="text-center text-muted-foreground">
-                          {formatMoney(storeCommission, locale)}
-                        </TableCell>
-                        <TableCell className="text-center text-muted-foreground">
-                          {formatMoney(globalCommission, locale)}
-                        </TableCell>
-                        <TableCell className="text-center text-muted-foreground">
-                          {formatMoney(tax, locale)}
-                        </TableCell>
+                        {showMoney && (
+                          <>
+                            <TableCell className="text-center text-muted-foreground">
+                              {formatMoney(storeCommission, locale)}
+                            </TableCell>
+                            <TableCell className="text-center text-muted-foreground">
+                              {formatMoney(globalCommission, locale)}
+                            </TableCell>
+                            <TableCell className="text-center text-muted-foreground">
+                              {formatMoney(tax, locale)}
+                            </TableCell>
+                          </>
+                        )}
                         <TableCell className="text-center text-muted-foreground">
                           {formatMoney(deliveryPrice, locale)}
                         </TableCell>

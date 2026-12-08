@@ -25,7 +25,8 @@ export const links = ({
   return (
     [
 
-      permissions?.statistics?.get && {
+      // Home: staff who handle orders see it too (without the money columns).
+      (permissions?.statistics?.get || permissions?.orders?.get || permissions?.Orders?.get) && {
         title: "Dashboard",
         url: "/dashboard"
       },
