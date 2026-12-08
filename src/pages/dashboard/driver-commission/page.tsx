@@ -1,253 +1,281 @@
 "use client";
 
-import { useMemo, useState } from "react";
 import CustomHeader from "@/components/layouts/header/CustomHeader";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DriverCommissionDays } from "@/components/pages/_driverCommission/DriverCommissionDays";
+import { defaultPeriod, Period, PeriodPicker } from "@/components/pages/_driverCommission/PeriodPicker";
+import {
+  dayLabel,
+  DriverCommissionReport,
+  DriverCommissionRow,
+  exportCommissionExcel,
+  money,
+  orderStatusLabel,
+  printCommissionReport
+} from "@/components/pages/_driverCommission/commission-utils";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ArrowRight, Loader2, Search } from "lucide-react";
-import { useLocale, useTranslations } from "@/lib/i18n";
 import { useApiQuery } from "@/hooks/useApiQuery";
+import { useLocale } from "@/lib/i18n";
+import { Link, useRouter, useSearchParams } from "@/lib/navigation";
+import { matchesSearch } from "@/utils/arabicSearch";
+import { ArrowRight, ExternalLink, FileSpreadsheet, Loader2, Printer, Search, Trophy } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 
-interface DriverRow {
-  deliveryId: number;
-  name: string;
-  phone: string | null;
-  ordersCount: number;
-  commission: number;
-  serviceFee: number;
-  cashOrdersCount: number;
-  cashCommission: number;
-  currentUnsettled: number;
-  lastOrderAt: string | null;
-}
-
-interface OrderRow {
-  id: number;
-  deliveredAt: string;
-  store: { id: number; name: any } | null;
-  total: number;
-  commission: number;
-  storeCommission: number;
-  globalCommission: number;
-  serviceFee: number;
-  isCash: boolean;
-  isPartnerStore: boolean;
-}
-
-interface Report {
-  totals: { ordersCount: number; commission: number; serviceFee: number; cashCommission: number };
-  drivers: DriverRow[];
-  orders?: OrderRow[];
-}
-
-const today = () => new Date().toISOString().slice(0, 10);
-const firstOfMonth = () => {
-  const d = new Date();
-  return new Date(d.getFullYear(), d.getMonth(), 1, 12).toISOString().slice(0, 10);
-};
-
-// Platform commission per driver for a period, and every order of one driver.
+// "تقرير عمولات المناديب": platform commission per driver for any day or
+// period, ranked, with every driver's days and orders one click away.
 export default function DriverCommissionPage() {
-  const t = useTranslations();
   const locale = useLocale();
-  const [fromDate, setFromDate] = useState(firstOfMonth());
-  const [toDate, setToDate] = useState(today());
+  const isAr = locale === "ar";
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const driverParam = Number(searchParams.get("driver")) || 0;
+
+  const [period, setPeriod] = useState<Period>(() => defaultPeriod("today"));
   const [search, setSearch] = useState("");
-  const [driver, setDriver] = useState<DriverRow | null>(null);
+  const [term, setTerm] = useState("");
+  useEffect(() => {
+    const id = setTimeout(() => setTerm(search.trim()), 300);
+    return () => clearTimeout(id);
+  }, [search]);
 
-  const money = (n: number) =>
-    `${(Number(n) || 0).toLocaleString(locale === "ar" ? "ar-EG" : "en-US", { maximumFractionDigits: 2 })} ${
-      locale === "ar" ? "ج.م" : "EGP"
-    }`;
-  const date = (v: string | null) =>
-    v
-      ? new Date(v).toLocaleString(locale === "ar" ? "ar-EG" : "en-GB", {
-          timeZone: "Africa/Cairo",
-          dateStyle: "medium",
-          timeStyle: "short"
-        })
-      : "—";
-  const text = (v: any) => (typeof v === "string" ? v : v?.[locale] ?? v?.ar ?? v?.en ?? "");
-
-  const params = { fromDate, toDate, ...(driver ? { deliveryId: driver.deliveryId } : {}) };
+  const params = { fromDate: period.fromDate, toDate: period.toDate };
   const { data, isFetching } = useApiQuery({
     queryKey: ["driverCommissionReport", params],
     endPoint: ["driverCommissionReport"],
     params,
     staleTime: 15_000
   });
-  const report: Report | null = (data as any)?.success === false ? null : ((data as any)?.data ?? null);
+  const report: DriverCommissionReport | null = (data as any)?.success === false ? null : ((data as any)?.data ?? null);
+
+  // A number typed in the search box is also looked up as an order number.
+  const orderId = /^\d{3,}$/.test(term) ? Number(term) : 0;
+  const { data: orderData, isFetching: orderLoading } = useApiQuery({
+    queryKey: ["driverCommissionOrder", orderId],
+    endPoint: ["driverCommissionReport"],
+    params: { orderId },
+    enabled: orderId > 0
+  });
+  const foundOrder = orderId ? ((orderData as any)?.data as DriverCommissionReport | undefined)?.orders?.[0] : undefined;
+  const foundDriver = orderId ? ((orderData as any)?.data as DriverCommissionReport | undefined)?.drivers?.[0] : undefined;
 
   const drivers = useMemo(() => {
     const list = report?.drivers ?? [];
-    const term = search.trim().toLowerCase();
     if (!term) return list;
-    return list.filter(d => d.name?.toLowerCase().includes(term) || (d.phone ?? "").includes(term));
-  }, [report, search]);
+    return list.filter(d => matchesSearch(term, d.name, d.phone ?? "", String(d.deliveryId)));
+  }, [report, term]);
+  const maxCommission = Math.max(1, ...(report?.drivers ?? []).map(d => d.commission));
 
-  const totals = driver ? report?.drivers?.[0] : report?.totals;
+  const selected: DriverCommissionRow | undefined =
+    driverParam > 0 ? report?.drivers.find(d => d.deliveryId === driverParam) ?? (foundDriver?.deliveryId === driverParam ? foundDriver : undefined) : undefined;
+  const openDriver = (id: number) => router.push(`/driver-commission?driver=${id}`);
+  const closeDriver = () => router.push("/driver-commission");
+
+  const m = (n: number) => money(n, isAr);
+  const t = report?.totals;
+  const cards: [string, string, string?][] = [
+    [isAr ? "إجمالي عمولات المناديب" : "Total commission", m(t?.commission ?? 0), "text-primary"],
+    [isAr ? "أوردرات بعمولة / بدون" : "With / without commission", `${t?.withCommissionCount ?? 0} / ${t?.withoutCommissionCount ?? 0}`],
+    [isAr ? "المطلوب من المناديب في الفترة" : "Due from drivers (period)", m(t?.due ?? 0)],
+    [isAr ? "اتحصّل" : "Collected", m(t?.collected ?? 0), "text-emerald-600 dark:text-emerald-400"],
+    [isAr ? "الباقي في الفترة" : "Remaining (period)", m(t?.remaining ?? 0), "text-amber-700 dark:text-amber-300"],
+    [isAr ? "مناديب اشتغلوا / ملغي" : "Drivers / cancelled", `${t?.driversCount ?? 0} / ${t?.cancelledCount ?? 0}`]
+  ];
 
   return (
     <>
       <CustomHeader />
       <Card className="mb-4">
-        <CardHeader>
-          <CardTitle>{t("driverCommissionReport")}</CardTitle>
-          <CardDescription>{t("driverCommissionReportHint")}</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap items-end gap-3">
-          <label className="space-y-1 text-sm">
-            <span className="text-muted-foreground">{t("dcr_from")}</span>
-            <Input type="date" value={fromDate} max={toDate} onChange={e => setFromDate(e.target.value)} />
-          </label>
-          <label className="space-y-1 text-sm">
-            <span className="text-muted-foreground">{t("dcr_to")}</span>
-            <Input type="date" value={toDate} min={fromDate} onChange={e => setToDate(e.target.value)} />
-          </label>
-          {!driver && (
-            <div className="relative min-w-[220px] flex-1">
-              <Search className="absolute start-2 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                className="ps-8"
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                placeholder={locale === "ar" ? "اسم المندوب أو رقمه..." : "Driver name or phone..."}
-              />
-            </div>
-          )}
-          {driver && (
-            <Button variant="outline" className="gap-1.5" onClick={() => setDriver(null)}>
-              <ArrowRight className="h-4 w-4 ltr:rotate-180" />
-              {t("dcr_back")}
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1.5">
+            <CardTitle>{isAr ? "تقرير عمولات المناديب" : "Driver commission report"}</CardTitle>
+            <CardDescription>
+              {isAr
+                ? "كل مندوب اشتغل كام أوردر، منهم كام بعمولة، وعمولته كام، في أي يوم أو فترة. العمولة بتتحسب على الأوردرات المكتملة بس ومرة واحدة لكل أوردر."
+                : "Orders and platform commission per driver for any day or period. Completed orders only, once per order."}
+            </CardDescription>
+          </div>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="gap-1.5"
+              disabled={!report || !!selected}
+              onClick={() => report && exportCommissionExcel(report, isAr)}
+            >
+              <FileSpreadsheet className="h-4 w-4" />
+              Excel
             </Button>
-          )}
-          {isFetching && <Loader2 className="mb-2 h-5 w-5 animate-spin text-muted-foreground" />}
+            <Button
+              size="sm"
+              variant="outline"
+              className="gap-1.5"
+              disabled={!report || !!selected}
+              onClick={() => report && printCommissionReport(report, isAr)}
+            >
+              <Printer className="h-4 w-4" />
+              {isAr ? "طباعة" : "Print"}
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <PeriodPicker value={period} onChange={setPeriod} />
+          <div className="text-xs text-muted-foreground">
+            {period.fromDate === period.toDate
+              ? dayLabel(period.fromDate, isAr)
+              : `${dayLabel(period.fromDate, isAr)} ← ${dayLabel(period.toDate, isAr)}`}
+          </div>
         </CardContent>
       </Card>
 
-      {totals && (
-        <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-          {[
-            [t("dcr_orders"), String(totals.ordersCount ?? 0)],
-            [t("dcr_commission"), money(totals.commission)],
-            [t("dcr_serviceFee"), money(totals.serviceFee)],
-            [t("dcr_cashCommission"), money(totals.cashCommission)]
-          ].map(([label, value]) => (
-            <Card key={label}>
-              <CardContent className="p-4">
-                <p className="text-xs text-muted-foreground">{label}</p>
-                <p className="mt-1 text-lg font-bold">{value}</p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
-
-      {!driver ? (
+      {driverParam > 0 ? (
         <Card>
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("dcr_driver")}</TableHead>
-                  <TableHead className="text-center">{t("dcr_orders")}</TableHead>
-                  <TableHead className="text-center">{t("dcr_commission")}</TableHead>
-                  <TableHead className="text-center">{t("dcr_serviceFee")}</TableHead>
-                  <TableHead className="text-center">{t("dcr_cashCommission")}</TableHead>
-                  <TableHead className="text-center">{t("dcr_currentUnsettled")}</TableHead>
-                  <TableHead className="text-center">{t("dcr_lastOrder")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {drivers.map(d => (
-                  <TableRow key={d.deliveryId} className="cursor-pointer hover:bg-muted/50" onClick={() => setDriver(d)}>
-                    <TableCell>
-                      <p className="font-medium text-primary underline-offset-2 hover:underline">{d.name}</p>
-                      {d.phone && <p className="text-xs text-muted-foreground" dir="ltr">{d.phone}</p>}
-                    </TableCell>
-                    <TableCell className="text-center">{d.ordersCount}</TableCell>
-                    <TableCell className="text-center font-semibold">{money(d.commission)}</TableCell>
-                    <TableCell className="text-center">{money(d.serviceFee)}</TableCell>
-                    <TableCell className="text-center">{money(d.cashCommission)}</TableCell>
-                    <TableCell className="text-center">{money(d.currentUnsettled)}</TableCell>
-                    <TableCell className="text-center text-xs">{date(d.lastOrderAt)}</TableCell>
-                  </TableRow>
-                ))}
-                {!isFetching && drivers.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
-                      {t("dcr_noData")}
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="outline" className="gap-1.5" onClick={closeDriver}>
+                <ArrowRight className="h-4 w-4 ltr:rotate-180" />
+                {isAr ? "كل المناديب" : "All drivers"}
+              </Button>
+              <CardTitle className="text-lg">{selected?.name ?? `#${driverParam}`}</CardTitle>
+              {selected?.phone && <span className="text-sm text-muted-foreground" dir="ltr">{selected.phone}</span>}
+            </div>
+            <Link href={`/delivery/${driverParam}`} className="inline-flex items-center gap-1 text-sm text-primary">
+              {isAr ? "صفحة المندوب" : "Driver page"}
+              <ExternalLink className="h-4 w-4" />
+            </Link>
+          </CardHeader>
+          <CardContent>
+            <DriverCommissionDays deliveryId={driverParam} driverName={selected?.name} period={period} />
           </CardContent>
         </Card>
       ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex flex-wrap items-baseline gap-2 text-base">
-              <span>{driver.name}</span>
-              {driver.phone && (
-                <span className="text-sm font-normal text-muted-foreground" dir="ltr">
-                  {driver.phone}
-                </span>
+        <>
+          <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+            {cards.map(([label, value, tone]) => (
+              <div key={label} className="rounded-lg border bg-card p-3">
+                <div className="text-xs text-muted-foreground">{label}</div>
+                <div className={`text-xl font-semibold ${tone ?? ""}`}>{isFetching && !report ? "…" : value}</div>
+              </div>
+            ))}
+          </div>
+
+          <Card>
+            <CardContent className="space-y-3 p-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="relative min-w-[240px] flex-1">
+                  <Search className="absolute start-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    className="ps-8"
+                    value={search}
+                    onChange={e => setSearch(e.target.value)}
+                    placeholder={isAr ? "اسم المندوب أو موبايله أو رقم أوردر..." : "Driver name, phone or order number..."}
+                  />
+                </div>
+                {isFetching && <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />}
+              </div>
+
+              {orderId > 0 && (
+                <div className="rounded-md border border-primary/40 bg-primary/5 p-3 text-sm">
+                  {orderLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : foundOrder ? (
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                      <span className="font-semibold">{isAr ? `الأوردر #${foundOrder.id}` : `Order #${foundOrder.id}`}</span>
+                      <span>{dayLabel(foundOrder.day, isAr)}</span>
+                      <span>{isAr ? "المندوب:" : "Driver:"} {foundDriver?.name}</span>
+                      <span>{isAr ? "العمولة:" : "Commission:"} {m(foundOrder.commission)}</span>
+                      <Badge variant="outline">{orderStatusLabel(foundOrder.status, isAr)}</Badge>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setPeriod({ key: "custom", fromDate: foundOrder.day, toDate: foundOrder.day });
+                          openDriver(foundOrder.deliveryId);
+                        }}
+                      >
+                        {isAr ? "افتح يوم المندوب ده" : "Open that driver's day"}
+                      </Button>
+                    </div>
+                  ) : (
+                    <span className="text-muted-foreground">{isAr ? "مفيش أوردر بالرقم ده عليه مندوب." : "No order with a driver has that number."}</span>
+                  )}
+                </div>
               )}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("dcr_order")}</TableHead>
-                  <TableHead>{t("dcr_date")}</TableHead>
-                  <TableHead>{t("dcr_store")}</TableHead>
-                  <TableHead className="text-center">{t("dcr_orderTotal")}</TableHead>
-                  <TableHead className="text-center">{t("dcr_storeCommission")}</TableHead>
-                  <TableHead className="text-center">{t("dcr_globalCommission")}</TableHead>
-                  <TableHead className="text-center">{t("dcr_commission")}</TableHead>
-                  <TableHead className="text-center">{t("dcr_serviceFee")}</TableHead>
-                  <TableHead className="text-center">{t("dcr_payment")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {(report?.orders ?? []).map(o => (
-                  <TableRow key={o.id}>
-                    <TableCell className="font-medium">#{o.id}</TableCell>
-                    <TableCell className="text-xs">{date(o.deliveredAt)}</TableCell>
-                    <TableCell>
-                      {text(o.store?.name) || "—"}
-                      {o.isPartnerStore && (
-                        <Badge variant="outline" className="ms-1 text-[10px]">
-                          {t("dcr_partner")}
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-center">{money(o.total)}</TableCell>
-                    <TableCell className="text-center">{money(o.storeCommission)}</TableCell>
-                    <TableCell className="text-center">{money(o.globalCommission)}</TableCell>
-                    <TableCell className="text-center font-semibold">{money(o.commission)}</TableCell>
-                    <TableCell className="text-center">{money(o.serviceFee)}</TableCell>
-                    <TableCell className="text-center">
-                      <Badge variant={o.isCash ? "default" : "secondary"}>{o.isCash ? t("dcr_cash") : t("dcr_online")}</Badge>
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {!isFetching && (report?.orders ?? []).length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={9} className="py-8 text-center text-muted-foreground">
-                      {t("dcr_noData")}
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+
+              <div className="overflow-auto rounded-md border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-12 text-start">#</TableHead>
+                      <TableHead className="text-start">{isAr ? "المندوب" : "Driver"}</TableHead>
+                      <TableHead className="text-start">{isAr ? "الأوردرات" : "Orders"}</TableHead>
+                      <TableHead className="text-start">{isAr ? "بعمولة / بدون" : "With / without"}</TableHead>
+                      <TableHead className="text-start">{isAr ? "ملغي" : "Cancelled"}</TableHead>
+                      <TableHead className="text-start">{isAr ? "قيمة الأوردرات" : "Orders value"}</TableHead>
+                      <TableHead className="min-w-[200px] text-start">{isAr ? "العمولة" : "Commission"}</TableHead>
+                      <TableHead className="text-start">{isAr ? "المطلوب منه" : "Due"}</TableHead>
+                      <TableHead className="text-start">{isAr ? "اتحصّل / الباقي" : "Collected / remaining"}</TableHead>
+                      <TableHead className="text-start">{isAr ? "الباقي عليه لحد النهارده" : "Outstanding now"}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {drivers.map(d => (
+                      <TableRow key={d.deliveryId} className="cursor-pointer" onClick={() => openDriver(d.deliveryId)}>
+                        <TableCell>
+                          {d.rank <= 3 ? (
+                            <Trophy className={`h-4 w-4 ${d.rank === 1 ? "text-amber-500" : d.rank === 2 ? "text-slate-400" : "text-orange-700"}`} />
+                          ) : (
+                            <span className="text-muted-foreground">{d.rank}</span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <div className="font-medium text-primary">{d.name}</div>
+                          {d.phone && <div className="text-xs text-muted-foreground" dir="ltr">{d.phone}</div>}
+                        </TableCell>
+                        <TableCell>{d.ordersCount}</TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          <span className="font-medium">{d.withCommissionCount}</span>
+                          <span className="text-muted-foreground"> / {d.withoutCommissionCount}</span>
+                        </TableCell>
+                        <TableCell>{d.cancelledCount || "—"}</TableCell>
+                        <TableCell className="whitespace-nowrap">{m(d.ordersValue)}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <span className="w-24 whitespace-nowrap font-semibold">{m(d.commission)}</span>
+                            <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                              <div className="h-full rounded-full bg-primary" style={{ width: `${(d.commission / maxCommission) * 100}%` }} />
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap">{m(d.due)}</TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          <span className="text-emerald-600 dark:text-emerald-400">{m(d.collected)}</span>
+                          <span className="text-muted-foreground"> / </span>
+                          <span className="text-amber-700 dark:text-amber-300">{m(d.remaining)}</span>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap font-semibold text-red-600 dark:text-red-400">{m(d.outstanding)}</TableCell>
+                      </TableRow>
+                    ))}
+                    {!isFetching && drivers.length === 0 && !foundOrder && (
+                      <TableRow>
+                        <TableCell colSpan={10} className="py-8 text-center text-muted-foreground">
+                          {isAr ? "مفيش مناديب اشتغلوا في الفترة دي." : "No drivers worked in this period."}
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {isAr
+                  ? `"الباقي عليه لحد النهارده" = كل الأيام اللي لسه ماتحصّلتش من ${report?.trackFrom ?? "1 ديسمبر"} لحد النهارده، مش الفترة المختارة بس. دوس على أي مندوب تشوف حسابه يوم بيوم وتسجّل التحصيل.`
+                  : "\"Outstanding now\" = every day not yet collected since tracking started, whatever the period."}
+              </p>
+            </CardContent>
+          </Card>
+        </>
       )}
     </>
   );

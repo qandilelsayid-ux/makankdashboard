@@ -3629,7 +3629,7 @@
   "pauseAllCommissionConfirm": "العمولة هتتوقف لكل المتاجر، والأبلكيشن هيعرض أسعار المتاجر الأصلية لحد ما ترجّعها. قيم العمولة نفسها مش هتتمسح.",
   "commissionPaused": "تم إيقاف العمولة",
   "commissionResumed": "العمولة رجعت",
-  "driverCommissionReport": "عمولة المناديب",
+  "driverCommissionReport": "تقرير عمولات المناديب",
   "driverCommissionReportHint": "العمولة اللي دخلت للمنصة من كل أوردر اتسلّم، مقسّمة على المناديب. اضغط على مندوب تشوف أوردراته.",
   "dcr_driver": "المندوب",
   "dcr_orders": "الأوردرات",

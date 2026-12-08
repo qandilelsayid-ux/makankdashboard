@@ -172,6 +172,8 @@ export const endpoints = {
   storePricingClear: "/clear",
   pricingOverview: "/api/stores/pricing/overview",
   driverCommissionReport: "/api/statistics/driver-commission",
+  driverCommissionCollect: "/api/statistics/driver-commission/collect",
+  driverCommissionUncollect: "/api/statistics/driver-commission/uncollect",
   orderItems: "/items",
   onlineDelivery: "/api/orders",
   onlineDeliverySellerProfile: "/api/orders/online-delivery/seller-profile",

@@ -5,6 +5,7 @@ import DeliveryProfileHeader from "@/components/pages/_delivery/DeliveryProfileH
 import DeliveryScheduleSection from "@/components/pages/_delivery/DeliveryScheduleSection";
 import DeliveryDateFilterToolbar from "@/components/pages/_delivery/DeliveryDateFilterToolbar";
 import DriverOrdersTable from "@/components/pages/_delivery/DriverOrdersTable";
+import { DriverCommissionSection } from "@/components/pages/_driverCommission/DriverCommissionSection";
 import ResetWalletAction from "@/components/pages/_delivery/ResetWalletAction";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -158,6 +159,8 @@ const page = async ({ params, searchParams }: { params: Params; searchParams: Se
       <CustomHeader />
       <div className="container mx-auto max-w-6xl space-y-6 py-8">
         <DeliveryProfileHeader data={dashboard.profile as any} />
+
+        <DriverCommissionSection deliveryId={Number(deliveryId)} />
 
         <Card className="border-border/60 bg-card/80">
           <CardHeader>

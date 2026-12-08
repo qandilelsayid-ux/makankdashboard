@@ -162,6 +162,10 @@ export const links = ({
             title: "delivery",
             url: "/delivery"
           },
+          (permissions?.delivery?.get || permissions?.accounting?.get || permissions?.withdraw?.get) && {
+            title: "driverCommissionReport",
+            url: "/driver-commission"
+          },
           (permissions?.["driver-points"]?.get || permissions?.["Driver Points & Levels"]?.get) && {
             title: "driverPoints",
             url: "/driver-points"

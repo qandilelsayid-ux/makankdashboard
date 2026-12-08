@@ -14,7 +14,7 @@ import {
   DialogTrigger
 } from "@/components/ui/dialog";
 import { Link } from "@/lib/navigation";
-import { IdCard, Mail, MapPin, PackageCheck, PackageX, Phone, Trash2, UserRound, View } from "lucide-react";
+import { Coins, IdCard, Mail, MapPin, PackageCheck, PackageX, Phone, Trash2, UserRound, View } from "lucide-react";
 import { useLocale, useTranslations } from "@/lib/i18n";
 import { usePathname, useRouter } from "@/lib/navigation";
 import { getEnv } from "@/lib/env";
@@ -301,6 +301,12 @@ export default function DeliveryCardsView({ deliveries }: { deliveries: Delivery
                     </Link>
                   </Button>
                   <DeleteDeliveryButton id={String(delivery.id)} />
+                  <Button asChild variant="outline" className="col-span-2 w-full gap-1.5 text-primary">
+                    <Link href={`/driver-commission?driver=${delivery.id}`}>
+                      <Coins className="h-4 w-4" />
+                      {locale === "ar" ? "عمولاته يوم بيوم" : "Commission day by day"}
+                    </Link>
+                  </Button>
                 </div>
               </div>
             </CardContent>
