@@ -65,11 +65,12 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
   const isAdmin = userProfile?.roleKey === "Admin" || userProfile?.Role?.roleKey === "Admin" || userProfile?.Role?.key === "Admin";
   const isSuperAdmin = isAdmin && (userProfile?.Role?.default === true || userProfile?.default === true);
   const customDeliveryStations = (data as any)?.Stations ?? (data as any)?.stations ?? [];
-  // Admin can change a product's price or remove it until the order is delivered
-  // (restaurant orders only — Mart / Kiosk have their own replacement screen).
+  // The main admin only can change a product's price or remove it until the
+  // order is delivered (restaurant orders only — Mart / Kiosk have their own
+  // replacement screen). Custom dashboard roles never edit an invoice.
   const orderStore = (data as any)?.Branch?.Store;
   const canEditItems =
-    isAdmin && ["PENDING", "PREPARING", "READY_PICKUP", "ON_THE_WAY"].includes(data.status) &&
+    isSuperAdmin && ["PENDING", "PREPARING", "READY_PICKUP", "ON_THE_WAY"].includes(data.status) &&
     (data as any)?.type !== "CUSTOM_DELIVERY" &&
     !orderStore?.isMart && !orderStore?.isKiosk &&
     !(data as any)?.Branch?.isMart && !(data as any)?.Branch?.isKiosk;

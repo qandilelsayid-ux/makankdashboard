@@ -45,7 +45,9 @@ export default function useUsersLogic({ data }: { data?: UsersType }) {
             ...extracted,
             roleId: Number((extracted as any).roleId),
             // Empty clears the city (back to every city).
-            managedCityId: (formData as any).managedCityId ? Number((formData as any).managedCityId) : null
+            managedCityId: (formData as any).managedCityId ? Number((formData as any).managedCityId) : null,
+            // Always sent, so clearing every extra role removes them.
+            extraRoleIds: ((formData as any).extraRoleIds ?? []).map(Number).filter((n: number) => n > 0)
           }
         : extracted;
 

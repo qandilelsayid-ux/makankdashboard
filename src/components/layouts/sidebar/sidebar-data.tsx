@@ -53,7 +53,8 @@ export const links = ({
         title: "Mart",
         url: "/mart"
       },
-      permissions?.Stores?.get && {
+      // Prices & offers = commission / discounts: main admin only.
+      permissions?.["store-commission"]?.get && {
         title: "pricingOffers",
         url: "/pricing"
       },

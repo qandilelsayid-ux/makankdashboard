@@ -1,4 +1,5 @@
 import { stores } from "@/pages/dashboard/stores/types";
+import { useIsMainAdmin } from "@/hooks/useIsMainAdmin";
 import ResetPeriodButton from "@/components/pages/_dashboard/ResetPeriodButton";
 import { StoreAbout } from "./details/StoreAbout";
 import { StorePricingChip, StorePricingDialog } from "../_pricing/StorePricingDialog";
@@ -39,6 +40,8 @@ export default function StoreDetailsPage({
   bundles
 }: StoreDetailsPageProps) {
   const t = useTranslations();
+  // Commission / discounts / coupons and the store's money: main admin only.
+  const isMainAdmin = useIsMainAdmin();
   // Mart / Kiosk charge the prices the admin sets: no commission there.
   const isMartOrKiosk = Boolean((data as any)?.isMart || (data as any)?.isKiosk);
   const currentCommission = Number((data as any)?.commission ?? (data as any)?.commotion ?? 0);
@@ -84,7 +87,7 @@ export default function StoreDetailsPage({
             </div>
           )}
           {/* Commission, product commissions, discounts and pause in one line */}
-          <StorePricingChip storeId={Number(data.id)} />
+          {isMainAdmin && <StorePricingChip storeId={Number(data.id)} />}
           {accumulatedDiscount > 0 && (
             <div className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground bg-amber-500/10 dark:bg-amber-500/20 px-3 py-1.5 rounded-lg border border-amber-400/40">
               <span>{t("Unsettled Fortune Discounts") || "خصومات معلقة"}:</span>
@@ -107,13 +110,15 @@ export default function StoreDetailsPage({
             />
           </div>
           <div className="flex items-center gap-2 shrink-0 flex-nowrap">
-            <StorePricingDialog
-              storeId={Number(data.id)}
-              isMartOrKiosk={isMartOrKiosk}
-              initialCommission={currentCommission}
-              initialCommissionType={currentCommissionType}
-            />
-            {!isMartOrKiosk && (
+            {isMainAdmin && (
+              <StorePricingDialog
+                storeId={Number(data.id)}
+                isMartOrKiosk={isMartOrKiosk}
+                initialCommission={currentCommission}
+                initialCommissionType={currentCommissionType}
+              />
+            )}
+            {isMainAdmin && !isMartOrKiosk && (
               <RestaurantCouponButton
                 storeId={data.id}
                 coupon={data.Coupon?.id === data.editableRestaurantCouponId ? data.Coupon : undefined}
@@ -129,6 +134,7 @@ export default function StoreDetailsPage({
             />
           </div>
           {/* Store accounts (money), kept apart from prices so they aren't hit by mistake */}
+          {isMainAdmin && (
           <div className="flex items-center gap-2 shrink-0 flex-nowrap border-s ps-3 ms-1">
             <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
               {t("storeAccounts") || "حسابات المتجر"}
@@ -154,6 +160,7 @@ export default function StoreDetailsPage({
               storeId={Number(data.id)}
             />
           </div>
+          )}
         </div>
       </div>
 

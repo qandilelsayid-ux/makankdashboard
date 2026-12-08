@@ -15,7 +15,8 @@ phone: StringReq(t).refine((val) => /^\+200?1[0125]\d{8}$/.test(val), {
 }),
 password:isEdit ? noSchema() : StringReq(t,6),
 roleId:SelectReq(t),
-managedCityId: z.union([z.number(), z.string()]).optional().nullable()
+managedCityId: z.union([z.number(), z.string()]).optional().nullable(),
+extraRoleIds: z.array(z.union([z.number(), z.string()])).optional().nullable()
 })
   };
 

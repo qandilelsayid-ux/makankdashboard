@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useTranslations } from "@/lib/i18n";
 import { useRouter } from "@/lib/navigation";
+import { useIsMainAdmin } from "@/hooks/useIsMainAdmin";
 import { Loader2, PauseCircle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -32,6 +33,7 @@ interface PauseStatus {
 export function CommissionPauseToggle({ storeId }: { storeId?: number }) {
   const t = useTranslations();
   const router = useRouter();
+  const isMainAdmin = useIsMainAdmin();
   const [status, setStatus] = useState<PauseStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -85,6 +87,9 @@ export function CommissionPauseToggle({ storeId }: { storeId?: number }) {
   };
 
   const id = storeId ? `commission-pause-${storeId}` : "commission-pause-all";
+
+  // Commission is the main admin's (the API refuses staff anyway).
+  if (!isMainAdmin) return null;
 
   return (
     <>

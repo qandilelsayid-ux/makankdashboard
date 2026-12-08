@@ -109,6 +109,8 @@ export const endpoints = {
   //////////////////////////////////////////////
   socialMedia: "/api/social-media",
   allRoles: "/api/roles",
+  rolePresets: "/api/roles/presets",
+  rolePresetsInfo: "/api/roles/presets/info",
   keyvalue: "/api/keyvalue",
   statistics: "/api/statistics",
   financialOverview: "/api/statistics/financial-overview",

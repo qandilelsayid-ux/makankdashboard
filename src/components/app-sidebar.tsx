@@ -130,7 +130,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         // The super admin bypasses permission checks on the API, so always show
         // newer pages even before their permission rows are seeded in the DB.
         return links({
-          permissions: { ...permissionsQuery.data, loyalty: { get: true }, bookings: { get: true }, "booking-categories": { get: true }, "booking-places": { get: true }, "booking-items": { get: true }, "booking-slots": { get: true }, "booking-fields": { get: true }, "booking-banners": { get: true }, "booking-payment-settings": { get: true } } as unknown as Permission,
+          permissions: { ...permissionsQuery.data, loyalty: { get: true }, "store-commission": { get: true }, coupons: { get: true }, bookings: { get: true }, "booking-categories": { get: true }, "booking-places": { get: true }, "booking-items": { get: true }, "booking-slots": { get: true }, "booking-fields": { get: true }, "booking-banners": { get: true }, "booking-payment-settings": { get: true } } as unknown as Permission,
           ...counts
         });
       }
