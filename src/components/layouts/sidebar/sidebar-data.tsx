@@ -49,7 +49,8 @@ export const links = ({
         title: "Kiosk",
         url: "/kiosk"
       },
-      (permissions?.Stores?.get || permissions?.stores?.get) && {
+      // The mart has its own role (mart permission); operations don't see it.
+      permissions?.mart?.get && {
         title: "Mart",
         url: "/mart"
       },
@@ -163,7 +164,7 @@ export const links = ({
             title: "delivery",
             url: "/delivery"
           },
-          (permissions?.delivery?.get || permissions?.accounting?.get || permissions?.withdraw?.get) && {
+          (permissions?.accounting?.get || permissions?.withdraw?.get) && {
             title: "driverCommissionReport",
             url: "/driver-commission"
           },
@@ -211,7 +212,7 @@ export const links = ({
             title: "orders",
             url: "/orders"
           },
-          (permissions?.Orders?.get || permissions?.orders?.get) && {
+          permissions?.mart?.get && {
             title: "martOrders",
             url: "/mart-orders",
             info: countBadge(martPendingCount)
@@ -225,7 +226,7 @@ export const links = ({
             title: "archivedOrders",
             url: "/orders/archived"
           },
-          (permissions?.Orders?.get || permissions?.orders?.get || permissions?.Stores?.get) && {
+          permissions?.["table-reservations"]?.get && {
             title: "tableReservations",
             url: "/table-reservations",
             info: (pendingReservationsCount && pendingReservationsCount > 0) ? (
@@ -241,7 +242,7 @@ export const links = ({
         ].filter(Boolean)
       },
 
-      (permissions?.Orders?.get || permissions?.orders?.get || permissions?.["governorate-shipping"]?.get) && {
+      permissions?.["governorate-shipping"]?.get && {
         title: "governorateShipping",
         url: "/governorate-shipping",
         info: countBadge(pendingShippingCount)
@@ -296,9 +297,8 @@ export const links = ({
         permissions?.fund?.get ||
         permissions?.transactions?.get ||
         permissions?.wallet?.get ||
-        permissions?.delivery?.get ||
-        permissions?.Stores?.get ||
         permissions?.accounting?.get) && {
+        // Money pages: only with a money permission (drivers / stores access alone isn't enough).
         title: "accounting",
         items: [
           permissions?.withdraw?.get && {
@@ -317,19 +317,19 @@ export const links = ({
             title: "wallet",
             url: "/wallet"
           },
-          (permissions?.delivery?.get || permissions?.withdraw?.get) && {
+          (permissions?.accounting?.get || permissions?.withdraw?.get) && {
             title: "Driver Withdrawals",
             url: "/delivery/withdrawals"
           },
-          (permissions?.delivery?.get || permissions?.withdraw?.get) && {
+          (permissions?.accounting?.get || permissions?.withdraw?.get) && {
             title: "Cash Settlements",
             url: "/delivery/cash-settlements"
           },
-          (permissions?.Stores?.get || permissions?.accounting?.get || permissions?.withdraw?.get) && {
+          (permissions?.accounting?.get || permissions?.withdraw?.get) && {
             title: "Partner Settlements",
             url: "/partner-settlements"
           },
-          (permissions?.delivery?.get || permissions?.accounting?.get || permissions?.withdraw?.get) && {
+          (permissions?.accounting?.get || permissions?.withdraw?.get) && {
             title: "driverCommissionReport",
             url: "/driver-commission"
           }

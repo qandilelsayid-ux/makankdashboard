@@ -73,11 +73,14 @@ export default async function page({ searchParams }: { searchParams: SearchParam
           </Badge>
         </Link>
         <CommissionPauseToggle />
-        <Link href="/partner-settlements">
-          <Badge variant="outline" className="cursor-pointer px-3 py-1.5 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-400 ms-auto">
-            📊 {t("Partner Settlements Report") || "تقرير تسويات الشركاء"}
-          </Badge>
-        </Link>
+        {/* Money report: only with an accounting permission (the main admin has them all). */}
+        {((permissions as any)?.accounting?.get || (permissions as any)?.withdraw?.get) && (
+          <Link href="/partner-settlements">
+            <Badge variant="outline" className="cursor-pointer px-3 py-1.5 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-400 ms-auto">
+              📊 {t("Partner Settlements Report") || "تقرير تسويات الشركاء"}
+            </Badge>
+          </Link>
+        )}
       </div>
 
       {/* City quick-filter badges */}

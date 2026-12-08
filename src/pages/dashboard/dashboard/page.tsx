@@ -16,6 +16,11 @@ import { Badge } from "@/components/ui/badge";
 import { getEffectiveStoreCommission } from "@/pages/dashboard/orders/orderCommission";
 import { useCityStore } from "@/store/cityStore";
 import CitySelector from "@/components/shared/CitySelector";
+import { Navigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import getPermissions from "@/api/permissions";
+import { useIsMainAdmin } from "@/hooks/useIsMainAdmin";
+import { links } from "@/components/layouts/sidebar/sidebar-data";
 
 function formatMoney(value: number | string | null | undefined, locale: string) {
   const numberValue = Number(value ?? 0);
@@ -24,7 +29,29 @@ function formatMoney(value: number | string | null | undefined, locale: string) 
   }).format(Number.isFinite(numberValue) ? numberValue : 0);
 }
 
+/**
+ * The overview shows money (order totals, commissions). Staff without the
+ * statistics permission are sent to the first page their roles open instead.
+ */
 export default function DashboardPage() {
+  const locale = useLocale();
+  const isMainAdmin = useIsMainAdmin();
+  const { data: permissions, isLoading } = useQuery({
+    queryKey: ["myPermissions"],
+    queryFn: getPermissions,
+    staleTime: 60_000,
+    retry: false
+  });
+  if (isMainAdmin) return <DashboardOverview />;
+  if (isLoading) return null;
+  if ((permissions as any)?.statistics?.get) return <DashboardOverview />;
+  const first: any = links({ permissions: (permissions ?? {}) as any })[0];
+  const url = first?.items?.[0]?.url ?? first?.url;
+  if (url && url !== "/dashboard") return <Navigate to={`/${locale}${url}`} replace />;
+  return null;
+}
+
+function DashboardOverview() {
   const t = useTranslations();
   const locale = useLocale();
   const [searchParams] = useSearchParams();
