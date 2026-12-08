@@ -56,20 +56,20 @@ export default function AnalyticsPage(): JSX.Element {
   // Date preset handler
   const handlePresetChange = (preset: string) => {
     setDatePreset(preset);
-    const today = new Date().toISOString().split("T")[0];
-    
+    // Days are Cairo days: after midnight in Egypt "today" is already the new
+    // day even while UTC is still on the previous one.
+    const cairoDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(d);
+    const daysAgo = (n: number) => cairoDay(new Date(Date.now() - n * 86_400_000));
+    const today = cairoDay(new Date());
+
     if (preset === "TODAY") {
       setStartDate(today);
       setEndDate(today);
     } else if (preset === "WEEK") {
-      const d = new Date();
-      d.setDate(d.getDate() - 7);
-      setStartDate(d.toISOString().split("T")[0]);
+      setStartDate(daysAgo(7));
       setEndDate(today);
     } else if (preset === "MONTH") {
-      const d = new Date();
-      d.setDate(d.getDate() - 30);
-      setStartDate(d.toISOString().split("T")[0]);
+      setStartDate(daysAgo(30));
       setEndDate(today);
     } else if (preset === "ALL") {
       setStartDate("");
@@ -90,11 +90,9 @@ export default function AnalyticsPage(): JSX.Element {
   };
   if (startDate) {
     dateParams.fromDate = startDate;
-    dateParams.clientStartDate = startDate;
   }
   if (endDate) {
     dateParams.toDate = endDate;
-    dateParams.clientEndDate = endDate;
   }
 
   // Fetch driver summary statistics safely via hook
