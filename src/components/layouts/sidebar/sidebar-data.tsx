@@ -59,7 +59,8 @@ export const links = ({
         title: "pricingOffers",
         url: "/pricing"
       },
-      permissions?.Stores?.get && {
+      // Zone delivery prices & announcements: needs its own permission (main admin).
+      permissions?.["store-zone-pricing"]?.get && {
         title: "storePricingAndAnnouncements",
         url: "/stores/pricing-announcements"
       },

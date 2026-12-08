@@ -67,11 +67,13 @@ export default async function page({ searchParams }: { searchParams: SearchParam
             {t("Pending Review") || "قيد المراجعة"}
           </Badge>
         </Link>
-        <Link href="/stores/pricing-announcements">
-          <Badge variant="outline" className="cursor-pointer px-3 py-1.5 bg-primary/10 text-primary border-primary/30 hover:bg-primary/20">
-            📍 {t("storePricingAndAnnouncements") || "تسعير وتنبيهات المتاجر"}
-          </Badge>
-        </Link>
+        {(permissions as any)?.["store-zone-pricing"]?.get && (
+          <Link href="/stores/pricing-announcements">
+            <Badge variant="outline" className="cursor-pointer px-3 py-1.5 bg-primary/10 text-primary border-primary/30 hover:bg-primary/20">
+              📍 {t("storePricingAndAnnouncements") || "تسعير وتنبيهات المتاجر"}
+            </Badge>
+          </Link>
+        )}
         <CommissionPauseToggle />
         {/* Money report: only with an accounting permission (the main admin has them all). */}
         {((permissions as any)?.accounting?.get || (permissions as any)?.withdraw?.get) && (

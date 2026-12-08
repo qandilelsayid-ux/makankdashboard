@@ -24,6 +24,7 @@ import {
   Check,
 } from "lucide-react";
 import { useLocale } from "@/lib/i18n";
+import { useIsMainAdmin } from "@/hooks/useIsMainAdmin";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 export type PricingMode = "custom" | "bulk_zones" | "unified";
@@ -80,6 +81,7 @@ const getModes = (locale: string): ModeConfig[] => [
 
 // ─── Component ────────────────────────────────────────────────────────────────
 export function ZonePricingToggle() {
+  const isMainAdmin = useIsMainAdmin();
   const locale = useLocale();
   const modes = getModes(locale);
 
@@ -199,6 +201,9 @@ export function ZonePricingToggle() {
   // ── Derived state ─────────────────────────────────────────────────────────
   const activeMode = modes.find((m) => m.id === currentMode) || modes[0];
   const pendingMode = modes.find((m) => m.id === nextMode) || modes[0];
+
+  // App-wide delivery pricing is the main admin's (the API refuses staff).
+  if (!isMainAdmin) return null;
 
   return (
     <>

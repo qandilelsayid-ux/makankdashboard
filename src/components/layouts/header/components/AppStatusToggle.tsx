@@ -24,6 +24,7 @@ import { apiClient } from "@/lib/axios";
 import { toast } from "sonner";
 import { Loader2, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useLocale } from "@/lib/i18n";
+import { useIsMainAdmin } from "@/hooks/useIsMainAdmin";
 import { CityBusyDialog } from "./CityBusyDialog";
 
 type AppClosurePreset = {
@@ -77,6 +78,7 @@ const APP_CLOSURE_PRESETS: AppClosurePreset[] = [
 
 export function AppStatusToggle() {
   const locale = useLocale();
+  const isMainAdmin = useIsMainAdmin();
 
   const [isMaintenance, setIsMaintenance] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -287,6 +289,9 @@ export function AppStatusToggle() {
       </>
     );
   }
+
+  // Opening / closing / busy for the whole app is the main admin's.
+  if (!isMainAdmin) return null;
 
   return (
     <>
