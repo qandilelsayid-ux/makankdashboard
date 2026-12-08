@@ -159,6 +159,12 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
           <p className="text-muted-foreground text-sm mt-1.5 flex items-center gap-1.5">
             {t("Created on")} <DateCol date={data?.createdAt} />
           </p>
+          {data.invoice?.timeline?.driverArrivedAt && (
+            <p className="text-muted-foreground text-sm mt-1.5 flex items-center gap-1.5">
+              {locale === "ar" ? "وصل المندوب للعميل" : "Driver arrived at the customer"}
+              <DateCol date={data.invoice.timeline.driverArrivedAt} />
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-3 print:hidden">
           <PrintOrderButton />

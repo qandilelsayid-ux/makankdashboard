@@ -71,6 +71,7 @@ export interface ApiResponseInvoice {
   paymentMethod: string;
   orderType: string;
   customDelivery?: ApiResponseInvoiceCustomDelivery;
+  timeline?: { driverArrivedAt?: string };
   tip?: number;
   date: string;
 }
