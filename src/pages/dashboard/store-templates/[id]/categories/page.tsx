@@ -401,8 +401,8 @@ export default function TemplateCategoriesPage({ params }: { params: { id: strin
               </div>
               <p className="text-sm text-muted-foreground mt-0.5">
                 {isRtl
-                  ? "أضف فئات هذا القسم (مثل: كشري، قهوة تركي، حلويات، مشويات) ثم اضغط على (متاجر الفئة) لربط المطاعم بها مباشرة."
-                  : "Add categories for this section, then click (Category Stores) to link restaurants directly."}
+                  ? "اضغط على «متاجر الفئة» لاختيار المطاعم اللي هتظهر تحتها في تطبيق العميل. فئات المنتجات بتتدار من منيو كل مطعم."
+                  : "Choose the restaurants customers see under each category. Product categories are managed in each restaurant menu."}
               </p>
             </div>
           </div>

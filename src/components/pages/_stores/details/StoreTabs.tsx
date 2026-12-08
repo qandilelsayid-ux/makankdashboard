@@ -150,7 +150,7 @@ export function StoreTabs({ branches, categories, orders, services, appliedTempl
       content: (
         <TableBasic
           data={sortedCategories}
-          columns={StoreCategoryColumns(t)}
+          columns={StoreCategoryColumns()}
           cardHeader={t("Store Categories")}
           createNewLink={`/stores/${storeId}/categories/create`}
           hideCreateNew={false}
