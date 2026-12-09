@@ -325,6 +325,13 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
                         {t("orderMenuDiscountSubsidy")} <PriceAmount value={menuDiscountSubsidy} />
                       </p>
                     )}
+                    {/* Who carries the restaurant's offer (its "who pays" setting in Prices & offers). */}
+                    {menuDiscountSubsidy <= 0 && productDiscount - platformContribution > 0.009 && (
+                      <p className="text-xs font-normal text-muted-foreground">
+                        {platformContribution > 0 ? "والباقي على المطعم: " : "الخصم ده كله على المطعم (من إعداد خصم المطعم): "}
+                        <PriceAmount value={Math.round((productDiscount - platformContribution) * 100) / 100} />
+                      </p>
+                    )}
                   </div>
                   <span>− <PriceAmount value={productDiscount} /></span>
                 </div>
@@ -488,9 +495,34 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
                 </Badge>
               </div>
               {isSuperAdmin && netPlatformCommission != null && (!isCustomCourierOrder || netPlatformCommission !== 0) && (
-                <div className="flex justify-between rounded-md border px-3 py-2 font-medium">
-                  <span>{t("orderNetPlatformCommission")}</span>
-                  <PriceAmount value={netPlatformCommission} />
+                <div className="rounded-md border px-3 py-2 font-medium">
+                  <div className="flex justify-between">
+                    <span>{t("orderNetPlatformCommission")}</span>
+                    <PriceAmount value={netPlatformCommission} />
+                  </div>
+                  {/* How it was reached: commission (+ service fee) minus what Makanak paid. */}
+                  {grossProductCommission != null && grossProductCommission > 0 && (() => {
+                    const fee = rawGlobalCommission > 0 ? rawGlobalCommission : 0;
+                    const fromOrderDiscounts = Math.max(0, Math.round((grossProductCommission + fee - platformContribution - netPlatformCommission) * 100) / 100);
+                    const wheel = Number((data as any)?.invoice?.summary?.fortuneDiscount ?? 0);
+                    const bearer = (data as any)?.invoice?.summary?.fortuneBearer;
+                    const onStore = !bearer ? Math.max(0, Math.round((combinedDiscount - fromOrderDiscounts) * 100) / 100) : 0;
+                    return (
+                      <div className="mt-1 space-y-0.5 text-xs font-normal text-muted-foreground">
+                        <p>
+                          عمولة المنتجات <PriceAmount value={grossProductCommission} />
+                          {fee > 0 && <> + رسوم الخدمة <PriceAmount value={fee} /></>}
+                          {platformContribution > 0 && <> − حصة مكانك من خصم المنتجات <PriceAmount value={platformContribution} /></>}
+                          {fromOrderDiscounts > 0 && <> − خصم الأوردر من العمولة <PriceAmount value={fromOrderDiscounts} /></>}
+                        </p>
+                        {onStore > 0 && wheel > 0 && (
+                          <p>
+                            الأوردر ده قبل 10 ديسمبر: باقي الخصم المجمع <PriceAmount value={onStore} /> اتخصم من المطعم لأن العمولة خلصت.
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
               {data?.couponId && (
