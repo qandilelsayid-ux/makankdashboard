@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import { useApiQuery } from "@/hooks/useApiQuery";
+import { useIsMainAdmin } from "@/hooks/useIsMainAdmin";
 import { useTranslations, useLocale } from "@/lib/i18n";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -46,6 +47,7 @@ function formatMoney(value: number | string | null | undefined, locale: string) 
 export default function FinancialOverviewPage() {
   const t = useTranslations();
   const locale = useLocale();
+  const isMainAdmin = useIsMainAdmin();
   const { selectedCityId } = useCityStore();
 
   // Period Filter State
@@ -72,8 +74,11 @@ export default function FinancialOverviewPage() {
   const { data: response, isLoading } = useApiQuery({
     queryKey: ["financialOverview", JSON.stringify(queryParams)],
     endPoint: ["financialOverview"],
-    params: queryParams
+    params: queryParams,
+    enabled: isMainAdmin
   });
+
+  if (!isMainAdmin) return null;
 
   const financialData = response?.data || {};
   const summary = financialData.summary || {};

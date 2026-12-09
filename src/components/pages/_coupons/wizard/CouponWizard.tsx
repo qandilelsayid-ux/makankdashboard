@@ -1,3 +1,4 @@
+import { useIsCityAdmin } from "@/hooks/useIsMainAdmin";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -103,6 +104,8 @@ export default function CouponWizard() {
   const [saving, setSaving] = useState(false);
 
   const tpl = TEMPLATES.find((t) => t.id === template);
+  const isCityAdmin = useIsCityAdmin();
+  const needsZones = isCityAdmin && tpl?.type !== "STORE_WISE";
 
   const pick = (t: (typeof TEMPLATES)[number]) => {
     setTemplate(t.id);
@@ -137,6 +140,7 @@ export default function CouponWizard() {
     if (!(end > start)) errs.push(ar ? "تاريخ النهاية بعد البداية" : "end after start");
     if (tpl.id === "CUSTOMERS" && !ids(customers).length) errs.push(ar ? "اختار عميل واحد على الأقل" : "pick a customer");
     if (tpl.id === "STORES" && !restaurantId && !ids(stores).length) errs.push(ar ? "اختار مطعم واحد على الأقل" : "pick a store");
+    if (needsZones && !ids(zones).length) errs.push(ar ? "اختار منطقة واحدة على الأقل من مدينتك" : "pick at least one zone in your city");
     if (errs.length) return toast.error((ar ? "راجع: " : "Check: ") + errs.join("، "));
 
     const percent = discountType === "PERCENTAGE";
@@ -285,6 +289,13 @@ export default function CouponWizard() {
           </div>
         )}
 
+        {needsZones && (
+          <div className="grid gap-1.5">
+            <Label>{ar ? "مناطق الكوبون (مطلوب)" : "Coupon zones (required)"}</Label>
+            <SelectPaginated apiUrl={["zones"]} name="zoneIds" isMulti value={zones} onChange={(v: any) => setZones(v)} placeholder={ar ? "اختار من مناطق مدينتك" : "Choose zones in your city"} />
+          </div>
+        )}
+
         {!restaurantId && <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border p-3">
           <span>
             <span className="flex items-center gap-1.5 text-sm font-semibold"><EyeOff className="h-4 w-4" /> {ar ? "كوبون مخفي" : "Hidden coupon"}</span>
@@ -308,10 +319,12 @@ export default function CouponWizard() {
               <Label>{ar ? "أقل قيمة طلب" : "Minimum order"}</Label>
               <Input type="number" min={0} value={minOrder} onChange={(e) => setMinOrder(e.target.value)} placeholder="0" />
             </div>
-            <div className="grid gap-1.5">
-              <Label>{ar ? "مناطق معيّنة بس (فاضي = كل المناطق)" : "Only these zones (empty = everywhere)"}</Label>
-              <SelectPaginated apiUrl={["zones"]} name="zoneIds" isMulti value={zones} onChange={(v: any) => setZones(v)} placeholder={ar ? "كل المناطق" : "All zones"} />
-            </div>
+            {!needsZones && (
+              <div className="grid gap-1.5">
+                <Label>{ar ? "مناطق معيّنة بس" : "Only these zones"}</Label>
+                <SelectPaginated apiUrl={["zones"]} name="zoneIds" isMulti value={zones} onChange={(v: any) => setZones(v)} placeholder={ar ? "اختار المناطق (اختياري)" : "Choose zones (optional)"} />
+              </div>
+            )}
             {!hidden && (
               <div className="space-y-2 rounded-lg border p-3">
                 <label className="flex cursor-pointer items-center justify-between gap-3">

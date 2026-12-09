@@ -68,6 +68,8 @@ export const mainIcons = {
   fund: Banknote,
   schedule: Clock,
   delivery: Truck,
+  driverAttendance: Clock,
+  driverIncentives: Gift,
   "users & access": User,
   content: Folder,
   withdraw: Banknote,

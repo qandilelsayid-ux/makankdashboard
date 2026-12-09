@@ -32,7 +32,7 @@ function formatMoney(value: number | string | null | undefined, locale: string) 
 /**
  * The home page. Staff who handle orders see it too (their city's orders for
  * a city admin — the API scopes them), without the platform's money:
- * commissions and taxes need the statistics permission (the main admin).
+ * commissions and taxes are available to the main admin.
  * Staff with neither go to the first page their roles open.
  */
 export default function DashboardPage() {
@@ -47,7 +47,6 @@ export default function DashboardPage() {
   if (isMainAdmin) return <DashboardOverview showMoney />;
   if (isLoading) return null;
   const p: any = permissions ?? {};
-  if (p.statistics?.get) return <DashboardOverview showMoney />;
   if (p.orders?.get || p.Orders?.get) return <DashboardOverview showMoney={false} />;
   const first: any = links({ permissions: (permissions ?? {}) as any })[0];
   const url = first?.items?.[0]?.url ?? first?.url;

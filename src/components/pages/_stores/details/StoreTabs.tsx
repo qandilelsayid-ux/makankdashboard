@@ -6,6 +6,7 @@ import CustomTabs, { TabItem } from "@/components/common/CustomTabs/custom-tab";
 import TableBasic from "@/components/common/table/TableBasic";
 import BtnAction from "@/components/common/table/tableActions/btn-action";
 import { StoreZonePricingTab } from "./StoreZonePricingTab";
+import { useIsMainAdmin } from "@/hooks/useIsMainAdmin";
 import { Layers, MapPin, MapPinned, Package, ShoppingBag, FileCode2, Trash2, Gift } from "lucide-react";
 import { useTranslations } from "@/lib/i18n";
 import OffersColumns from "@/pages/dashboard/offers/OffersColumns";
@@ -30,7 +31,9 @@ export function StoreTabs({ branches, categories, orders, services, appliedTempl
   const router = useRouter();
   const pathname = usePathname();
   
-  const currentTab = searchParams.get("tab") || "products";
+  const isMainAdmin = useIsMainAdmin();
+  const requestedTab = searchParams.get("tab");
+  const currentTab = requestedTab === "zonePricing" && !isMainAdmin ? "products" : requestedTab || "products";
 
   const handleTabChange = (value: string) => {
     const params = new URLSearchParams(); // Clear other params when changing tab, like page and limit
@@ -274,8 +277,11 @@ export function StoreTabs({ branches, categories, orders, services, appliedTempl
           }}
         />
       )
-    },
-    {
+    }
+  ];
+
+  if (isMainAdmin) {
+    tabs.push({
       value: "zonePricing",
       label: (
         <div className="flex items-center gap-2">
@@ -284,8 +290,8 @@ export function StoreTabs({ branches, categories, orders, services, appliedTempl
         </div>
       ),
       content: <StoreZonePricingTab storeId={storeId} />
-    }
-  ];
+    });
+  }
 
   return (
     <CustomTabs

@@ -1,6 +1,25 @@
+import { useMemo } from "react";
 import CustomForm from "@/components/common/Form/CustomForm";
 import type { SettingsItem } from "./settings.types";
 import useSettingsLogic from "./useSettingsForm.logic";
+import { useIsMainAdmin } from "@/hooks/useIsMainAdmin";
+
+const MAIN_ADMIN_SETTINGS = new Set([
+  "maintenance",
+  "maintenanceCityIds",
+  "maintenanceTitleAr",
+  "maintenanceTitleEn",
+  "maintenanceMessageAr",
+  "maintenanceMessageEn",
+  "busyMode",
+  "busyCityIds",
+  "busyCityMessages",
+  "busyMessageAr",
+  "busyMessageEn",
+  "busyUntil",
+  "globalZonePricingEnabled",
+  "deliveryPricingMode"
+].map((key) => key.toLowerCase()));
 
 // A card title with a bold heading + a short explanation of what the group controls —
 // used so settings that look similar (e.g. restaurant delivery vs. independent custom
@@ -21,7 +40,11 @@ export default function SettingsFormPage({
   settings: SettingsItem[];
   domain: string;
 }) {
-  const { inputs, t, control, formSubmit } = useSettingsLogic({ settings, domain });
+  const isMainAdmin = useIsMainAdmin();
+  const editableSettings = useMemo(() => isMainAdmin
+    ? settings
+    : settings.filter(({ setting }) => !MAIN_ADMIN_SETTINGS.has(setting.toLowerCase())), [settings, isMainAdmin]);
+  const { inputs, t, control, formSubmit } = useSettingsLogic({ settings: editableSettings, domain });
 
   return (
     <CustomForm

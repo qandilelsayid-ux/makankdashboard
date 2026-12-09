@@ -8,6 +8,7 @@ const countBadge = (count?: number) =>
 
 export const links = ({
   permissions,
+  isMainAdmin = false,
   pendingReservationsCount,
   pendingBookingsCount,
   pendingShippingCount,
@@ -15,6 +16,7 @@ export const links = ({
   kioskPendingCount
 }: {
   permissions: Permission;
+  isMainAdmin?: boolean;
   pendingReservationsCount?: number;
   pendingBookingsCount?: number;
   pendingShippingCount?: number;
@@ -26,11 +28,11 @@ export const links = ({
     [
 
       // Home: staff who handle orders see it too (without the money columns).
-      (permissions?.statistics?.get || permissions?.orders?.get || permissions?.Orders?.get) && {
+      (isMainAdmin || permissions?.orders?.get || permissions?.Orders?.get) && {
         title: "Dashboard",
         url: "/dashboard"
       },
-      permissions?.statistics?.get && {
+      isMainAdmin && {
         title: "financialOverview",
         url: "/dashboard/financial-overview"
       },
@@ -61,7 +63,7 @@ export const links = ({
         url: "/pricing"
       },
       // Zone delivery prices & announcements: needs its own permission (main admin).
-      permissions?.["store-zone-pricing"]?.get && {
+      isMainAdmin && {
         title: "storePricingAndAnnouncements",
         url: "/stores/pricing-announcements"
       },
@@ -145,13 +147,14 @@ export const links = ({
         ].filter(Boolean)
       },
 
-      (permissions?.Roles?.get ||
+      (isMainAdmin || permissions?.Roles?.get ||
         permissions?.Permissions?.get ||
         permissions?.Users?.get ||
         permissions?.Employees?.get ||
         permissions?.Customers?.get ||
         permissions?.delivery?.get ||
-        permissions?.specialists?.get) && {
+        permissions?.specialists?.get ||
+        permissions?.["driver-incentives"]?.get) && {
         title: "users & access",
         items: [
           permissions?.Roles?.get && {
@@ -165,6 +168,14 @@ export const links = ({
           permissions?.delivery?.get && {
             title: "delivery",
             url: "/delivery"
+          },
+          (isMainAdmin || permissions?.delivery?.get) && {
+            title: "driverAttendance",
+            url: "/driver-attendance"
+          },
+          (isMainAdmin || permissions?.["driver-incentives"]?.get) && {
+            title: "driverIncentives",
+            url: "/driver-incentives"
           },
           (permissions?.accounting?.get || permissions?.withdraw?.get || permissions?.["driver-commission"]?.get) && {
             title: "driverCommissionReport",
