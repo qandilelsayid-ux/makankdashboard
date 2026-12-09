@@ -50,6 +50,7 @@ type FortuneWheelItem = {
   rewardExpiryHours?: number | string | null;
   storeId?: number | null;
   cityId?: number | null;
+  discountBearer?: "STORE" | "PLATFORM" | null;
   City?: {
     id: number;
     name: LocalizedText;
@@ -76,6 +77,8 @@ type FortuneWheelForm = {
   rewardExpiryHours: string;
   cityId: string;
   storeId: string;
+  // Who pays a discount won with this prize: Makanak (from its commission) or the store.
+  discountBearer: "STORE" | "PLATFORM";
 };
 
 const rewardTypes: RewardType[] = ["DISCOUNT", "FREE_DELIVERY", "FIXED_AMOUNT", "NONE", "CUSTOM"];
@@ -92,7 +95,8 @@ const emptyForm: FortuneWheelForm = {
   maxOrderAmount: "",
   rewardExpiryHours: "24",
   cityId: "all",
-  storeId: "all"
+  storeId: "all",
+  discountBearer: "PLATFORM"
 };
 
 const fixedRewardValues: Partial<Record<RewardType, string>> = {
@@ -347,6 +351,7 @@ export default function FortuneWheelClient() {
     rewardExpiryHours: getNumberOrNull(form.rewardExpiryHours) ?? 24,
     cityId: form.cityId === "all" ? null : Number(form.cityId) || null,
     storeId: form.storeId === "all" ? null : Number(form.storeId) || null,
+    discountBearer: form.discountBearer,
     isActive: true,
     sortOrder: 0
   });
@@ -433,6 +438,7 @@ export default function FortuneWheelClient() {
         ? String(item.Store.cityId)
         : "all",
       storeId: item.storeId ? String(item.storeId) : "all",
+      discountBearer: item.discountBearer === "STORE" ? "STORE" : "PLATFORM",
     });
   };
   // const handleDeleteItem = async (id: number) => {
@@ -675,6 +681,40 @@ export default function FortuneWheelClient() {
                 </Button>
               </div>
 
+              {/* Who pays the discount (DISCOUNT / FIXED_AMOUNT prizes) */}
+              {(form.rewardType === "DISCOUNT" || form.rewardType === "FIXED_AMOUNT") && (
+                <div className="lg:col-span-12 rounded-xl border p-3">
+                  <label className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-200">
+                    {locale === "ar" ? "مين يشيل الخصم؟" : "Who pays the discount?"}
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {([
+                      ["PLATFORM", locale === "ar" ? "مكانك تشيله" : "Makanak pays"],
+                      ["STORE", locale === "ar" ? "المطعم يشيله" : "The store pays"],
+                    ] as const).map(([value, label]) => (
+                      <Button
+                        key={value}
+                        type="button"
+                        size="sm"
+                        variant={form.discountBearer === value ? "default" : "outline"}
+                        onClick={() => setForm(prev => ({ ...prev, discountBearer: value }))}
+                      >
+                        {label}
+                      </Button>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {form.discountBearer === "STORE"
+                      ? locale === "ar"
+                        ? "الخصم كله بيتخصم من فلوس المطعم، وعمولة مكانك ماتتلمسش."
+                        : "The whole discount comes out of the store's money; Makanak's commission is untouched."
+                      : locale === "ar"
+                        ? "الخصم كله بيتخصم من عمولة مكانك، والمطعم بياخد فلوسه كاملة."
+                        : "The whole discount comes out of Makanak's commission; the store is paid in full."}
+                  </p>
+                </div>
+              )}
+
               {/* Row 3 */}
               <div className="lg:col-span-4">
                 <label className="mb-2 block text-sm text-gray-600 dark:text-gray-300">{t("maxDiscount")} ({t("optional")})</label>
@@ -795,7 +835,16 @@ export default function FortuneWheelClient() {
                           </Badge>
                         )}
                       </TableCell>
-                      <TableCell className="text-center"><Badge variant="outline">{t(`fortuneRewardApi.${item.rewardType || "NONE"}`)}</Badge></TableCell>
+                      <TableCell className="text-center">
+                        <Badge variant="outline">{t(`fortuneRewardApi.${item.rewardType || "NONE"}`)}</Badge>
+                        {(item.rewardType === "DISCOUNT" || item.rewardType === "FIXED_AMOUNT") && (
+                          <div className="mt-1 text-[11px] text-muted-foreground">
+                            {item.discountBearer === "STORE"
+                              ? (locale === "ar" ? "على المطعم" : "Store pays")
+                              : (locale === "ar" ? "على مكانك" : "Makanak pays")}
+                          </div>
+                        )}
+                      </TableCell>
                       <TableCell className="text-center">{item.rewardValue ?? "—"}</TableCell>
                       <TableCell className="text-center">{item.weight ?? 1}</TableCell>
                       <TableCell className="text-center">{item.rewardExpiryHours ?? 24} {t("hours")}</TableCell>

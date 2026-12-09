@@ -450,6 +450,14 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
                     <p className="text-xs font-normal text-muted-foreground">
                       {t("combinedDiscountHelper")}
                     </p>
+                    {/* Who paid the wheel discount (orders from 10 Dec record it). */}
+                    {Number((data as any)?.invoice?.summary?.fortuneDiscount ?? 0) > 0 && (data as any)?.invoice?.summary?.fortuneBearer && (
+                      <p className="text-xs font-normal text-muted-foreground">
+                        {(data as any).invoice.summary.fortuneBearer === "STORE"
+                          ? `خصم عجلة الحظ ${Number((data as any).invoice.summary.fortuneDiscount)} ج.م على المطعم`
+                          : `خصم عجلة الحظ ${Number((data as any).invoice.summary.fortuneDiscount)} ج.م على مكانك (من العمولة)`}
+                      </p>
+                    )}
                   </div>
                   <span>
                     - <PriceAmount value={combinedDiscount} />

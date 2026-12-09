@@ -197,7 +197,7 @@ export const links = ({
             title: "customers",
             url: "/customers"
           },
-          (permissions?.notification?.get || permissions?.notifications?.get || permissions?.["system-notifications"]?.get || permissions?.Roles?.get) && {
+          (permissions?.notification?.get || permissions?.notifications?.get || permissions?.["system-notifications"]?.get || permissions?.Roles?.get || permissions?.["admin-notifications"]?.post) && {
             title: "notifications",
             url: "/notifications"
           }

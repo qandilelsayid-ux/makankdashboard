@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,6 +29,7 @@ import {
 import { fetchHelper } from "@/api/fetch";
 import { toast } from "sonner";
 import CitySelector from "@/components/shared/CitySelector";
+import { useIsCityAdmin } from "@/hooks/useIsMainAdmin";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type TargetType = "ALL" | "CUSTOMER" | "STORE" | "DELIVERY" | "SELECTED_USERS";
@@ -71,11 +72,17 @@ const CLICK_TARGET_OPTIONS: { value: ClickTargetType; label: string }[] = [
 
 // ─── Component ────────────────────────────────────────────────────────────────
 export default function SendNotificationForm() {
+  // A city admin notifies his own city's customers or drivers only (the API
+  // forces his city and refuses the other audiences).
+  const isCityAdmin = useIsCityAdmin();
   // Form state
   const [titleAr, setTitleAr] = useState("");
   const [titleEn, setTitleEn] = useState("");
   const [body, setBody] = useState("");
   const [targetType, setTargetType] = useState<TargetType>("ALL");
+  useEffect(() => {
+    if (isCityAdmin && targetType !== "CUSTOMER" && targetType !== "DELIVERY") setTargetType("CUSTOMER");
+  }, [isCityAdmin, targetType]);
   const [selectedCityId, setSelectedCityId] = useState<number | null>(null);
   const [selectedUserIds, setSelectedUserIds] = useState("");
   const [clickTargetType, setClickTargetType] = useState<ClickTargetType>("");
@@ -392,7 +399,7 @@ export default function SendNotificationForm() {
               نوع المستهدفين <span className="text-destructive">*</span>
             </Label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {TARGET_OPTIONS.map((opt) => (
+              {TARGET_OPTIONS.filter((opt) => !isCityAdmin || opt.value === "CUSTOMER" || opt.value === "DELIVERY").map((opt) => (
                 <button
                   key={opt.value}
                   type="button"
@@ -411,7 +418,12 @@ export default function SendNotificationForm() {
           </div>
 
           {/* City Selector for Customer or Delivery */}
-          {(targetType === "CUSTOMER" || targetType === "DELIVERY") && (
+          {isCityAdmin && (
+            <p className="text-[11px] text-muted-foreground pt-2 border-t border-border">
+              الإشعار هيوصل لـ {targetType === "DELIVERY" ? "مناديب" : "عملاء"} مدينتك بس.
+            </p>
+          )}
+          {!isCityAdmin && (targetType === "CUSTOMER" || targetType === "DELIVERY") && (
             <div className="space-y-1.5 pt-2 border-t border-border">
               <Label className="text-xs font-semibold">
                 تحديد المدينة (اختياري — اتركها "كل المدن" للجميع)

@@ -36,6 +36,9 @@ export default function DriverCommissionPage() {
   const [period, setPeriod] = useState<Period>(() => defaultPeriod("today"));
   const [search, setSearch] = useState("");
   const [term, setTerm] = useState("");
+  // Who to list: everyone, drivers who still owe money for the period, or
+  // drivers fully collected from.
+  const [collectFilter, setCollectFilter] = useState<"all" | "due" | "collected">("all");
   useEffect(() => {
     const id = setTimeout(() => setTerm(search.trim()), 300);
     return () => clearTimeout(id);
@@ -61,11 +64,17 @@ export default function DriverCommissionPage() {
   const foundOrder = orderId ? ((orderData as any)?.data as DriverCommissionReport | undefined)?.orders?.[0] : undefined;
   const foundDriver = orderId ? ((orderData as any)?.data as DriverCommissionReport | undefined)?.drivers?.[0] : undefined;
 
+  const isDue = (d: { remaining: number }) => Number(d.remaining) > 0.009;
+  const isCollected = (d: { remaining: number; collected: number }) => !isDue(d) && Number(d.collected) > 0;
   const drivers = useMemo(() => {
-    const list = report?.drivers ?? [];
+    let list = report?.drivers ?? [];
+    if (collectFilter === "due") list = list.filter(isDue);
+    if (collectFilter === "collected") list = list.filter(isCollected);
     if (!term) return list;
     return list.filter(d => matchesSearch(term, d.name, d.phone ?? "", String(d.deliveryId)));
-  }, [report, term]);
+  }, [report, term, collectFilter]);
+  const dueCount = (report?.drivers ?? []).filter(isDue).length;
+  const collectedCount = (report?.drivers ?? []).filter(isCollected).length;
   const maxCommission = Math.max(1, ...(report?.drivers ?? []).map(d => d.commission));
 
   const selected: DriverCommissionRow | undefined =
@@ -172,6 +181,24 @@ export default function DriverCommissionPage() {
                     onChange={e => setSearch(e.target.value)}
                     placeholder={isAr ? "اسم المندوب أو موبايله أو رقم أوردر..." : "Driver name, phone or order number..."}
                   />
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {([
+                    ["all", isAr ? `الكل (${report?.drivers?.length ?? 0})` : `All (${report?.drivers?.length ?? 0})`],
+                    ["due", isAr ? `لسه عليهم (${dueCount})` : `Still owe (${dueCount})`],
+                    ["collected", isAr ? `اتحصّل منهم (${collectedCount})` : `Collected (${collectedCount})`],
+                  ] as const).map(([key, label]) => (
+                    <Button
+                      key={key}
+                      type="button"
+                      size="sm"
+                      variant={collectFilter === key ? "default" : "outline"}
+                      className="h-8 text-xs"
+                      onClick={() => setCollectFilter(key)}
+                    >
+                      {label}
+                    </Button>
+                  ))}
                 </div>
                 {isFetching && <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />}
               </div>

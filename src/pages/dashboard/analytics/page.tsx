@@ -29,12 +29,14 @@ import { useTranslations } from "@/lib/i18n";
 import { useSearchParams, useRouter, usePathname } from "@/lib/navigation";
 import { useCityStore } from "@/store/cityStore";
 import CitySelector from "@/components/shared/CitySelector";
+import { useIsCityAdmin } from "@/hooks/useIsMainAdmin";
 
 export default function AnalyticsPage(): JSX.Element {
   const t = useTranslations();
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
+  const isCityAdmin = useIsCityAdmin();
   const { selectedCityId } = useCityStore();
 
   const urlTab = searchParams.get("tab") as "drivers" | "stores" | "customers" | null;
@@ -229,7 +231,8 @@ export default function AnalyticsPage(): JSX.Element {
             </p>
           </div>
           <div className="flex items-center gap-3">
-            <CitySelector />
+            {/* A city admin only ever sees his own city (the API scopes it). */}
+            {!isCityAdmin && <CitySelector />}
           </div>
         </div>
 
