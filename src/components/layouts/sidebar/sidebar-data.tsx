@@ -166,7 +166,7 @@ export const links = ({
             title: "delivery",
             url: "/delivery"
           },
-          (permissions?.accounting?.get || permissions?.withdraw?.get) && {
+          (permissions?.accounting?.get || permissions?.withdraw?.get || permissions?.["driver-commission"]?.get) && {
             title: "driverCommissionReport",
             url: "/driver-commission"
           },
@@ -299,7 +299,11 @@ export const links = ({
         permissions?.fund?.get ||
         permissions?.transactions?.get ||
         permissions?.wallet?.get ||
-        permissions?.accounting?.get) && {
+        permissions?.accounting?.get ||
+        // A city admin: his city's drivers' money only.
+        permissions?.["driver-commission"]?.get ||
+        permissions?.["delivery/withdrawals"]?.get ||
+        permissions?.["delivery/cash-settlements"]?.get) && {
         // Money pages: only with a money permission (drivers / stores access alone isn't enough).
         title: "accounting",
         items: [
@@ -319,11 +323,11 @@ export const links = ({
             title: "wallet",
             url: "/wallet"
           },
-          (permissions?.accounting?.get || permissions?.withdraw?.get) && {
+          (permissions?.accounting?.get || permissions?.withdraw?.get || permissions?.["delivery/withdrawals"]?.get) && {
             title: "Driver Withdrawals",
             url: "/delivery/withdrawals"
           },
-          (permissions?.accounting?.get || permissions?.withdraw?.get) && {
+          (permissions?.accounting?.get || permissions?.withdraw?.get || permissions?.["delivery/cash-settlements"]?.get) && {
             title: "Cash Settlements",
             url: "/delivery/cash-settlements"
           },
@@ -331,7 +335,7 @@ export const links = ({
             title: "Partner Settlements",
             url: "/partner-settlements"
           },
-          (permissions?.accounting?.get || permissions?.withdraw?.get) && {
+          (permissions?.accounting?.get || permissions?.withdraw?.get || permissions?.["driver-commission"]?.get) && {
             title: "driverCommissionReport",
             url: "/driver-commission"
           }

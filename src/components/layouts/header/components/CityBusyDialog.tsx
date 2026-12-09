@@ -18,7 +18,17 @@ type BusySettings = {
   busyMode: boolean;
   busyCityIds: number[];
   busyCityMessages: Record<string, string>;
+  // When busy ends by itself: { all?: ISO, "<cityId>"?: ISO }.
+  busyUntil: Record<string, string>;
 };
+
+// How long a new pause lasts; 0 = until it's reopened by hand.
+const DURATIONS = [
+  { minutes: 30, ar: "نص ساعة", en: "30 min" },
+  { minutes: 60, ar: "ساعة", en: "1 hour" },
+  { minutes: 120, ar: "ساعتين", en: "2 hours" },
+  { minutes: 0, ar: "لحد ما أفتحه", en: "Until I reopen" },
+];
 
 /**
  * Order pause ("busy") per city. Each city has its own switch and optional
@@ -41,8 +51,10 @@ export function CityBusyDialog({
 }) {
   const ar = locale === "ar";
   const [cities, setCities] = useState<City[]>([]);
-  const [settings, setSettings] = useState<BusySettings>({ busyMode: false, busyCityIds: [], busyCityMessages: {} });
+  const [settings, setSettings] = useState<BusySettings>({ busyMode: false, busyCityIds: [], busyCityMessages: {}, busyUntil: {} });
   const [cityBusy, setCityBusy] = useState(false); // city admin: their city's state
+  const [cityUntil, setCityUntil] = useState<string | null>(null); // city admin: when it reopens
+  const [minutes, setMinutes] = useState(60);
   const [messages, setMessages] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [savingId, setSavingId] = useState<number | "all" | null>(null);
@@ -64,10 +76,12 @@ export function CityBusyDialog({
         busyMode: Boolean(cfg.busyMode),
         busyCityIds: Array.isArray(cfg.busyCityIds) ? cfg.busyCityIds.map(Number) : [],
         busyCityMessages: cfg.busyCityMessages && typeof cfg.busyCityMessages === "object" ? cfg.busyCityMessages : {},
+        busyUntil: cfg.busyUntil && typeof cfg.busyUntil === "object" ? cfg.busyUntil : {},
       };
       setSettings(next);
       setMessages(next.busyCityMessages);
       setCityBusy(Boolean(data?.busy?.active));
+      setCityUntil(data?.busy?.until ?? null);
       const raw = citiesRes?.data?.data;
       const list: City[] = onlyCityId ? (raw ? [raw] : []) : Array.isArray(raw) ? raw : raw?.data ?? [];
       setCities(list);
@@ -86,13 +100,22 @@ export function CityBusyDialog({
   const isCityPaused = (id: number) =>
     onlyCityId ? cityBusy : settings.busyMode && (settings.busyCityIds.length === 0 || settings.busyCityIds.includes(id));
 
-  const saveCity = async (id: number, busy: boolean) => {
+  // When a paused city reopens by itself (null = until reopened by hand).
+  const untilOf = (id: number) =>
+    onlyCityId ? cityUntil : settings.busyUntil[String(id)] ?? settings.busyUntil.all ?? null;
+  const clock = (iso: string) =>
+    new Intl.DateTimeFormat(ar ? "ar-EG" : "en-US", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Cairo" }).format(new Date(iso));
+
+  // withTimer: switching a city on starts the chosen duration; saving only
+  // the message of a paused city keeps its timer.
+  const saveCity = async (id: number, busy: boolean, withTimer = true) => {
     setSavingId(id);
     try {
       await apiClient.patch("/api/settings/busy-city", {
         cityId: id,
         busy,
         messageAr: (messages[String(id)] ?? "").trim(),
+        ...(busy && withTimer ? { minutes } : {}),
       });
       toast.success(
         busy
@@ -111,7 +134,7 @@ export function CityBusyDialog({
   const setAll = async (busy: boolean) => {
     setSavingId("all");
     try {
-      await apiClient.patch("/api/settings/app-status", { busyMode: busy, busyCityIds: [] });
+      await apiClient.patch("/api/settings/app-status", { busyMode: busy, busyCityIds: [], ...(busy ? { busyMinutes: minutes } : {}) });
       toast.success(
         busy
           ? ar ? "🟠 الطلبات اتوقفت في كل المدن" : "🟠 Orders paused in every city"
@@ -150,6 +173,31 @@ export function CityBusyDialog({
           </div>
         ) : (
           <div className="space-y-3">
+            {/* How long a pause lasts — then the city reopens by itself. */}
+            <div className="rounded-xl border p-3">
+              <p className="mb-2 text-xs font-semibold text-muted-foreground">
+                {ar ? "مدة المشغول (لما توقّف مدينة أو كل المدن):" : "Pause for (when you pause a city or every city):"}
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {DURATIONS.map((d) => (
+                  <Button
+                    key={d.minutes}
+                    type="button"
+                    size="sm"
+                    variant={minutes === d.minutes ? "default" : "outline"}
+                    className="h-7 text-xs"
+                    onClick={() => setMinutes(d.minutes)}
+                  >
+                    {ar ? d.ar : d.en}
+                  </Button>
+                ))}
+              </div>
+              <p className="mt-2 text-[11px] text-muted-foreground">
+                {ar
+                  ? "المشغول بيوقف الطلبات الجديدة بس والتطبيق يفضل مفتوح، وبعد المدة بيرجع يشتغل لوحده. قفل التطبيق للصيانة من المفتاح اللي جنبه."
+                  : "Busy only stops new orders; the app stays open and reopens by itself after the time. Close the app for maintenance with the switch next to it."}
+              </p>
+            </div>
             {!onlyCityId && (
               <div
                 className={`flex items-center justify-between gap-3 rounded-xl border p-3 ${
@@ -160,7 +208,9 @@ export function CityBusyDialog({
                   <p className="font-semibold">{ar ? "كل المدن" : "Every city"}</p>
                   <p className="text-xs text-muted-foreground">
                     {allPaused
-                      ? ar ? "كل المدن موقوفة دلوقتي" : "Every city is paused now"
+                      ? settings.busyUntil.all
+                        ? ar ? `كل المدن موقوفة لحد ${clock(settings.busyUntil.all)}` : `Every city paused until ${clock(settings.busyUntil.all)}`
+                        : ar ? "كل المدن موقوفة دلوقتي" : "Every city is paused now"
                       : ar ? `${pausedCount} مدينة موقوفة من ${cities.length}` : `${pausedCount} of ${cities.length} cities paused`}
                   </p>
                 </div>
@@ -208,7 +258,11 @@ export function CityBusyDialog({
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold">{name(c.name) || `#${id}`}</p>
                         <p className={`text-xs ${paused ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-400"}`}>
-                          {paused ? (ar ? "موقوفة — مفيش طلبات جديدة" : "Paused — no new orders") : ar ? "شغّالة" : "Open"}
+                          {paused
+                            ? untilOf(id)
+                              ? ar ? `موقوفة لحد ${clock(untilOf(id)!)} — بعدها ترجع لوحدها` : `Paused until ${clock(untilOf(id)!)}`
+                              : ar ? "موقوفة لحد ما تفتحها — مفيش طلبات جديدة" : "Paused until reopened — no new orders"
+                            : ar ? "شغّالة" : "Open"}
                         </p>
                       </div>
                       {savingId === id ? (
@@ -235,7 +289,7 @@ export function CityBusyDialog({
                           variant="outline"
                           className="h-8 text-xs"
                           disabled={savingId !== null}
-                          onClick={() => saveCity(id, true)}
+                          onClick={() => saveCity(id, true, false)}
                         >
                           {ar ? "حفظ الرسالة" : "Save"}
                         </Button>

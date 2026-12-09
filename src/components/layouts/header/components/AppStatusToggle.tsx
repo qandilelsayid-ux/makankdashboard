@@ -28,7 +28,7 @@ import { useIsMainAdmin } from "@/hooks/useIsMainAdmin";
 import { CityBusyDialog } from "./CityBusyDialog";
 
 type AppClosurePreset = {
-  id: "maintenance" | "friday_prayer" | "high_demand" | "custom";
+  id: "maintenance" | "friday_prayer" | "custom";
   labelAr: string;
   labelEn: string;
   titleAr: string;
@@ -55,15 +55,6 @@ const APP_CLOSURE_PRESETS: AppClosurePreset[] = [
     titleEn: "Closed for Friday Prayer",
     messageAr: "التطبيق متوقف مؤقتاً لوقت صلاة الجمعة، سنعود فور انتهاء الصلاة.",
     messageEn: "The app is temporarily paused for Friday prayer. We will resume right after prayer.",
-  },
-  {
-    id: "high_demand",
-    labelAr: "ضغط طلبات / مشغولون حالياً",
-    labelEn: "Busy / High Demand",
-    titleAr: "مشغولون حالياً لضغط الطلبات",
-    titleEn: "Busy Due to High Demand",
-    messageAr: "نعتذر عن استقبال الطلبات مؤقتاً بسبب ضغط الطلبات الحالي، سنعود قريباً.",
-    messageEn: "Orders are temporarily paused due to high demand. Please check back shortly.",
   },
   {
     id: "custom",
