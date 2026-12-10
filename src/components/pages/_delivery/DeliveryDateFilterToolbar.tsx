@@ -1,13 +1,12 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Calendar as CalendarIcon, RotateCcw, Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useSearchParams, usePathname } from "@/lib/navigation";
-import { useTranslations } from "@/lib/i18n";
 
 interface DeliveryDateFilterToolbarProps {
   currentFromDate?: string;
@@ -20,7 +19,6 @@ export default function DeliveryDateFilterToolbar({
   currentToDate,
   currentDate
 }: DeliveryDateFilterToolbarProps): JSX.Element {
-  const t = useTranslations();
   const searchParams = useSearchParams();
   const navigate = useNavigate();
   const pathname = usePathname();
@@ -31,7 +29,15 @@ export default function DeliveryDateFilterToolbar({
     currentFromDate || currentToDate || currentDate ? "CUSTOM" : "TODAY"
   );
 
-  const todayStr = new Date().toISOString().split("T")[0];
+  const todayParts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit"
+  }).formatToParts(new Date()).map(({ type, value }) => [type, value]));
+  const todayStr = `${todayParts.year}-${todayParts.month}-${todayParts.day}`;
+  const dateWithOffset = (days: number) => {
+    const date = new Date(`${todayStr}T12:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+  };
 
   const updateRangeParams = (fromVal: string, toVal: string, presetName: string) => {
     setActivePreset(presetName);
@@ -40,6 +46,9 @@ export default function DeliveryDateFilterToolbar({
 
     const params = new URLSearchParams(searchParams.toString());
     params.delete("date");
+    params.delete("page");
+    params.delete("clientStartDate");
+    params.delete("clientEndDate");
 
     if (fromVal) {
       params.set("fromDate", fromVal);
@@ -60,22 +69,19 @@ export default function DeliveryDateFilterToolbar({
     updateRangeParams(todayStr, todayStr, "TODAY");
   };
 
-  const handleLast7Days = () => {
-    const d = new Date();
-    d.setDate(d.getDate() - 7);
-    const startStr = d.toISOString().split("T")[0];
-    updateRangeParams(startStr, todayStr, "WEEK");
+  const handleYesterday = () => {
+    const yesterday = dateWithOffset(-1);
+    updateRangeParams(yesterday, yesterday, "YESTERDAY");
   };
 
-  const handleLast30Days = () => {
-    const d = new Date();
-    d.setDate(d.getDate() - 30);
-    const startStr = d.toISOString().split("T")[0];
-    updateRangeParams(startStr, todayStr, "MONTH");
+  const handleThisWeek = () => {
+    const weekday = new Date(`${todayStr}T12:00:00Z`).getUTCDay();
+    const daysSinceSaturday = (weekday + 1) % 7;
+    updateRangeParams(dateWithOffset(-daysSinceSaturday), todayStr, "WEEK");
   };
 
-  const handleAllTime = () => {
-    updateRangeParams("", "", "ALL");
+  const handleThisMonth = () => {
+    updateRangeParams(`${todayStr.slice(0, 7)}-01`, todayStr, "MONTH");
   };
 
   const handleCustomSubmit = (e: React.FormEvent) => {
@@ -117,27 +123,27 @@ export default function DeliveryDateFilterToolbar({
           </Button>
           <Button
             size="sm"
-            variant={activePreset === "WEEK" ? "default" : "outline"}
-            onClick={handleLast7Days}
+            variant={activePreset === "YESTERDAY" ? "default" : "outline"}
+            onClick={handleYesterday}
             className="text-xs h-8"
           >
-            آخر 7 أيام
+            أمس
+          </Button>
+          <Button
+            size="sm"
+            variant={activePreset === "WEEK" ? "default" : "outline"}
+            onClick={handleThisWeek}
+            className="text-xs h-8"
+          >
+            هذا الأسبوع
           </Button>
           <Button
             size="sm"
             variant={activePreset === "MONTH" ? "default" : "outline"}
-            onClick={handleLast30Days}
+            onClick={handleThisMonth}
             className="text-xs h-8"
           >
-            آخر 30 يوم
-          </Button>
-          <Button
-            size="sm"
-            variant={activePreset === "ALL" ? "default" : "outline"}
-            onClick={handleAllTime}
-            className="text-xs h-8"
-          >
-            الكل (All Time)
+            هذا الشهر
           </Button>
         </div>
 

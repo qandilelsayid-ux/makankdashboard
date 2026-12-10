@@ -4,7 +4,7 @@ import CustomHeader from "@/components/layouts/header/CustomHeader";
 import DeliveryProfileHeader from "@/components/pages/_delivery/DeliveryProfileHeader";
 import DeliveryScheduleSection from "@/components/pages/_delivery/DeliveryScheduleSection";
 import DeliveryDateFilterToolbar from "@/components/pages/_delivery/DeliveryDateFilterToolbar";
-import DriverOrdersTable from "@/components/pages/_delivery/DriverOrdersTable";
+import DriverOrdersTable, { driverOrderStatus } from "@/components/pages/_delivery/DriverOrdersTable";
 import { DriverCommissionSection } from "@/components/pages/_driverCommission/DriverCommissionSection";
 import ResetWalletAction from "@/components/pages/_delivery/ResetWalletAction";
 import { Badge } from "@/components/ui/badge";
@@ -52,6 +52,25 @@ type DashboardOrder = {
   }>;
 };
 
+type DriverPeriodAccount = {
+  cashCollected: number;
+  cashRemittance: number;
+  cashToAccountFor?: number;
+  cashCommission?: number;
+  otherCashDue?: number;
+  cashDeliveryRetained: number;
+  deliveryFees: number;
+  tips: number;
+  deliverySupport: number;
+  orderReimbursements: number;
+  deliveryEarnings: number;
+  dueFromPlatform: number;
+  netSettlement?: number;
+  onlineOrdersTotal: number;
+  platformCommission: number;
+  payments: Array<{ method: string; orders: number; orderTotal: number; deliveryFees: number; tips: number; dueFromPlatform: number }>;
+};
+
 type DeliveryDashboard = {
   profile?: Record<string, any>;
   statistics?: {
@@ -68,6 +87,7 @@ type DeliveryDashboard = {
     collectedCash?: number;
     cashCollectedInPeriod?: number;
     cashInHand?: number;
+    periodAccount?: DriverPeriodAccount;
   };
   acceptanceSummary?: {
     acceptedOrders?: number;
@@ -103,6 +123,83 @@ function getStatusVariant(status?: string | null): "success" | "warning" | "dest
   return "secondary";
 }
 
+function DriverPeriodFinance({ account, ar }: { account: DriverPeriodAccount; ar: boolean }) {
+  const payments: Record<string, [string, string]> = {
+    CASH: ["كاش", "Cash"], CARD: ["بطاقة بنكية", "Bank card"], WALLET: ["محفظة التطبيق", "App wallet"],
+    INSTAPAY: ["إنستاباي", "InstaPay"], VODAFONE_CASH: ["فودافون كاش", "Vodafone Cash"],
+    BANK_TRANSFER: ["تحويل بنكي", "Bank transfer"], TRANSFER: ["تحويل", "Transfer"], ONLINE: ["أونلاين", "Online"],
+  };
+  const label = (arabic: string, english: string) => ar ? arabic : english;
+  const net = account.netSettlement;
+  const primary = [
+    [label("الكاش المحصّل من العملاء", "Cash collected from customers"), account.cashCollected],
+    [label("التوريد شامل مستحقات المطاعم", "Cash to account for, including amounts due to stores"),
+      account.cashToAccountFor ?? account.cashCollected - account.cashDeliveryRetained],
+    [label("أرباح التوصيل المدفوعة للمندوب كاش", "Driver earnings already received in cash"), account.cashDeliveryRetained],
+  ] as const;
+  const earnings = [
+    [label("رسوم التوصيل المدفوعة", "Delivery fees paid by customers"), account.deliveryFees],
+    [label("الإكراميات", "Tips"), account.tips],
+  ] as Array<readonly [string, number]>;
+  earnings.push([label("دعم التوصيل من مكانك", "Makanak delivery subsidy"), account.deliverySupport]);
+  if (account.orderReimbursements) earnings.push([label("تعويضات الطلبات", "Order reimbursements"), account.orderReimbursements]);
+  const settlement = [
+    [label("المتبقي للمندوب قبل المقاصة", "Remaining due to the driver before settlement"), account.dueFromPlatform],
+    [account.cashCommission === undefined ? label("المستحق للإدارة من الكاش", "Cash owed to Makanak")
+      : label("عمولة الكاش المستحقة على المندوب", "Cash order commission owed by the driver"), account.cashCommission ?? account.cashRemittance],
+  ] as Array<readonly [string, number]>;
+  if (account.otherCashDue) settlement.push([label("مبالغ كاش أخرى مستحقة للإدارة", "Other cash owed to Makanak"), account.otherCashDue]);
+
+  return <section className="space-y-4">
+    <div className="grid gap-3 sm:grid-cols-3">
+      {primary.map(([title, value]) => <div key={title} className="rounded-xl border bg-primary/5 p-3">
+        <p className="text-sm text-muted-foreground">{title}</p>
+        <p className="mt-1 text-xl font-semibold"><PriceAmount value={value} /></p>
+      </div>)}
+    </div>
+    <div className="grid gap-3 lg:grid-cols-2">
+      <dl className="space-y-2 rounded-xl border p-3">
+        {earnings.map(([title, value]) => <div key={title} className="flex justify-between gap-3 text-sm">
+          <dt>{title}</dt><dd className="shrink-0 font-medium"><PriceAmount value={value} /></dd>
+        </div>)}
+        <div className="flex justify-between gap-3 border-t pt-2 font-semibold">
+          <dt>{label("إجمالي أرباح التوصيل", "Total delivery earnings")}</dt><dd><PriceAmount value={account.deliveryEarnings} /></dd>
+        </div>
+      </dl>
+      {typeof net === "number" && <dl className="space-y-2 rounded-xl border bg-primary/5 p-3">
+        {settlement.map(([title, value]) => <div key={title} className="flex justify-between gap-3 text-sm">
+          <dt>{title}</dt><dd className="shrink-0 font-medium"><PriceAmount value={value} /></dd>
+        </div>)}
+        <div className="flex justify-between gap-3 border-t pt-2">
+          <dt><p className="font-semibold">{label("الصافي بعد المقاصة", "Net after settlement")}</p>
+            <p className="text-sm text-muted-foreground">{net > 0 ? label("مكانك تدفع للمندوب", "Makanak pays the driver") :
+              net < 0 ? label("المندوب يورّد لمكانك", "The driver pays Makanak") : label("الحساب متعادل", "The account is balanced")}</p></dt>
+          <dd className="shrink-0 text-xl font-bold"><PriceAmount value={Math.abs(net)} /></dd>
+        </div>
+      </dl>}
+    </div>
+    <dl className="grid gap-2 rounded-xl border p-3 sm:grid-cols-2">
+      <div className="flex justify-between gap-3 text-sm"><dt>{label("إجمالي الطلبات الأونلاين شامل التوصيل", "Online order total including delivery")}</dt>
+        <dd><PriceAmount value={account.onlineOrdersTotal} /></dd></div>
+      <div className="flex justify-between gap-3 text-sm"><dt>{label("عمولة المنصة للفترة", "Platform commission for this period")}</dt>
+        <dd><PriceAmount value={account.platformCommission} /></dd></div>
+    </dl>
+    {account.payments.length > 0 && <div className="overflow-x-auto rounded-xl border">
+      <table className="w-full min-w-[580px] text-start text-sm">
+        <thead className="bg-muted/50"><tr>{[
+          label("طريقة الدفع", "Payment method"), label("إجمالي الطلبات", "Total paid"),
+          label("رسوم التوصيل المدفوعة", "Delivery fees"), label("الإكراميات", "Tips"), label("مستحق من مكانك", "Due from Makanak"),
+        ].map(title => <th key={title} className="p-2 text-start font-medium">{title}</th>)}</tr></thead>
+        <tbody>{account.payments.map(payment => <tr key={payment.method} className="border-t">
+          <td className="p-2">{(payments[payment.method] ?? payments.ONLINE)[ar ? 0 : 1]} <span className="text-muted-foreground">({payment.orders})</span></td>
+          {[payment.orderTotal, payment.deliveryFees, payment.tips, payment.dueFromPlatform].map((value, index) =>
+            <td key={index} className="whitespace-nowrap p-2"><PriceAmount value={value} /></td>)}
+        </tr>)}</tbody>
+      </table>
+    </div>}
+  </section>;
+}
+
 const page = async ({ params, searchParams }: { params: Params; searchParams: SearchParams }) => {
   const t = await getTranslations();
   const locale = await getLocale();
@@ -117,6 +214,9 @@ const page = async ({ params, searchParams }: { params: Params; searchParams: Se
   if (selectedDate) dashboardParams.date = selectedDate;
   if (fromDate) dashboardParams.fromDate = fromDate;
   if (toDate) dashboardParams.toDate = toDate;
+  const status = driverOrderStatus(resolvedSearchParams.status);
+  if (status) dashboardParams.status = status;
+  if (typeof resolvedSearchParams.search === "string") dashboardParams.search = resolvedSearchParams.search;
 
   const [response, scheduleResponse] = await Promise.all([
     fetchHelper<DeliveryDashboard>({
@@ -153,7 +253,6 @@ const page = async ({ params, searchParams }: { params: Params; searchParams: Se
   const acceptanceSummary = dashboard.acceptanceSummary ?? {};
   const orders = dashboard.orders ?? [];
   const rejectedOrders = orders.filter(order => ["REJECTED", "CANCELLED", "PAYMENT_FAILD", "PAYMENT_FAILED"].includes(String(order.status)));
-  const acceptedOrders = orders.filter(order => !["REJECTED", "CANCELLED", "PAYMENT_FAILD", "PAYMENT_FAILED"].includes(String(order.status)));
   const dateValue = selectedDate || statistics.selectedDate;
 
   return (
@@ -185,7 +284,7 @@ const page = async ({ params, searchParams }: { params: Params; searchParams: Se
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-muted-foreground">{t("Accepted Orders")}</p>
-                  <p className="mt-2 text-3xl font-bold">{statistics.acceptedOrders ?? acceptedOrders.length}</p>
+                  <p className="mt-2 text-3xl font-bold">{statistics.acceptedOrders ?? orders.length}</p>
                 </div>
                 <PackageCheck className="h-8 w-8 text-emerald-500" />
               </div>
@@ -236,31 +335,32 @@ const page = async ({ params, searchParams }: { params: Params; searchParams: Se
             </CardTitle>
             <ResetWalletAction deliveryId={deliveryId} />
           </CardHeader>
+          {financialSummary.periodAccount && <CardContent><DriverPeriodFinance account={financialSummary.periodAccount} ar={locale === "ar"} /></CardContent>}
           <CardContent className="grid gap-4 md:grid-cols-3 xl:grid-cols-6">
             <div className="rounded-2xl border bg-muted/20 p-4">
               <p className="text-xs text-muted-foreground">{t("Orders Amount")}</p>
               <p className="mt-2 text-xl font-bold"><PriceAmount value={financialSummary.totalOrdersAmount} /></p>
             </div>
-            <div className="rounded-2xl border bg-muted/20 p-4">
+            {!financialSummary.periodAccount && <><div className="rounded-2xl border bg-muted/20 p-4">
               <p className="text-xs text-muted-foreground">{t("Driver Delivery Earnings")}</p>
               <p className="mt-2 text-xl font-bold"><PriceAmount value={financialSummary.deliveryFees} /></p>
             </div>
             <div className="rounded-2xl border bg-muted/20 p-4">
               <p className="text-xs text-muted-foreground">{t("Admin Commission")}</p>
               <p className="mt-2 text-xl font-bold"><PriceAmount value={financialSummary.adminCommission} /></p>
-            </div>
+            </div></>}
             <div className="rounded-2xl border bg-violet-50/40 dark:bg-violet-950/20 border-violet-200 p-4">
               <p className="text-xs text-violet-700 dark:text-violet-300 font-semibold">رصيد المحفظة</p>
               <p className="mt-2 text-xl font-bold text-violet-900 dark:text-violet-100"><PriceAmount value={financialSummary.walletBalance} /></p>
             </div>
             <div className="rounded-2xl border bg-amber-50/40 dark:bg-amber-950/20 border-amber-200 p-4">
-              <p className="text-xs text-amber-700 dark:text-amber-300 font-semibold">{t("Driver Cash Held")}</p>
+              <p className="text-xs text-amber-700 dark:text-amber-300 font-semibold">{locale === "ar" ? "الكاش المحصّل بالدورة الحالية" : "Cash collected in the current cycle"}</p>
               <p className="mt-2 text-xl font-bold text-amber-900 dark:text-amber-100"><PriceAmount value={financialSummary.cashInHand ?? (!Object.keys(dashboardParams).length ? financialSummary.collectedCash : undefined)} /></p>
             </div>
-            <div className="rounded-2xl border bg-muted/20 p-4">
+            {!financialSummary.periodAccount && <div className="rounded-2xl border bg-muted/20 p-4">
               <p className="text-xs text-muted-foreground">{t("Driver Cash Collected In Period")}</p>
               <p className="mt-2 text-xl font-bold"><PriceAmount value={financialSummary.cashCollectedInPeriod ?? (Object.keys(dashboardParams).length ? financialSummary.collectedCash : undefined)} /></p>
-            </div>
+            </div>}
           </CardContent>
         </Card>
 
@@ -273,9 +373,9 @@ const page = async ({ params, searchParams }: { params: Params; searchParams: Se
               <div className="flex items-center justify-between">
                 <div>
                   <p className="font-semibold text-emerald-800 dark:text-emerald-100">{t("Accepted Orders")}</p>
-                  <p className="mt-1 text-sm text-emerald-700 dark:text-emerald-300">{t("Orders assigned or still active with this delivery")}</p>
+                  <p className="mt-1 text-sm text-emerald-700 dark:text-emerald-300">{locale === "ar" ? "الطلبات المسندة للمندوب في الجدول" : "Assigned orders in the table"}</p>
                 </div>
-                <Badge variant="success">{acceptanceSummary.acceptedOrders ?? acceptedOrders.length}</Badge>
+                <Badge variant="success">{acceptanceSummary.acceptedOrders ?? orders.length}</Badge>
               </div>
             </div>
             <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 dark:border-rose-900 dark:bg-rose-950/30">
@@ -290,7 +390,7 @@ const page = async ({ params, searchParams }: { params: Params; searchParams: Se
           </CardContent>
         </Card>
 
-        <DriverOrdersTable deliveryId={deliveryId} />
+        <DriverOrdersTable deliveryId={deliveryId} date={dateValue} fromDate={fromDate} toDate={toDate} />
       </div>
     </>
   );
