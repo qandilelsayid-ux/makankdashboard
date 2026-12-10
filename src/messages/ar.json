@@ -3664,5 +3664,8 @@
   "storeAccounts": "حسابات المتجر",
   "pricing": "الأسعار والعروض",
   "currentDiscount": "الخصم الحالي",
-  "noCurrentDiscount": "مفيش خصم على المتجر دلوقتي"
+  "noCurrentDiscount": "مفيش خصم على المتجر دلوقتي",
+  "Driver Delivery Earnings": "أرباح توصيل المندوب",
+  "Driver Cash Held": "الكاش الحالي مع المندوب",
+  "Driver Cash Collected In Period": "الكاش المحصّل في الفترة"
 }

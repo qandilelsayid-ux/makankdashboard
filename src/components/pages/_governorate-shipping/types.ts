@@ -126,6 +126,7 @@ export interface ShippingRoute {
 
 export interface ShippingOrder {
   id: number;
+  tripId?: number | null;
   orderNumber: string;
   customerId: number;
   cityId?: number | null;

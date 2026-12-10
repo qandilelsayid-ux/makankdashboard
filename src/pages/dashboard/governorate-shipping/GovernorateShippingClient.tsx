@@ -3,6 +3,7 @@
 import { fetchHelper } from "@/api/fetch";
 import CitySelector from "@/components/shared/CitySelector";
 import { OrdersTab } from "@/components/pages/_governorate-shipping/OrdersTab";
+import { TripsTab } from "@/components/pages/_governorate-shipping/TripsTab";
 import { RoutesTab } from "@/components/pages/_governorate-shipping/RoutesTab";
 import { ShippingOptionsTab } from "@/components/pages/_governorate-shipping/ShippingOptionsTab";
 import { ShippingFormTab } from "@/components/pages/_governorate-shipping/ShippingFormTab";
@@ -18,10 +19,10 @@ import {
 import { apiClient } from "@/lib/axios";
 import { useCityStore } from "@/store/cityStore";
 import { useQuery } from "@tanstack/react-query";
-import { Boxes, Building2, ClipboardList, MapPin, Package, ShieldCheck, Truck } from "lucide-react";
+import { Boxes, Building2, CalendarDays, ClipboardList, MapPin, Package, ShieldCheck, Truck } from "lucide-react";
 import { useMemo, useState } from "react";
 
-type TabId = "orders" | "routes" | "options" | "form" | "villages" | "governorates";
+type TabId = "orders" | "trips" | "routes" | "options" | "form" | "villages" | "governorates";
 
 export default function GovernorateShippingClient(): JSX.Element {
   const [activeTab, setActiveTab] = useState<TabId>("orders");
@@ -108,6 +109,7 @@ export default function GovernorateShippingClient(): JSX.Element {
 
   const tabs: Array<{ id: TabId; label: string; icon: typeof Package }> = [
     { id: "orders", label: "طلبات الشحن", icon: Package },
+    { id: "trips", label: "جدولة الرحلات", icon: CalendarDays },
     { id: "routes", label: "المسارات والأسعار", icon: Truck },
     { id: "options", label: "الحمولة والأوزان", icon: Boxes },
     { id: "form", label: "بيلدر صفحة الشحن", icon: ClipboardList },
@@ -123,21 +125,21 @@ export default function GovernorateShippingClient(): JSX.Element {
           <ShieldCheck className="w-5 h-5 text-primary shrink-0 mt-0.5" />
           <div>
             <div className="font-bold text-sm text-foreground">
-              {isCityAdmin
+              {activeTab === "trips" ? "تشغيل رحلات المحلة الكبرى" : isCityAdmin
                 ? `إدارة شحن مدينة: ${formatCityLabel(currentCityObj)}`
                 : effectiveCityId
                   ? `عرض إدارة شحن مدينة: ${formatCityLabel(currentCityObj)}`
                   : "عرض جميع المدن (سوبر أدمن)"}
             </div>
             <p className="text-muted-foreground mt-0.5">
-              {isCityAdmin
+              {activeTab === "trips" ? "جدول الشحنات المنطلقة من المحلة إلى المدن والقرى." : isCityAdmin
                 ? "قرى مدينتك وأوبشنات الحمولة ومساراتك وطلباتك معزولة لمدينتك فقط، والمحافظات ومراكزها متاحة للتوصيل لأي مكان."
                 : "اختر مدينة من القائمة لإدارة قراها وأوبشنات الحمولة والوزن ومساراتها، أو اعرض الكل."}
             </p>
           </div>
         </div>
 
-        {!isCityAdmin && (
+        {!isCityAdmin && activeTab !== "trips" && (
           <div className="flex items-center gap-2 shrink-0">
             <span className="text-xs font-semibold text-muted-foreground">فلتر المدينة:</span>
             <CitySelector className="w-[200px]" />
@@ -169,6 +171,8 @@ export default function GovernorateShippingClient(): JSX.Element {
       </div>
 
       {activeTab === "orders" && <OrdersTab key={effectiveCityId ?? "all"} effectiveCityId={effectiveCityId} />}
+
+      {activeTab === "trips" && <TripsTab />}
 
       {activeTab === "form" && <ShippingFormTab key={effectiveCityId ?? "all"} cityId={effectiveCityId} />}
 

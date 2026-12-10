@@ -667,7 +667,8 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                         {selectedOrder.cashSettledAt && (
                           <div>التسوية {new Date(selectedOrder.cashSettledAt).toLocaleString("ar-EG")} · حساب #{selectedOrder.cashSettledById}</div>
                         )}
-                        {selectedOrder.cashStatus === "COLLECTED" && ["DELIVERED", "CANCELLED"].includes(selectedOrder.status) && (
+                        {selectedOrder.tripId != null && <div>تسوية الشحنة ضمن الرحلة #{selectedOrder.tripId} من تبويب جدولة الرحلات.</div>}
+                        {selectedOrder.tripId == null && selectedOrder.cashStatus === "COLLECTED" && ["DELIVERED", "CANCELLED"].includes(selectedOrder.status) && (
                           <Button variant="outline" size="sm" disabled={settleCash.isPending} onClick={() => {
                             const refund = selectedOrder.status === "CANCELLED";
                             const reference = window.prompt(refund ? "بعد رد المبلغ، اكتب مرجع عملية الرد" : "بعد استلام الكاش، اكتب مرجع التوريد")?.trim();

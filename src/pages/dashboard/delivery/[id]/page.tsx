@@ -66,6 +66,8 @@ type DeliveryDashboard = {
     adminCommission?: number;
     walletBalance?: number;
     collectedCash?: number;
+    cashCollectedInPeriod?: number;
+    cashInHand?: number;
   };
   acceptanceSummary?: {
     acceptedOrders?: number;
@@ -217,7 +219,7 @@ const page = async ({ params, searchParams }: { params: Params; searchParams: Se
                 <div>
                   <p className="text-sm text-muted-foreground">{t("Selected Date")}</p>
                   <p className="mt-2 text-base font-semibold">
-                    {fromDate && toDate ? `${fromDate} → ${toDate}` : dateValue ? new Date(dateValue).toLocaleDateString(locale) : t("Today")}
+                    {fromDate && toDate ? `${fromDate} → ${toDate}` : dateValue ? new Date(dateValue).toLocaleDateString(locale, { timeZone: "Africa/Cairo" }) : t("Today")}
                   </p>
                 </div>
                 <Clock3 className="h-8 w-8 text-amber-500" />
@@ -234,13 +236,13 @@ const page = async ({ params, searchParams }: { params: Params; searchParams: Se
             </CardTitle>
             <ResetWalletAction deliveryId={deliveryId} />
           </CardHeader>
-          <CardContent className="grid gap-4 md:grid-cols-3 lg:grid-cols-5">
+          <CardContent className="grid gap-4 md:grid-cols-3 xl:grid-cols-6">
             <div className="rounded-2xl border bg-muted/20 p-4">
               <p className="text-xs text-muted-foreground">{t("Orders Amount")}</p>
               <p className="mt-2 text-xl font-bold"><PriceAmount value={financialSummary.totalOrdersAmount} /></p>
             </div>
             <div className="rounded-2xl border bg-muted/20 p-4">
-              <p className="text-xs text-muted-foreground">{t("Delivery Fees")}</p>
+              <p className="text-xs text-muted-foreground">{t("Driver Delivery Earnings")}</p>
               <p className="mt-2 text-xl font-bold"><PriceAmount value={financialSummary.deliveryFees} /></p>
             </div>
             <div className="rounded-2xl border bg-muted/20 p-4">
@@ -252,8 +254,12 @@ const page = async ({ params, searchParams }: { params: Params; searchParams: Se
               <p className="mt-2 text-xl font-bold text-violet-900 dark:text-violet-100"><PriceAmount value={financialSummary.walletBalance} /></p>
             </div>
             <div className="rounded-2xl border bg-amber-50/40 dark:bg-amber-950/20 border-amber-200 p-4">
-              <p className="text-xs text-amber-700 dark:text-amber-300 font-semibold">كاش طرف المندوب (COD)</p>
-              <p className="mt-2 text-xl font-bold text-amber-900 dark:text-amber-100"><PriceAmount value={financialSummary.collectedCash} /></p>
+              <p className="text-xs text-amber-700 dark:text-amber-300 font-semibold">{t("Driver Cash Held")}</p>
+              <p className="mt-2 text-xl font-bold text-amber-900 dark:text-amber-100"><PriceAmount value={financialSummary.cashInHand ?? (!Object.keys(dashboardParams).length ? financialSummary.collectedCash : undefined)} /></p>
+            </div>
+            <div className="rounded-2xl border bg-muted/20 p-4">
+              <p className="text-xs text-muted-foreground">{t("Driver Cash Collected In Period")}</p>
+              <p className="mt-2 text-xl font-bold"><PriceAmount value={financialSummary.cashCollectedInPeriod ?? (Object.keys(dashboardParams).length ? financialSummary.collectedCash : undefined)} /></p>
             </div>
           </CardContent>
         </Card>

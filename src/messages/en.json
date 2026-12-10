@@ -3661,5 +3661,8 @@
   "storeAccounts": "Store accounts",
   "pricing": "Prices & offers",
   "currentDiscount": "Current discount",
-  "noCurrentDiscount": "No discount on this store now"
+  "noCurrentDiscount": "No discount on this store now",
+  "Driver Delivery Earnings": "Driver delivery earnings",
+  "Driver Cash Held": "Current cash held",
+  "Driver Cash Collected In Period": "Cash collected in period"
 }
