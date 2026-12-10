@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, Download, Pencil } from "lucide-react";
+import { CalendarDays, ChevronDown, Download, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { fetchHelper } from "@/api/fetch";
 import getPermissions from "@/api/permissions";
@@ -15,10 +15,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useIsCityAdmin, useIsMainAdmin } from "@/hooks/useIsMainAdmin";
 import { useLocale } from "@/lib/i18n";
-import { useSearchParams, useRouter } from "@/lib/navigation";
+import { Link, useSearchParams, useRouter } from "@/lib/navigation";
 import { useCityStore } from "@/store/cityStore";
 import { matchesSearch } from "@/utils/arabicSearch";
 
@@ -26,6 +27,8 @@ type AttendanceReport = {
   graceMinutes: number;
   rows: AttendanceRow[];
 };
+
+type AttendanceDriver = { id: number; name: string; hasSchedule: boolean | null };
 
 const PAGE_SIZE = 40;
 
@@ -42,6 +45,7 @@ export default function DriverAttendancePage() {
   const canSaveGrace = isMainAdmin || (isCityAdmin && canEdit);
   const [period, setPeriod] = useState(() => defaultPeriod("today"));
   const [search, setSearch] = useState("");
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [page, setPage] = useState(0);
   const [grace, setGrace] = useState<string | null>(null);
   const [savingGrace, setSavingGrace] = useState(false);
@@ -58,18 +62,35 @@ export default function DriverAttendancePage() {
     refetchInterval: 30_000,
     retry: false
   });
+  const driversQuery = useQuery({
+    queryKey: ["driverAttendanceDrivers", cityId],
+    queryFn: () => fetchHelper<AttendanceDriver[]>({
+      endPoint: ["driverAttendance", "attendanceDrivers"], params: { cityId: cityId ?? undefined }
+    }),
+    staleTime: 30_000,
+    retry: false
+  });
 
   useEffect(() => {
     setPage(0);
     setActivityRow(null);
-  }, [cityId, selectedDriver, fromDate, toDate, search]);
+  }, [cityId, selectedDriver, fromDate, toDate]);
 
   useEffect(() => setGrace(null), [cityId]);
 
   const report = data?.success ? data.data : null;
-  const rows = useMemo(() => (report?.rows ?? []).filter((row) =>
-    !search.trim() || matchesSearch(search, row.name, String(row.deliveryId))
-  ), [report, search]);
+  const rows = report?.rows ?? [];
+  const drivers = useMemo(() => {
+    const choices = new Map<number, AttendanceDriver>();
+    for (const driver of driversQuery.data?.data ?? []) choices.set(driver.id, driver);
+    for (const row of report?.rows ?? []) {
+      if (!choices.has(row.deliveryId)) choices.set(row.deliveryId, { id: row.deliveryId, name: row.name, hasSchedule: null });
+    }
+    return [...choices.values()];
+  }, [driversQuery.data?.data, report]);
+  const matchingDrivers = drivers.filter((driver) => matchesSearch(search, driver.name, String(driver.id)));
+  const driver = selectedDriver ? drivers.find((item) => item.id === selectedDriver) : null;
+  const allDriversLabel = ar ? "كل المناديب" : "All drivers";
 
   const totals = useMemo(() => {
     const days = new Map<string, { attended: boolean; late: boolean; allAbsent: boolean }>();
@@ -91,6 +112,7 @@ export default function DriverAttendancePage() {
 
   const changeDriver = (id?: number) => {
     setSearch("");
+    setPickerOpen(false);
     router.push(id ? "/driver-attendance?driver=" + id : "/driver-attendance");
   };
 
@@ -164,21 +186,41 @@ export default function DriverAttendancePage() {
                 <Input type="date" id="attendance-to" value={toDate} min={fromDate} onChange={(event) => setPeriod({ ...period, toDate: event.target.value })} />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="attendance-search">{ar ? "بحث بالمندوب" : "Find driver"}</Label>
-                <Input id="attendance-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={ar ? "الاسم أو رقم المندوب" : "Driver name or ID"} />
+                <Label htmlFor="attendance-driver">{ar ? "المندوب" : "Driver"}</Label>
+                <Popover open={pickerOpen} onOpenChange={(open) => { setPickerOpen(open); if (!open) setSearch(""); }}>
+                  <PopoverTrigger asChild>
+                    <Button id="attendance-driver" type="button" variant="outline" className="w-full justify-between font-normal">
+                      <span className="truncate">{driver?.name ?? (selectedDriver ? `#${selectedDriver}` : allDriversLabel)}</span>
+                      <ChevronDown className="ms-2 h-4 w-4 shrink-0" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="w-[--radix-popover-trigger-width] min-w-64 space-y-2 p-2">
+                    <Input aria-label={ar ? "بحث بالمندوب" : "Find driver"} value={search} onChange={(event) => setSearch(event.target.value)}
+                      placeholder={ar ? "اكتب الاسم أو رقم المندوب" : "Enter a name or driver ID"} />
+                    <div className="max-h-64 overflow-y-auto">
+                      {!search.trim() && <Button type="button" variant="ghost" onClick={() => changeDriver()} className="w-full justify-start">{allDriversLabel}</Button>}
+                      {matchingDrivers.map((item) => <Button key={item.id} type="button" variant="ghost" className="w-full justify-between gap-2" onClick={() => changeDriver(item.id)}>
+                        <span className="truncate">{item.name} · #{item.id}</span>
+                        {item.hasSchedule === false && <span className="text-xs font-normal text-muted-foreground">{ar ? "بدون جدول" : "No schedule"}</span>}
+                      </Button>)}
+                      {driversQuery.isLoading ? <p className="p-2 text-sm text-muted-foreground">{ar ? "جاري تحميل المناديب…" : "Loading drivers…"}</p> :
+                        driversQuery.data?.success === false ? <Button variant="link" onClick={() => void driversQuery.refetch()}>{ar ? "تعذر تحميل المناديب. حاول تاني" : "Could not load drivers. Try again"}</Button> :
+                        !matchingDrivers.length && <p className="p-2 text-sm text-muted-foreground">{ar ? "مفيش مناديب مطابقين." : "No matching drivers."}</p>}
+                    </div>
+                  </PopoverContent>
+                </Popover>
               </div>
               {!isCityAdmin && (
                 <div className="space-y-1">
                   <Label>{ar ? "المدينة" : "City"}</Label>
-                  <CitySelector />
+                  <CitySelector onChange={() => { if (selectedDriver) changeDriver(); }} />
                 </div>
               )}
             </div>
-            {selectedDriver && (
-              <Button variant="outline" size="sm" onClick={() => changeDriver()}>
-                {ar ? "عرض كل المناديب" : "Show all drivers"}
-              </Button>
-            )}
+            {driver?.hasSchedule === false && <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm">
+              <span>{ar ? "المندوب ده ملوش جدول شيفتات حاليًا." : "This driver has no current shift schedule."}</span>
+              <Button variant="link" size="sm" asChild><Link href={`/delivery/${driver.id}`}>{ar ? "افتح مواعيد عمل المندوب" : "Open driver working hours"}</Link></Button>
+            </div>}
             {canSaveGrace && report && (
               <form className="flex flex-wrap items-end gap-2 border-t pt-4" onSubmit={saveGrace}>
                 <div className="space-y-1">
@@ -218,7 +260,7 @@ export default function DriverAttendancePage() {
                   <TableCell colSpan={labels.length} className="py-8 text-center text-muted-foreground">
                     {isLoading ? (ar ? "جاري التحميل…" : "Loading…") :
                       data?.success === false ? (ar ? "تعذر تحميل التقرير. راجع الفترة والصلاحية." : "Could not load the report. Check the dates and permissions.") :
-                        (ar ? "مفيش شيفتات للفلاتر دي." : "No shifts for these filters.")}
+                        (ar ? "مفيش سجلات حضور للفترة دي." : "No attendance records for these dates.")}
                   </TableCell>
                 </TableRow>
               )}

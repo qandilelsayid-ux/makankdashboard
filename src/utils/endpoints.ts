@@ -174,6 +174,7 @@ export const endpoints = {
   storePricingClear: "/clear",
   pricingOverview: "/api/stores/pricing/overview",
   driverAttendance: "/api/driver-attendance",
+  attendanceDrivers: "/drivers",
   driverIncentives: "/api/driver-incentives",
   incentivePolicy: "/policy",
   attendanceGrace: "/grace",
