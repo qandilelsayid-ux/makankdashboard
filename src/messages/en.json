@@ -3665,5 +3665,8 @@
   "noCurrentDiscount": "No discount on this store now",
   "Driver Delivery Earnings": "Driver delivery earnings",
   "Driver Cash Held": "Current cash held",
-  "Driver Cash Collected In Period": "Cash collected in period"
+  "Driver Cash Collected In Period": "Cash collected in period",
+  "unavailableProducts": "Paused & unavailable products",
+  "pausedTemporarily": "Paused for now",
+  "unavailable-products": "Paused products"
 }

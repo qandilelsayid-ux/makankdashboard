@@ -12,6 +12,7 @@ import LanguageSwitcher from "@/components/language-switcher";
 import PageTransitionWrapper from "@/components/layouts/PageTransitionWrapper";
 import LogoutConfirmButton from "@/components/layouts/header/components/LogoutConfirmButton";
 import { AppStatusToggle } from "@/components/layouts/header/components/AppStatusToggle";
+import { ReopenPausedButton } from "@/components/layouts/header/components/ReopenPausedButton";
 import { ZonePricingToggle } from "@/components/layouts/header/components/ZonePricingToggle";
 import ThemeSwitcher from "@/components/theme-switcher";
 import {
@@ -31,7 +32,7 @@ export const routeResultCache = new Map();
 
 function LoadingRoute() {
   const location = useLocation();
-  const isDashboardRoute = /^\/(?:ar|en)\/(dashboard|kiosk|mart|mart-orders|kiosk-orders|logs|stores|orders|zones|branches|services|category|coupons|offers|banners|home-builder|special-delivery-banners|modules|schedule|users|employees|customers|roles|permissions|fund|transactions|withdraw|complaint|socialMedia|rating|delivery|settings|profile|customer-categories|store-templates|analytics|notifications|partner-settlements|driver-commission|pricing|loyalty|table-reservations|service-schedules|booking-categories|booking-places|booking-items|booking-fields|booking-slots|booking-banners|booking-payment-settings|booking-reviews|bookings)(?:\/|$)/.test(location.pathname);
+  const isDashboardRoute = /^\/(?:ar|en)\/(dashboard|kiosk|mart|mart-orders|kiosk-orders|logs|stores|orders|zones|branches|services|category|coupons|offers|banners|home-builder|special-delivery-banners|modules|schedule|users|employees|customers|roles|permissions|fund|transactions|withdraw|complaint|socialMedia|rating|delivery|settings|profile|customer-categories|store-templates|analytics|notifications|partner-settlements|driver-commission|unavailable-products|pricing|loyalty|table-reservations|service-schedules|booking-categories|booking-places|booking-items|booking-fields|booking-slots|booking-banners|booking-payment-settings|booking-reviews|bookings)(?:\/|$)/.test(location.pathname);
 
   if (isDashboardRoute) {
     return <DashboardLoading />;
@@ -276,6 +277,7 @@ function DashboardLayout() {
             <ZonePricingToggle />
             <div className="h-5 w-px bg-border mx-1" />
             <AppStatusToggle />
+            <ReopenPausedButton />
           </div>
         </header>
         <main className="p-5 md:p-10">

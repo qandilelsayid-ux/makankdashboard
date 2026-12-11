@@ -3668,5 +3668,8 @@
   "noCurrentDiscount": "مفيش خصم على المتجر دلوقتي",
   "Driver Delivery Earnings": "أرباح توصيل المندوب",
   "Driver Cash Held": "الكاش الحالي مع المندوب",
-  "Driver Cash Collected In Period": "الكاش المحصّل في الفترة"
+  "Driver Cash Collected In Period": "الكاش المحصّل في الفترة",
+  "unavailableProducts": "المنتجات الموقوفة وغير المتاحة",
+  "pausedTemporarily": "موقوف مؤقتًا",
+  "unavailable-products": "المنتجات الموقوفة"
 }

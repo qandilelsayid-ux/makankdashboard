@@ -13,7 +13,8 @@ export const links = ({
   pendingBookingsCount,
   pendingShippingCount,
   martPendingCount,
-  kioskPendingCount
+  kioskPendingCount,
+  pausedProductsCount
 }: {
   permissions: Permission;
   isMainAdmin?: boolean;
@@ -23,6 +24,8 @@ export const links = ({
   // Mart / Kiosk orders waiting for the admin (PENDING).
   martPendingCount?: number;
   kioskPendingCount?: number;
+  // Products paused for a while ("موقوف مؤقتًا").
+  pausedProductsCount?: number;
 }): NavItem[] => {
   return (
     [
@@ -83,6 +86,13 @@ export const links = ({
       permissions?.Service?.get && {
         title: "services",
         url: "/services"
+      },
+
+      // Hidden products: "موقوف مؤقتًا" (reopened all at once) and "غير متاح".
+      permissions?.Service?.get && {
+        title: "unavailableProducts",
+        url: "/unavailable-products",
+        info: countBadge(pausedProductsCount)
       },
 
       permissions?.Service?.get && {

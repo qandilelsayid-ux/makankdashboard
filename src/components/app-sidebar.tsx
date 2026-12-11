@@ -117,12 +117,20 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     retry: false
   });
   const martKiosk = (martKioskPendingQuery.data as any)?.data ?? {};
+  const pausedProductsQuery = useQuery({
+    queryKey: ["services", "pausedCount", selectedCityId],
+    queryFn: () => fetchHelper({ endPoint: ["services", "servicesUnavailable"], params: { kind: "paused", limit: 1, cityId: selectedCityId ?? undefined }, redirectOnUnauthorized: false, silent: true }),
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+    retry: false
+  });
   const counts = {
     pendingReservationsCount,
     pendingBookingsCount,
     pendingShippingCount,
     martPendingCount: Number(martKiosk.mart) || 0,
-    kioskPendingCount: Number(martKiosk.kiosk) || 0
+    kioskPendingCount: Number(martKiosk.kiosk) || 0,
+    pausedProductsCount: Number((pausedProductsQuery.data as any)?.data?.totals?.paused) || 0
   };
 
   const filterLink = useMemo(() => {

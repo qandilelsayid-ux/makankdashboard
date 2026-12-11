@@ -191,6 +191,8 @@ export const endpoints = {
   tableReservationsAdmin: "/admin",
   tableReservationsPendingCount: "/admin/pending-count",
   martKioskPending: "/statistics/mart-kiosk-pending",
+  servicesUnavailable: "/unavailable",
+  servicesReopenPaused: "/reopen-paused",
   serviceSchedules: "/api/service-schedules",
   governorateShipping: "/api/governorate-shipping",
   govShippingAdmin: "/admin",

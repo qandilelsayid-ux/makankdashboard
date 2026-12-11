@@ -122,6 +122,19 @@ export default function ServicesColumns(): ColumnDef<Record<string, unknown>>[] 
       )
     },
     {
+      // "موقوف مؤقتًا": hidden until reopened (one product or all at once).
+      id: "paused",
+      header: () => <IconHeader columnKey="pausedTemporarily" />,
+      cell: ({ row }) => (
+        <ToggleStatus
+          id={row.original.id as string | number}
+          body={{ paused: !row.original.pausedAt }}
+          isActive={Boolean(row.original.pausedAt)}
+          endpoint={["services"]}
+        />
+      )
+    },
+    {
       accessorKey: "createdAt",
       header: () => <IconHeader columnKey="CreatedAt" />,
       cell: ({ getValue }) => {
