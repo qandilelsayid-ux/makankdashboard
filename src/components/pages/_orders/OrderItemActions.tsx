@@ -35,12 +35,15 @@ export default function OrderItemActions({ orderId, itemId, productName, quantit
   const router = useRouter();
   const [mode, setMode] = useState<"price" | "remove" | null>(null);
   const [price, setPrice] = useState("");
+  // The edit can change the price per unit, the quantity, or both (11 Dec).
+  const [qty, setQty] = useState(String(quantity));
   const [busy, setBusy] = useState(false);
 
   const currentUnit = baseUnitPrice ?? null;
 
   const open = (next: "price" | "remove") => {
     setPrice(next === "price" && currentUnit !== null ? String(currentUnit) : "");
+    setQty(String(quantity));
     setMode(next);
   };
 
@@ -48,7 +51,7 @@ export default function OrderItemActions({ orderId, itemId, productName, quantit
     if (res?.success) {
       const refund = Number(res?.data?.walletRefund ?? 0);
       toast.success(
-        mode === "remove" ? (isAr ? "اتشال الصنف من الأوردر" : "Product removed") : isAr ? "السعر اتعدّل" : "Price updated",
+        mode === "remove" ? (isAr ? "اتشال الصنف من الأوردر" : "Product removed") : isAr ? "الصنف اتعدّل" : "Product updated",
         {
           description:
             refund > 0
@@ -75,12 +78,23 @@ export default function OrderItemActions({ orderId, itemId, productName, quantit
       toast.error(isAr ? "اكتب سعر صحيح" : "Enter a valid price");
       return;
     }
+    const newQty = Number(qty);
+    if (!Number.isInteger(newQty) || newQty < 1) {
+      toast.error(isAr ? "الكمية لازم تكون رقم صحيح من 1 وطالع" : "Quantity must be a whole number from 1");
+      return;
+    }
+    const priceChanged = currentUnit === null || Math.abs(value - Number(currentUnit)) > 0.001;
+    const qtyChanged = newQty !== quantity;
+    if (!priceChanged && !qtyChanged) {
+      setMode(null);
+      return;
+    }
     setBusy(true);
     done(
       await fetchHelper({
         endPoint: ["orders", orderId, "orderItems", itemId],
         method: "PATCH",
-        body: { unitPrice: value }
+        body: { ...(priceChanged ? { unitPrice: value } : {}), ...(qtyChanged ? { quantity: newQty } : {}) }
       })
     );
     setBusy(false);
@@ -100,8 +114,8 @@ export default function OrderItemActions({ orderId, itemId, productName, quantit
           size="icon"
           className="h-7 w-7"
           onClick={() => open("price")}
-          aria-label={isAr ? "تعديل السعر" : "Edit price"}
-          title={isAr ? "تعديل السعر" : "Edit price"}
+          aria-label={isAr ? "تعديل السعر أو الكمية" : "Edit price or quantity"}
+          title={isAr ? "تعديل السعر أو الكمية" : "Edit price or quantity"}
         >
           <Pencil className="h-3.5 w-3.5" />
         </Button>
@@ -121,7 +135,7 @@ export default function OrderItemActions({ orderId, itemId, productName, quantit
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
-              {mode === "remove" ? (isAr ? "مسح صنف من الأوردر" : "Remove product") : isAr ? "تعديل سعر الصنف" : "Edit product price"}
+              {mode === "remove" ? (isAr ? "مسح صنف من الأوردر" : "Remove product") : isAr ? "تعديل سعر أو كمية الصنف" : "Edit product price or quantity"}
             </DialogTitle>
             <DialogDescription>
               {mode === "remove"
@@ -129,7 +143,7 @@ export default function OrderItemActions({ orderId, itemId, productName, quantit
                   ? `هيتشال "${productName}" من الأوردر والحساب هيتعمل من جديد. العميل هيوصله إشعار، ولو دافع من المحفظة الفرق هيرجع لمحفظته.`
                   : `"${productName}" will be removed and the order re-priced. The customer is notified; wallet payments get the difference back.`
                 : isAr
-                  ? `اكتب السعر الأساسي الجديد للقطعة من "${productName}" قبل الإضافات. عمولة وخصم الطلب هيتحسبوا من السعر ده.`
+                  ? `غيّر السعر الأساسي للقطعة من "${productName}" (قبل الإضافات) أو الكمية أو الاتنين. العمولة والخصم والإجمالي هيتحسبوا من جديد، والعميل هيوصله إشعار.`
                   : `Enter the new base price per unit of "${productName}" before add-ons. The order's commission and discount will be recalculated from that price.`}
             </DialogDescription>
           </DialogHeader>
@@ -153,11 +167,28 @@ export default function OrderItemActions({ orderId, itemId, productName, quantit
                 onChange={e => setPrice(e.target.value)}
                 autoFocus
               />
-              {quantity > 1 && (
-                <p className="text-xs text-muted-foreground">
-                  {isAr ? `الكمية ${quantity}، والسعر للقطعة الواحدة.` : `Quantity ${quantity}; the price is per unit.`}
-                </p>
-              )}
+              <p className="text-xs text-muted-foreground">
+                {isAr ? "السعر للقطعة الواحدة." : "The price is per unit."}
+              </p>
+              <Label htmlFor={`order-item-qty-${itemId}`} className="pt-2 block">
+                {isAr ? "الكمية" : "Quantity"}
+                <span className="ms-2 text-xs text-muted-foreground">({isAr ? "دلوقتي" : "now"}: {quantity})</span>
+              </Label>
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="outline" size="icon" className="h-9 w-9"
+                  onClick={() => setQty(q => String(Math.max(1, (Number(q) || 1) - 1)))}>−</Button>
+                <Input
+                  id={`order-item-qty-${itemId}`}
+                  type="number"
+                  min={1}
+                  step="1"
+                  className="w-24 text-center"
+                  value={qty}
+                  onChange={e => setQty(e.target.value)}
+                />
+                <Button type="button" variant="outline" size="icon" className="h-9 w-9"
+                  onClick={() => setQty(q => String((Number(q) || 0) + 1))}>+</Button>
+              </div>
             </div>
           )}
 
@@ -171,7 +202,7 @@ export default function OrderItemActions({ orderId, itemId, productName, quantit
               disabled={busy}
             >
               {busy && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
-              {mode === "remove" ? (isAr ? "امسح الصنف" : "Remove") : isAr ? "احفظ السعر" : "Save price"}
+              {mode === "remove" ? (isAr ? "امسح الصنف" : "Remove") : isAr ? "احفظ التعديل" : "Save"}
             </Button>
           </DialogFooter>
         </DialogContent>

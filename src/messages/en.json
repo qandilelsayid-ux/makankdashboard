@@ -106,6 +106,7 @@
   "ORDER_STATUS_CHANGED": "Order Status Changed",
   "ORDER_ITEM_PRICE_CHANGED": "Order item price changed",
   "ORDER_ITEM_REMOVED": "Order item removed",
+  "ORDER_ITEM_QUANTITY_CHANGED": "Order item quantity changed",
   "restaurantPriceColumn": "Restaurant price",
   "customerPriceColumn": "Customer price in the app",
   "discountWholeStoreConfirm": "No category ticked: the discount applies to every product of the store. Continue?",

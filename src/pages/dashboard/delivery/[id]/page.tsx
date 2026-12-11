@@ -137,9 +137,9 @@ function DriverPeriodFinance({ account, ar }: { account: DriverPeriodAccount; ar
       account.cashToAccountFor ?? account.cashCollected - account.cashDeliveryRetained],
     [label("أرباح التوصيل المدفوعة للمندوب كاش", "Driver earnings already received in cash"), account.cashDeliveryRetained],
   ] as const;
+  // Tips are the driver's own line (client, 11 Dec), not part of delivery.
   const earnings = [
     [label("رسوم التوصيل المدفوعة", "Delivery fees paid by customers"), account.deliveryFees],
-    [label("الإكراميات", "Tips"), account.tips],
   ] as Array<readonly [string, number]>;
   earnings.push([label("دعم التوصيل من مكانك", "Makanak delivery subsidy"), account.deliverySupport]);
   if (account.orderReimbursements) earnings.push([label("تعويضات الطلبات", "Order reimbursements"), account.orderReimbursements]);
@@ -163,7 +163,14 @@ function DriverPeriodFinance({ account, ar }: { account: DriverPeriodAccount; ar
           <dt>{title}</dt><dd className="shrink-0 font-medium"><PriceAmount value={value} /></dd>
         </div>)}
         <div className="flex justify-between gap-3 border-t pt-2 font-semibold">
-          <dt>{label("إجمالي أرباح التوصيل", "Total delivery earnings")}</dt><dd><PriceAmount value={account.deliveryEarnings} /></dd>
+          <dt>{label("أرباح التوصيل", "Delivery earnings")}</dt>
+          <dd><PriceAmount value={Math.round(((account.deliveryEarnings || 0) - (account.tips || 0)) * 100) / 100} /></dd>
+        </div>
+        <div className="flex justify-between gap-3 rounded-md bg-amber-50 px-2 py-1 text-sm font-semibold dark:bg-amber-950/30">
+          <dt>🎁 {label("الإكراميات (للمندوب)", "Tips (the driver's)")}</dt><dd><PriceAmount value={account.tips} /></dd>
+        </div>
+        <div className="flex justify-between gap-3 border-t pt-2 font-semibold">
+          <dt>{label("إجمالي مستحقات المندوب", "Driver's total earnings")}</dt><dd><PriceAmount value={account.deliveryEarnings} /></dd>
         </div>
       </dl>
       {typeof net === "number" && <dl className="space-y-2 rounded-xl border bg-primary/5 p-3">
