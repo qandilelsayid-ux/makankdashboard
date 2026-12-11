@@ -56,6 +56,7 @@ type DriverPeriodAccount = {
   cashCollected: number;
   cashRemittance: number;
   cashToAccountFor?: number;
+  remittanceToAdmin?: number;
   cashCommission?: number;
   otherCashDue?: number;
   onlineCommission?: number;
@@ -134,8 +135,8 @@ function DriverPeriodFinance({ account, ar }: { account: DriverPeriodAccount; ar
   const net = account.netSettlement;
   const primary = [
     [label("الكاش المحصّل من العملاء", "Cash collected from customers"), account.cashCollected],
-    [label("التوريد شامل مستحقات المطاعم", "Cash to account for, including amounts due to stores"),
-      account.cashToAccountFor ?? account.cashCollected - account.cashDeliveryRetained],
+    [label("التوريد للإدارة (عمولة + رسوم خدمة)", "Due to Makanak (commission + service fee)"),
+      account.remittanceToAdmin ?? account.cashToAccountFor ?? account.cashRemittance],
     [label("أرباح التوصيل المدفوعة للمندوب كاش", "Driver earnings already received in cash"), account.cashDeliveryRetained],
   ] as const;
   // Tips are the driver's own line (client, 11 Dec), not part of delivery.
