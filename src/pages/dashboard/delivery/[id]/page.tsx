@@ -58,6 +58,7 @@ type DriverPeriodAccount = {
   cashToAccountFor?: number;
   cashCommission?: number;
   otherCashDue?: number;
+  onlineCommission?: number;
   cashDeliveryRetained: number;
   deliveryFees: number;
   tips: number;
@@ -148,6 +149,7 @@ function DriverPeriodFinance({ account, ar }: { account: DriverPeriodAccount; ar
     [account.cashCommission === undefined ? label("المستحق للإدارة من الكاش", "Cash owed to Makanak")
       : label("عمولة الكاش المستحقة على المندوب", "Cash order commission owed by the driver"), account.cashCommission ?? account.cashRemittance],
   ] as Array<readonly [string, number]>;
+  if (account.onlineCommission) settlement.push([label("💳 عمولة طلبات الفيزا/الأونلاين على المندوب", "Card/online order commission owed by the driver"), account.onlineCommission]);
   if (account.otherCashDue) settlement.push([label("مبالغ كاش أخرى مستحقة للإدارة", "Other cash owed to Makanak"), account.otherCashDue]);
 
   return <section className="space-y-4">
