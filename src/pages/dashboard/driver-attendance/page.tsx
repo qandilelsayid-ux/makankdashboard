@@ -124,7 +124,7 @@ export default function DriverAttendancePage() {
       : ["Driver", "Date", "Start", "End", "Check-in", "Attendance", "Minutes late", "Check-out", "Departure", "Last activity", "Correction reason"];
     const lines = rows.map((row) => [
       row.name, row.shiftDate, timeLabel(row.startsAt, ar), timeLabel(row.endsAt, ar),
-      timeLabel(row.checkInAt, ar), arrivalLabel(row.arrivalStatus, ar), row.lateMinutes,
+      timeLabel(row.checkInAt, ar, true), arrivalLabel(row.arrivalStatus, ar), row.lateMinutes,
       timeLabel(row.checkOutAt, ar), departureLabel(row.departureStatus, ar),
       timeLabel(row.lastActiveAt, ar), row.lastEdit?.reason ?? ""
     ]);
@@ -275,7 +275,7 @@ export default function DriverAttendancePage() {
                   </TableCell>
                   <TableCell>
                     <Badge variant={row.arrivalStatus === "ABSENT" ? "destructive" : row.arrivalStatus === "ON_TIME" ? "success" : "outline"}>{arrivalLabel(row.arrivalStatus, ar)}</Badge>
-                    <div className="mt-1 text-xs">{timeLabel(row.checkInAt, ar)}</div>
+                    <div className="mt-1 text-xs">{timeLabel(row.checkInAt, ar, true)}</div>
                   </TableCell>
                   <TableCell>{row.lateMinutes ? row.lateMinutes + (ar ? " د" : " min") : "—"}</TableCell>
                   <TableCell>

@@ -45,9 +45,10 @@ export const departureLabel = (status: Departure, ar: boolean) => ({
   UNRECORDED: ar ? "غير مسجل" : "Unrecorded"
 })[status];
 
-export const timeLabel = (value: string | null, ar: boolean) => value
+export const timeLabel = (value: string | null, ar: boolean, withSeconds = false) => value
   ? new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", {
-      timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hour12: false
+      timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hour12: false,
+      second: withSeconds ? "2-digit" : undefined
     }).format(new Date(value))
   : "—";
 

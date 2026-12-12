@@ -2909,7 +2909,7 @@
   "deliveryAssignmentModeDescription": "آلية توزيع الطلبات على المناديب (تلقائي بالكامل أو يدوي من لوحة التحكم).",
   "driverAssignmentDelaySeconds": "تأخير إسناد الطلب للمندوب (بالثواني)",
   "driverAssignmentDelaySecondsDescription": "مدة الانتظار بالثواني قبل إعادة توجيه الطلب التلقائي إلى المندوب التالي في حال عدم قبول المندوب الحالي له.",
-  "deliveryAcceptanceTimerDescription": "المهلة الزمنية المتاحة للمندوب ليقوم بقبول الطلب قبل أن ينتهي الوقت ويتم إلغاؤه أو توجيهه لآخر.",
+  "deliveryAcceptanceTimerDescription": "مهلة قبول الطلب للمندوب بالثواني، وتنطبق على التعيين اليدوي والتلقائي.",
   "deliveryAfkBreakMinutesDescription": "عدد دقائق فترة الراحة (البريك) الإجبارية التي تُفرض على المندوب إذا تم تفعيل خاصية البريك عند رفض الطلبات.",
   "onlineDeliveryEnabled": "تفعيل التوصيل الأونلاين",
   "onlineDeliveryEnabledDescription": "تفعيل أو تعطيل خيار طلبات التوصيل الأونلاين (شحن طرود البائع لعدة مستلمين في دفعة واحدة).",

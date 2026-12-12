@@ -2899,7 +2899,7 @@
   "deliveryAssignmentModeDescription": "The method used to assign new orders to drivers (fully automatic or manual dispatch).",
   "driverAssignmentDelaySeconds": "Driver Assignment Delay (Seconds)",
   "driverAssignmentDelaySecondsDescription": "The delay in seconds before the automated dispatcher passes the order to the next available driver.",
-  "deliveryAcceptanceTimerDescription": "The duration in seconds given to a driver to accept the assigned order before it gets reassigned.",
+  "deliveryAcceptanceTimerDescription": "Time in seconds for a driver to accept an order assigned manually or automatically.",
   "deliveryAfkBreakMinutesDescription": "The break duration in minutes forced on a driver after rejecting orders repeatedly.",
   "onlineDeliveryEnabled": "Enable Online Delivery",
   "onlineDeliveryEnabledDescription": "Enable or disable the online delivery service option (batch recipient shipping for sellers).",

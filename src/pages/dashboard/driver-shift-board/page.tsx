@@ -27,6 +27,7 @@ export default function DriverShiftBoardPage() {
       endPoint: ["driverAttendance", "shiftBoard"],
       params: { cityId: cityId ?? undefined }
     }),
+    refetchInterval: 30_000,
     retry: false
   });
 
@@ -120,7 +121,7 @@ export default function DriverShiftBoardPage() {
                       <div className="mt-1 text-xs text-muted-foreground">{ar ? "متصل الآن" : "Online now"}</div>
                     )}
                   </TableCell>
-                  <TableCell>{row.checkInAt ? timeLabel(row.checkInAt, ar) : "—"}</TableCell>
+                  <TableCell className="whitespace-nowrap">{timeLabel(row.checkInAt, ar, true)}</TableCell>
                   <TableCell>{row.lateMinutes ? `${row.lateMinutes} ${ar ? "د" : "min"}` : "—"}</TableCell>
                   <TableCell className="whitespace-nowrap">{startDistance(row.minutesUntilStart, ar)}</TableCell>
                   <TableCell className="text-xs text-muted-foreground">
