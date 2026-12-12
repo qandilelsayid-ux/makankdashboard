@@ -3,10 +3,10 @@ import { AxiosError } from "axios";
 import { CalendarClock, CalendarOff, Clock, MapPin, Plus } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { z } from "zod";
 import { startTransition, useState, useEffect } from "react";
 
 import { apiClient } from "@/lib/axios";
+import { overnightRefusal, runsPastMidnight, timeSchema, type TimeFormValues } from "./delivery-schedule-window";
 import MapPointerInput, { type MapPointer } from "@/components/common/Inputs/map/MapPointerInput";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -37,11 +37,6 @@ const dayOptions = [
 
 type DayValue = (typeof dayOptions)[number]["value"];
 
-type TimeFormValues = {
-  openingTime: string;
-  closingTime: string;
-};
-
 type DeliverySchedulePayload = {
   openingTime: string;
   closingTime: string;
@@ -51,16 +46,6 @@ type DeliverySchedulePayload = {
   requiredLng: number;
   requiredRadius: number;
 };
-
-const timeSchema = z
-  .object({
-    openingTime: z.string().min(1, "وقت البداية مطلوب"),
-    closingTime: z.string().min(1, "وقت النهاية مطلوب")
-  })
-  .refine(data => data.closingTime > data.openingTime, {
-    path: ["closingTime"],
-    message: "وقت النهاية يجب أن يكون بعد وقت البداية"
-  });
 
 function getApiErrorMessage(error: unknown) {
   if (error instanceof AxiosError) {
@@ -106,17 +91,21 @@ export default function DeliveryScheduleSection({ data = [], deliveryId }: { dat
     formState: { errors, isSubmitting },
     handleSubmit,
     register,
-    reset
+    reset,
+    watch
   } = useForm<TimeFormValues>({
     resolver: zodResolver(timeSchema),
-    defaultValues: { openingTime: "00:00", closingTime: "02:00" }
+    defaultValues: { openingTime: "09:00", closingTime: "17:00" }
   });
+  const openingValue = watch("openingTime");
+  const closingValue = watch("closingTime");
+  const overnight = runsPastMidnight(openingValue, closingValue);
 
   const handleOpenDay = (dayValue: DayValue) => {
     setSelectedDay(dayValue);
     reset({
-      openingTime: "00:00",
-      closingTime: "02:00"
+      openingTime: "09:00",
+      closingTime: "17:00"
     });
     setOpenDialog(true);
   };
@@ -162,7 +151,14 @@ export default function DeliveryScheduleSection({ data = [], deliveryId }: { dat
           router.refresh();
         });
       } else {
-        toast.error(errorMessage);
+        // The server is the arbiter: when it refuses an overnight window it has
+        // not learned yet, say so in Arabic and leave the schedule unsaved.
+        const refusal = overnightRefusal(
+          errorMessage,
+          values.openingTime.substring(0, 5),
+          values.closingTime.substring(0, 5)
+        );
+        toast.error(refusal ?? errorMessage);
       }
     }
   };
@@ -318,6 +314,11 @@ export default function DeliveryScheduleSection({ data = [], deliveryId }: { dat
                                 <span>{t("ClosingTime")}: </span>
                                 <span className="font-semibold text-foreground">
                                   {toHHMM(closing)}
+                                  {runsPastMidnight(toHHMM(opening), toHHMM(closing)) && (
+                                    <span className="ms-1 text-xs font-normal text-muted-foreground">
+                                      (+1)
+                                    </span>
+                                  )}
                                 </span>
                               </div>
                               <div className="flex items-center justify-between pt-2">
@@ -416,6 +417,13 @@ export default function DeliveryScheduleSection({ data = [], deliveryId }: { dat
                 <FieldError message={errors.closingTime?.message} />
               </div>
             </div>
+
+            {overnight && (
+              <p className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm text-foreground">
+                وردية واحدة بتكمل لليوم اللي بعده: من {openingValue} لـ {closingValue} (+1).
+                السيرفر هو اللي بيقرر لو الوردية دي مسموحة؛ لو لسه مش متحدّث هيرفض الحفظ ويظهر لك السبب.
+              </p>
+            )}
 
             <div className="bg-muted/50 p-3 rounded-lg text-sm text-muted-foreground border">
               <MapPin className="inline-block h-4 w-4 mr-1 ml-2 text-primary" />
