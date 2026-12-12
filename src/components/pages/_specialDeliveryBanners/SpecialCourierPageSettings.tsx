@@ -9,12 +9,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useLocale } from "@/lib/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp } from "lucide-react";
-import { useId } from "react";
+import { ArrowDown, ArrowUp, Loader2 } from "lucide-react";
+import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 
 type PageBlock = { key: string; enabled: boolean };
@@ -56,6 +57,7 @@ export default function SpecialCourierPageSettings() {
   const fieldId = useId();
   const queryClient = useQueryClient();
   const queryKey = ["special-courier-page"];
+  const [circleDraft, setCircleDraft] = useState<PageCircle | null>(null);
 
   const load = useQuery({
     queryKey,
@@ -78,6 +80,7 @@ export default function SpecialCourierPageSettings() {
     },
     onSuccess: (config) => {
       queryClient.setQueryData(queryKey, config);
+      setCircleDraft(config.circle);
       toast.success(
         isAr ? "تم حفظ صفحة المندوب الخاص" : "Private courier page saved",
       );
@@ -89,6 +92,10 @@ export default function SpecialCourierPageSettings() {
   });
 
   const config = load.data;
+
+  useEffect(() => {
+    if (config && !circleDraft) setCircleDraft(config.circle);
+  }, [config, circleDraft]);
 
   // Every switch saves on its own, so flipping one on or off takes effect in the
   // app without a second "save" step.
@@ -117,6 +124,31 @@ export default function SpecialCourierPageSettings() {
     commit({ ...config, cards: { ...config.cards, [key]: !config.cards[key] } });
   };
 
+  const toggleCircle = (enabled: boolean) => {
+    if (!config || !circleDraft) return;
+    if (enabled && !circleDraft.restaurantName.trim()) {
+      toast.error(
+        isAr
+          ? "اكتب اسم المطعم الأول بعدين فعّل الدايرة"
+          : "Type the restaurant name before enabling the circle",
+      );
+      return;
+    }
+    const circle = { ...circleDraft, enabled };
+    commit({ ...config, circle });
+  };
+
+  const saveCircleDetails = () => {
+    if (!config || !circleDraft) return;
+    if (circleDraft.enabled && !circleDraft.restaurantName.trim()) {
+      toast.error(
+        isAr ? "اكتب اسم المطعم" : "Type the restaurant name",
+      );
+      return;
+    }
+    commit({ ...config, circle: circleDraft });
+  };
+
   const saving = save.isPending;
   const blockLabel = (key: string) =>
     BLOCK_LABELS[key]?.[isAr ? "ar" : "en"] ?? key;
@@ -129,8 +161,8 @@ export default function SpecialCourierPageSettings() {
         </CardTitle>
         <CardDescription>
           {isAr
-            ? "رتّب أقسام صفحة المندوب الخاص وحدد الأقسام وكروت الخدمات اللي تظهر."
-            : "Order the private courier page blocks and choose which sections and service cards to show."}
+            ? "ترتيب أقسام صفحة المندوب الخاص، إظهار أو إخفاء كل قسم، والدايرة الدوارة اللي بتفتح مندوب المشتريات بمطعم محدد وتوصيل مجاني."
+            : "Order the private courier page blocks, show or hide each one, and set the rotating circle that opens the purchasing courier for one restaurant with free delivery."}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-8">
@@ -213,6 +245,82 @@ export default function SpecialCourierPageSettings() {
               </div>
             </div>
 
+            <div className="space-y-3">
+              <div className="flex items-center gap-3">
+                <Switch
+                  id={`${fieldId}-circle`}
+                  checked={Boolean(circleDraft?.enabled)}
+                  disabled={saving || !circleDraft}
+                  onCheckedChange={toggleCircle}
+                />
+                <Label htmlFor={`${fieldId}-circle`}>
+                  {isAr
+                    ? "إظهار الدايرة الدوارة في التطبيق"
+                    : "Show the rotating circle in the app"}
+                </Label>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {isAr
+                  ? "الدايرة بتظهر على صفحة المندوب الخاص. لما العميل يدوس عليها بيفتح مندوب المشتريات واسم المطعم مقفول، والتوصيل مجاني للمطعم ده بس."
+                  : "The circle shows on the private courier page. Tapping it opens the purchasing courier with the restaurant name locked and free delivery for that restaurant only."}
+              </p>
+              <div className="grid gap-3 md:grid-cols-2">
+                <div className="space-y-1">
+                  <Label htmlFor={`${fieldId}-restaurant`}>
+                    {isAr ? "اسم المطعم (مش لازم يكون في التطبيق)" : "Restaurant name (not in the app)"}
+                  </Label>
+                  <Input
+                    id={`${fieldId}-restaurant`}
+                    value={circleDraft?.restaurantName ?? ""}
+                    maxLength={80}
+                    disabled={saving || !circleDraft}
+                    onChange={(event) =>
+                      setCircleDraft((prev) =>
+                        prev
+                          ? { ...prev, restaurantName: event.target.value }
+                          : prev,
+                      )
+                    }
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor={`${fieldId}-text`}>
+                    {isAr ? "نص الدايرة (اختياري)" : "Circle text (optional)"}
+                  </Label>
+                  <Input
+                    id={`${fieldId}-text`}
+                    value={circleDraft?.text ?? ""}
+                    maxLength={40}
+                    disabled={saving || !circleDraft}
+                    onChange={(event) =>
+                      setCircleDraft((prev) =>
+                        prev ? { ...prev, text: event.target.value } : prev,
+                      )
+                    }
+                  />
+                </div>
+                <div className="space-y-1 md:col-span-2">
+                  <Label htmlFor={`${fieldId}-image`}>
+                    {isAr ? "رابط صورة الدايرة (اختياري)" : "Circle image URL (optional)"}
+                  </Label>
+                  <Input
+                    id={`${fieldId}-image`}
+                    value={circleDraft?.image ?? ""}
+                    placeholder="https://..."
+                    disabled={saving || !circleDraft}
+                    onChange={(event) =>
+                      setCircleDraft((prev) =>
+                        prev ? { ...prev, image: event.target.value } : prev,
+                      )
+                    }
+                  />
+                </div>
+              </div>
+              <Button onClick={saveCircleDetails} disabled={saving || !circleDraft}>
+                {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {isAr ? "حفظ بيانات الدايرة" : "Save circle details"}
+              </Button>
+            </div>
           </>
         )}
       </CardContent>
