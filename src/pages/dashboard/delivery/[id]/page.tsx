@@ -62,6 +62,12 @@ type DriverPeriodAccount = {
   onlineCommission?: number;
   cashDeliveryRetained: number;
   deliveryFees: number;
+  deliveryFeesCash?: number;
+  deliveryFeesCard?: number;
+  deliverySupportTotal?: number;
+  deliveryFeesWallet?: number;
+  deliveryFeesOther?: number;
+  onlineOrdersTotalExDelivery?: number;
   tips: number;
   deliverySupport: number;
   orderReimbursements: number;
@@ -139,11 +145,20 @@ function DriverPeriodFinance({ account, ar }: { account: DriverPeriodAccount; ar
       account.remittanceToAdmin ?? account.cashToAccountFor ?? account.cashRemittance],
     [label("أرباح التوصيل المدفوعة للمندوب كاش", "Driver earnings already received in cash"), account.cashDeliveryRetained],
   ] as const;
+  // Client, 12 Dec: collected delivery fees are split by channel, and the card (visa) part
+  // is shown under the Makanak delivery support line, because Makanak collected it online.
+  const feesCash = account.deliveryFeesCash ?? account.deliveryFees;
+  const supportTotal = account.deliverySupportTotal ?? account.deliverySupport;
+  const feesCard = account.deliveryFeesCard ?? 0;
+  const feesWallet = account.deliveryFeesWallet ?? 0;
+  const feesOther = account.deliveryFeesOther ?? 0;
   // Tips are the driver's own line (client, 11 Dec), not part of delivery.
   const earnings = [
-    [label("رسوم التوصيل المدفوعة", "Delivery fees paid by customers"), account.deliveryFees],
+    [label("رسوم التوصيل المحصلة كاش", "Delivery fees collected in cash"), feesCash],
   ] as Array<readonly [string, number]>;
-  earnings.push([label("دعم التوصيل من مكانك", "Makanak delivery subsidy"), account.deliverySupport]);
+  earnings.push([label("دعم التوصيل من مكانك (شامل توصيل الفيزا)", "Makanak delivery support (including card delivery)"), supportTotal]);
+  if (feesWallet) earnings.push([label("رسوم توصيل مدفوعة بالمحفظة", "Delivery fees paid from the wallet"), feesWallet]);
+  if (feesOther) earnings.push([label("رسوم توصيل بقنوات أونلاين أخرى", "Delivery fees paid on other online channels"), feesOther]);
   if (account.orderReimbursements) earnings.push([label("تعويضات الطلبات", "Order reimbursements"), account.orderReimbursements]);
   const settlement = [
     [label("المتبقي للمندوب قبل المقاصة", "Remaining due to the driver before settlement"), account.dueFromPlatform],
@@ -165,6 +180,11 @@ function DriverPeriodFinance({ account, ar }: { account: DriverPeriodAccount; ar
         {earnings.map(([title, value]) => <div key={title} className="flex justify-between gap-3 text-sm">
           <dt>{title}</dt><dd className="shrink-0 font-medium"><PriceAmount value={value} /></dd>
         </div>)}
+        {feesCard > 0 && <div className="flex justify-between gap-3 ps-3 text-xs text-muted-foreground">
+          <dt>{label("منها توصيل طلبات الفيزا", "of which card orders delivery")}</dt>
+          <dd className="shrink-0"><PriceAmount value={feesCard} /></dd>
+        </div>}
+
         <div className="flex justify-between gap-3 border-t pt-2 font-semibold">
           <dt>{label("أرباح التوصيل", "Delivery earnings")}</dt>
           <dd><PriceAmount value={Math.round(((account.deliveryEarnings || 0) - (account.tips || 0)) * 100) / 100} /></dd>
@@ -189,8 +209,10 @@ function DriverPeriodFinance({ account, ar }: { account: DriverPeriodAccount; ar
       </dl>}
     </div>
     <dl className="grid gap-2 rounded-xl border p-3 sm:grid-cols-2">
-      <div className="flex justify-between gap-3 text-sm"><dt>{label("إجمالي الطلبات الأونلاين شامل التوصيل", "Online order total including delivery")}</dt>
-        <dd><PriceAmount value={account.onlineOrdersTotal} /></dd></div>
+      <div className="flex justify-between gap-3 text-sm"><dt>{label("إجمالي الطلبات الأونلاين (بدون التوصيل)", "Online order total excluding delivery")}</dt>
+        <dd><PriceAmount value={account.onlineOrdersTotalExDelivery ?? account.onlineOrdersTotal} /></dd></div>
+      <div className="flex justify-between gap-3 ps-3 text-xs text-muted-foreground"><dt>{label("منها التوصيل", "of which delivery")}</dt>
+        <dd><PriceAmount value={(account.onlineOrdersTotal ?? 0) - (account.onlineOrdersTotalExDelivery ?? account.onlineOrdersTotal ?? 0)} /></dd></div>
       <div className="flex justify-between gap-3 text-sm"><dt>{label("عمولة المنصة للفترة", "Platform commission for this period")}</dt>
         <dd><PriceAmount value={account.platformCommission} /></dd></div>
     </dl>
