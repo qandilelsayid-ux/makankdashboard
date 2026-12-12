@@ -178,6 +178,7 @@ export const endpoints = {
   driverIncentives: "/api/driver-incentives",
   incentivePolicy: "/policy",
   attendanceGrace: "/grace",
+  shiftBoard: "/board",
   driverCommissionReport: "/api/statistics/driver-commission",
   driverCommissionCollect: "/api/statistics/driver-commission/collect",
   driverCommissionUncollect: "/api/statistics/driver-commission/uncollect",
