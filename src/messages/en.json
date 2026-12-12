@@ -3633,6 +3633,7 @@
   "commissionResumed": "Commission resumed",
   "driverIncentives": "Driver incentives",
   "driverAttendance": "Driver attendance",
+  "driverShiftBoard": "Upcoming shifts",
   "driverCommissionReport": "Driver commission",
   "driverCommissionReportHint": "Platform commission from every delivered order, per driver. Click a driver to see their orders.",
   "dcr_driver": "Driver",
