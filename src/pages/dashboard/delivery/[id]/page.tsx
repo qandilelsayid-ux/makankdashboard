@@ -104,6 +104,131 @@ type DeliveryDashboard = {
   orders?: DashboardOrder[];
 };
 
+type PeriodAccountFinance = {
+  deliveryFees?: number | null;
+  deliverySupport?: number | null;
+  onlineOrdersTotal?: number | null;
+  deliveryFeesCash?: number | null;
+  deliveryFeesCard?: number | null;
+  deliveryFeesWallet?: number | null;
+  deliveryFeesOther?: number | null;
+  deliverySupportTotal?: number | null;
+  onlineOrdersTotalExDelivery?: number | null;
+};
+
+type FinanceRow = {
+  ar: string;
+  en: string;
+  value: number;
+  /** Sub-rows are shown under the row above and are part of its value. */
+  sub?: boolean;
+};
+
+const has = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+
+/** True only when the API sent the 12 Dec channel-split fields. */
+function hasChannelSplit(account: PeriodAccountFinance): boolean {
+  return has(account.deliveryFeesCash) && has(account.deliverySupportTotal);
+}
+
+/**
+ * Collected delivery fees and the Makanak support line, in the order they are shown.
+ * Old payload: the two original rows with their original labels.
+ * New payload: cash fees, support including card delivery, then the card part marked
+ * "of which" so it is never added twice. Wallet and other stay on their own rows.
+ */
+function collectedDeliveryRows(account: PeriodAccountFinance): FinanceRow[] {
+  if (!hasChannelSplit(account)) {
+    return [
+      {
+        ar: "رسوم التوصيل المدفوعة",
+        en: "Delivery fees paid by customers",
+        value: account.deliveryFees ?? 0,
+      },
+      {
+        ar: "دعم التوصيل من مكانك",
+        en: "Makanak delivery subsidy",
+        value: account.deliverySupport ?? 0,
+      },
+    ];
+  }
+
+  const rows: FinanceRow[] = [
+    {
+      ar: "رسوم التوصيل المحصلة كاش",
+      en: "Delivery fees collected in cash",
+      value: account.deliveryFeesCash as number,
+    },
+    {
+      ar: "دعم التوصيل من مكانك (شامل توصيل الفيزا)",
+      en: "Makanak delivery support (including card delivery)",
+      value: account.deliverySupportTotal as number,
+    },
+  ];
+  // Genuine zeros are kept: only a missing field hides a row.
+  if (has(account.deliveryFeesCard) && account.deliveryFeesCard > 0) {
+    rows.push({
+      ar: "منها توصيل طلبات الفيزا",
+      en: "of which card orders delivery",
+      value: account.deliveryFeesCard,
+      sub: true,
+    });
+  }
+  if (has(account.deliveryFeesWallet) && account.deliveryFeesWallet > 0) {
+    rows.push({
+      ar: "رسوم توصيل مدفوعة بالمحفظة",
+      en: "Delivery fees paid from the wallet",
+      value: account.deliveryFeesWallet,
+    });
+  }
+  if (has(account.deliveryFeesOther) && account.deliveryFeesOther > 0) {
+    rows.push({
+      ar: "رسوم توصيل بقنوات أونلاين أخرى",
+      en: "Delivery fees paid on other online channels",
+      value: account.deliveryFeesOther,
+    });
+  }
+  return rows;
+}
+
+/**
+ * The online order row. Old payload keeps the original "including delivery" figure and
+ * label; new payload shows the total without the delivery fee, plus how much delivery
+ * was taken out, so the two can be reconciled on screen.
+ */
+function onlineOrderRows(account: PeriodAccountFinance): FinanceRow[] {
+  if (!has(account.onlineOrdersTotalExDelivery)) {
+    return [
+      {
+        ar: "إجمالي الطلبات الأونلاين شامل التوصيل",
+        en: "Online order total including delivery",
+        value: account.onlineOrdersTotal ?? 0,
+      },
+    ];
+  }
+  const withoutDelivery = account.onlineOrdersTotalExDelivery as number;
+  const rows: FinanceRow[] = [
+    {
+      ar: "إجمالي الطلبات الأونلاين (بدون التوصيل)",
+      en: "Online order total excluding delivery",
+      value: withoutDelivery,
+    },
+  ];
+  if (has(account.onlineOrdersTotal)) {
+    const removed = Math.round((account.onlineOrdersTotal - withoutDelivery) * 100) / 100;
+    if (removed > 0) {
+      rows.push({
+        ar: "منها التوصيل",
+        en: "of which delivery",
+        value: removed,
+        sub: true,
+      });
+    }
+  }
+  return rows;
+}
+
 function getLocalizedText(value: LocalizedText, locale: string) {
   if (!value) return "—";
   if (typeof value === "string") return value;
@@ -145,21 +270,14 @@ function DriverPeriodFinance({ account, ar }: { account: DriverPeriodAccount; ar
       account.remittanceToAdmin ?? account.cashToAccountFor ?? account.cashRemittance],
     [label("أرباح التوصيل المدفوعة للمندوب كاش", "Driver earnings already received in cash"), account.cashDeliveryRetained],
   ] as const;
-  // Client, 12 Dec: collected delivery fees are split by channel, and the card (visa) part
-  // is shown under the Makanak delivery support line, because Makanak collected it online.
-  const feesCash = account.deliveryFeesCash ?? account.deliveryFees;
-  const supportTotal = account.deliverySupportTotal ?? account.deliverySupport;
-  const feesCard = account.deliveryFeesCard ?? 0;
-  const feesWallet = account.deliveryFeesWallet ?? 0;
-  const feesOther = account.deliveryFeesOther ?? 0;
+  // Client, 12 Dec: collected delivery fees are split by channel and the card part sits
+  // inside the Makanak support line. A payload from before the split keeps the original
+  // rows and labels rather than relabelling an aggregate as cash; see the rows module.
+  const deliveryRows = collectedDeliveryRows(account);
+  const onlineRows = onlineOrderRows(account);
   // Tips are the driver's own line (client, 11 Dec), not part of delivery.
-  const earnings = [
-    [label("رسوم التوصيل المحصلة كاش", "Delivery fees collected in cash"), feesCash],
-  ] as Array<readonly [string, number]>;
-  earnings.push([label("دعم التوصيل من مكانك (شامل توصيل الفيزا)", "Makanak delivery support (including card delivery)"), supportTotal]);
-  if (feesWallet) earnings.push([label("رسوم توصيل مدفوعة بالمحفظة", "Delivery fees paid from the wallet"), feesWallet]);
-  if (feesOther) earnings.push([label("رسوم توصيل بقنوات أونلاين أخرى", "Delivery fees paid on other online channels"), feesOther]);
-  if (account.orderReimbursements) earnings.push([label("تعويضات الطلبات", "Order reimbursements"), account.orderReimbursements]);
+  const earnings = deliveryRows.map((row) => [label(row.ar, row.en), row.value, row.sub] as const);
+  if (account.orderReimbursements) earnings.push([label("تعويضات الطلبات", "Order reimbursements"), account.orderReimbursements, false]);
   const settlement = [
     [label("المتبقي للمندوب قبل المقاصة", "Remaining due to the driver before settlement"), account.dueFromPlatform],
     [account.cashCommission === undefined ? label("المستحق للإدارة من الكاش", "Cash owed to Makanak")
@@ -177,13 +295,11 @@ function DriverPeriodFinance({ account, ar }: { account: DriverPeriodAccount; ar
     </div>
     <div className="grid gap-3 lg:grid-cols-2">
       <dl className="space-y-2 rounded-xl border p-3">
-        {earnings.map(([title, value]) => <div key={title} className="flex justify-between gap-3 text-sm">
+        {earnings.map(([title, value, sub]) => <div key={title} className={sub
+          ? "flex justify-between gap-3 ps-3 text-xs text-muted-foreground"
+          : "flex justify-between gap-3 text-sm"}>
           <dt>{title}</dt><dd className="shrink-0 font-medium"><PriceAmount value={value} /></dd>
         </div>)}
-        {feesCard > 0 && <div className="flex justify-between gap-3 ps-3 text-xs text-muted-foreground">
-          <dt>{label("منها توصيل طلبات الفيزا", "of which card orders delivery")}</dt>
-          <dd className="shrink-0"><PriceAmount value={feesCard} /></dd>
-        </div>}
 
         <div className="flex justify-between gap-3 border-t pt-2 font-semibold">
           <dt>{label("أرباح التوصيل", "Delivery earnings")}</dt>
@@ -209,10 +325,11 @@ function DriverPeriodFinance({ account, ar }: { account: DriverPeriodAccount; ar
       </dl>}
     </div>
     <dl className="grid gap-2 rounded-xl border p-3 sm:grid-cols-2">
-      <div className="flex justify-between gap-3 text-sm"><dt>{label("إجمالي الطلبات الأونلاين (بدون التوصيل)", "Online order total excluding delivery")}</dt>
-        <dd><PriceAmount value={account.onlineOrdersTotalExDelivery ?? account.onlineOrdersTotal} /></dd></div>
-      <div className="flex justify-between gap-3 ps-3 text-xs text-muted-foreground"><dt>{label("منها التوصيل", "of which delivery")}</dt>
-        <dd><PriceAmount value={(account.onlineOrdersTotal ?? 0) - (account.onlineOrdersTotalExDelivery ?? account.onlineOrdersTotal ?? 0)} /></dd></div>
+      {onlineRows.map((row) => <div key={row.en} className={row.sub
+        ? "flex justify-between gap-3 ps-3 text-xs text-muted-foreground"
+        : "flex justify-between gap-3 text-sm"}>
+        <dt>{label(row.ar, row.en)}</dt><dd><PriceAmount value={row.value} /></dd>
+      </div>)}
       <div className="flex justify-between gap-3 text-sm"><dt>{label("عمولة المنصة للفترة", "Platform commission for this period")}</dt>
         <dd><PriceAmount value={account.platformCommission} /></dd></div>
     </dl>
