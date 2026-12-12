@@ -1,6 +1,7 @@
 import { fetchHelper } from "@/api/fetch";
 import getPermissions from "@/api/permissions";
 import CustomHeader from "@/components/layouts/header/CustomHeader";
+import SpecialCourierPageSettings from "@/components/pages/_specialDeliveryBanners/SpecialCourierPageSettings";
 import SpecialDeliveryBannersTable from "./SpecialDeliveryBannersTable";
 
 async function page({ searchParams }: { searchParams: SearchParams }): Promise<JSX.Element> {
@@ -19,6 +20,7 @@ async function page({ searchParams }: { searchParams: SearchParams }): Promise<J
   return (
     <>
       <CustomHeader />
+      <SpecialCourierPageSettings />
       <SpecialDeliveryBannersTable
         data={filteredData}
         total={data?.total}
