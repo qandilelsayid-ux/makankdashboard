@@ -183,6 +183,10 @@ export const links = ({
             title: "driverAttendance",
             url: "/driver-attendance"
           },
+          (isMainAdmin || permissions?.delivery?.get) && {
+            title: "driverShiftBoard",
+            url: "/driver-shift-board"
+          },
           (isMainAdmin || permissions?.["driver-incentives"]?.get) && {
             title: "driverIncentives",
             url: "/driver-incentives"
