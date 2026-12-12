@@ -3636,6 +3636,7 @@
   "commissionResumed": "العمولة رجعت",
   "driverIncentives": "حوافز المناديب",
   "driverAttendance": "حضور وانصراف المناديب",
+  "driverShiftBoard": "لوحة الورديات القادمة",
   "driverCommissionReport": "تقرير عمولات المناديب",
   "driverCommissionReportHint": "العمولة اللي دخلت للمنصة من كل أوردر اتسلّم، مقسّمة على المناديب. اضغط على مندوب تشوف أوردراته.",
   "dcr_driver": "المندوب",
