@@ -734,8 +734,8 @@ export default function HomeBuilderClient() {
                 </CardTitle>
                 <CardDescription>
                   {isAr
-                    ? "التحكم في الأقسام التي تظهر أسفل كروت المندوب الثابتة (بانرات، عروض، كرت الشحن، ومزايا الثقة). يمكنك إعادة الترتيب والإخفاء والإضافة بكل حرية."
-                    : "Manage sections displayed below the fixed courier cards (banners, offers, shipping card, trust badges). Reorder, toggle visibility, or add new sections."}
+                    ? "أضف المحتوى ورتّب الأقسام أسفل كروت الخدمات. يظهر القسم عند تفعيله وإضافة محتوى متاح لمدينة العميل. قسم عروض المندوب يعرض البانرات من تبويبها المخصص."
+                    : "Add content and arrange the sections below the service cards. Enabled sections appear when they have content for the customer’s city. Courier offers use the banners from their dedicated tab."}
                 </CardDescription>
               </div>
               <Button

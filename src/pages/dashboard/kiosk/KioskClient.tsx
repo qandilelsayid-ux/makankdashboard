@@ -210,8 +210,18 @@ export default function KioskClient() {
       setMaxDeliveryTime(String(currentKiosk.deliveryTimeMaxMinutes || 30));
       setIsKioskActive(!currentKiosk.isBlocked);
       setKioskPhone(branch?.phone ?? "01000000000");
+    } else {
+      setKioskNameAr("كشك مكانك");
+      setKioskNameEn("Makanak Kiosk");
+      setKioskLogo("");
+      setKioskCover("");
+      setKioskPhone("01000000000");
+      setPrepTime("15");
+      setMinDeliveryTime("15");
+      setMaxDeliveryTime("30");
+      setIsKioskActive(true);
     }
-  }, [currentKiosk]);
+  }, [currentKiosk, selectedCityId]);
 
   // 3. Fetch Kiosk Categories & Sub-categories
   const {
@@ -865,10 +875,14 @@ export default function KioskClient() {
 
               <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg border">
                 <div>
-                  <p className="font-semibold text-sm">حالة الكشك (مفعل / مغلق)</p>
+                  <p className="font-semibold text-sm">تفعيل الكشك في المدينة</p>
                   <p className="text-xs text-gray-500">
-                    عند التعطيل، يظهر الكشك مغلقاً للعملاء في التطبيق مع تنبيه
+                    احفظ الإعدادات لتطبيق التفعيل أو التعطيل.
                   </p>
+                  {currentKiosk?.orderAvailability && <p className="mt-1 text-xs font-medium">
+                    {currentKiosk.orderAvailability.isClosed ? "الفرع مغلق للطلبات حالياً" : "الفرع مفتوح للطلبات حالياً"}
+                    {currentKiosk.orderAvailability.statusReason ? ` — ${currentKiosk.orderAvailability.statusReason}` : ""}
+                  </p>}
                 </div>
                 <Switch checked={isKioskActive} onCheckedChange={setIsKioskActive} />
               </div>
@@ -1335,7 +1349,7 @@ export default function KioskClient() {
                 لا توجد بانرز إعلانية مضافة للكشك حتى الآن
               </h3>
               <p className="text-xs text-gray-500 mb-4">
-                أضف بانرات عروض ترويجية لتظهر أعلى منتجات الكشك.
+                سلايدر الكشك يظهر للعملاء بعد إضافة بانر نشط لهذه المدينة.
               </p>
               <Button
                 size="sm"
@@ -1424,7 +1438,7 @@ export default function KioskClient() {
             </div>
 
             <CatalogImageField catalog="kiosk"
-              label={parentCategoryIdForSub ? "صورة التصنيف الفرعي" : "صورة الفئة"}
+              label={parentCategoryIdForSub ? "صورة التصنيف الفرعي (اختيارية)" : "صورة الفئة (اختيارية)"}
               value={catImage}
               onChange={setCatImage}
             />

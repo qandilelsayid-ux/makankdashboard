@@ -259,7 +259,7 @@ export default function MartClient() {
       setMartFreeDeliveryThreshold(200);
       setMartIsActive(true);
     }
-  }, [currentMart]);
+  }, [currentMart, selectedCityId]);
 
   // 3. Fetch Departments
   const {
@@ -774,6 +774,9 @@ export default function MartClient() {
     if (bundlePricingMode === "FIXED" && (!bundlePriceAfter || Number(bundlePriceAfter) <= 0)) {
       return toast.error("يرجى إدخال سعر الباقة بعد الخصم");
     }
+    if (bundlePricingMode === "FIXED" && bundlePriceBefore && Number(bundlePriceBefore) <= Number(bundlePriceAfter)) {
+      return toast.error("السعر قبل الخصم لازم يكون أكبر من سعر الباقة");
+    }
 
     const body = new FormData();
     body.append("title", JSON.stringify({ ar: bundleTitleAr.trim(), en: (bundleTitleEn || bundleTitleAr).trim() }));
@@ -782,34 +785,26 @@ export default function MartClient() {
     body.append("isActive", String(bundleIsActive));
     body.append("type", "BUY_X_GET_Y_FREE");
     body.append("pricingMode", bundlePricingMode);
-    body.append("requiredPaidQuantity", "1");
-    body.append("freeQuantity", "1");
+    body.append("requiredPaidQuantity", String(bundleSelectedProductIds.length));
+    body.append("freeQuantity", String(bundleFreeProductIds.length));
     body.append("paidSizeRule", "ANY");
     body.append("freeSizeRule", "ANY");
     body.append("freeValueRule", "CAP_TO_CHEAPEST_PAID");
-    body.append("paidCategoryIds", ",");
-    body.append("freeCategoryIds", ",");
 
     if (bundlePricingMode === "FIXED") {
       if (bundlePriceBefore && Number(bundlePriceBefore) > 0) {
         body.append("priceBeforeDiscount", String(bundlePriceBefore));
+      } else if (editingBundle) {
+        body.append("priceBeforeDiscount", "");
       }
-      if (bundlePriceAfter && Number(bundlePriceAfter) > 0) {
-        body.append("priceAfterDiscount", String(bundlePriceAfter));
-      }
+      body.append("priceAfterDiscount", String(bundlePriceAfter));
+    } else if (editingBundle) {
+      body.append("priceBeforeDiscount", "");
+      body.append("priceAfterDiscount", "");
     }
 
-    if (bundleSelectedProductIds.length > 0) {
-      bundleSelectedProductIds.forEach((id) => body.append("paidServiceIds", String(id)));
-    } else {
-      body.append("paidServiceIds", ",");
-    }
-
-    if (bundleFreeProductIds.length > 0) {
-      bundleFreeProductIds.forEach((id) => body.append("freeServiceIds", String(id)));
-    } else {
-      body.append("freeServiceIds", ",");
-    }
+    body.append("paidServiceIds", bundleSelectedProductIds.join(","));
+    body.append("freeServiceIds", bundleFreeProductIds.join(",") || ",");
 
     if (bundleImageFile) {
       body.append("image", bundleImageFile);
@@ -1264,8 +1259,12 @@ export default function MartClient() {
                     حالة مكانك مارت في هذه المدينة
                   </p>
                   <p className="text-xs text-gray-500">
-                    عند التعطيل لن يظهر كارت مكانك مارت للمستخدمين في هذه المدينة
+                    احفظ الإعدادات لتطبيق التفعيل أو التعطيل.
                   </p>
+                  {currentMart?.orderAvailability && <p className="mt-1 text-xs font-medium">
+                    {currentMart.orderAvailability.isClosed ? "الفرع مغلق للطلبات حالياً" : "الفرع مفتوح للطلبات حالياً"}
+                    {currentMart.orderAvailability.statusReason ? ` — ${currentMart.orderAvailability.statusReason}` : ""}
+                  </p>}
                 </div>
                 <Switch checked={martIsActive} onCheckedChange={setMartIsActive} />
               </div>
@@ -1748,6 +1747,7 @@ export default function MartClient() {
               <div className="text-center py-12 text-gray-500">
                 <ImageIcon className="h-12 w-12 mx-auto text-gray-300 mb-2" />
                 <p>لا توجد بنرات مضافة لمكانك مارت</p>
+                <p className="mt-1 text-sm">سلايدر العروض يظهر للعملاء بعد إضافة بانر نشط لهذه المدينة.</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
