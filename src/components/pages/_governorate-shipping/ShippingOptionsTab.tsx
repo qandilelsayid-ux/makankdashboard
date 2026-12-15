@@ -66,6 +66,8 @@ export function ShippingOptionsTab({
   const [maxWeightKg, setMaxWeightKg] = useState("");
   const [weightLabel, setWeightLabel] = useState("");
   const [extraPrice, setExtraPrice] = useState("0");
+  // 16 Dec: a service fee for this weight tier (its own line for the customer).
+  const [optionServiceFee, setOptionServiceFee] = useState("");
   const [sortOrder, setSortOrder] = useState("1");
 
   const {
@@ -103,6 +105,7 @@ export function ShippingOptionsTab({
     setMaxWeightKg("");
     setWeightLabel("");
     setExtraPrice("0");
+    setOptionServiceFee("");
     setSortOrder(String(optionsList.length + 1));
     setIsModalOpen(true);
   };
@@ -119,6 +122,7 @@ export function ShippingOptionsTab({
     setMaxWeightKg(opt.maxWeightKg != null ? String(opt.maxWeightKg) : "");
     setWeightLabel(opt.weightLabel || "");
     setExtraPrice(String(opt.extraPrice ?? 0));
+    setOptionServiceFee((opt as any).serviceFee != null ? String((opt as any).serviceFee) : "");
     setSortOrder(String(opt.sortOrder ?? 0));
     setIsModalOpen(true);
   };
@@ -136,6 +140,7 @@ export function ShippingOptionsTab({
         maxWeightKg: maxWeightKg.trim() ? Number(maxWeightKg) : editingOpt ? null : undefined,
         weightLabel: weightLabel.trim() || undefined,
         extraPrice: Number(extraPrice || 0),
+        serviceFee: optionServiceFee.trim() ? Number(optionServiceFee) : null,
         sortOrder: sortOrder.trim() ? Number(sortOrder) : 0,
       };
       if (!isCityAdmin) {
@@ -485,6 +490,16 @@ export function ShippingOptionsTab({
                     min="0"
                     value={extraPrice}
                     onChange={(e) => setExtraPrice(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium">رسوم خدمة للوزن ده (ج.م):</label>
+                  <Input
+                    type="number"
+                    min="0"
+                    value={optionServiceFee}
+                    onChange={(e) => setOptionServiceFee(e.target.value)}
+                    placeholder="اختياري"
                   />
                 </div>
               </div>

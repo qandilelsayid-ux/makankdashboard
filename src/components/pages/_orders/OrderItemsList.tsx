@@ -20,10 +20,12 @@ type PricingSnapshot = {
     finalCustomerPrice: number;
 };
 
-export default function OrderItemsList({ items, orderId, canEditItems = false, showPricing = false, invoiceItems = [] }: {
+export default function OrderItemsList({ items, orderId, storeId, canEditItems = false, showPricing = false, invoiceItems = [] }: {
     items: ApiResponseOrderItemsItem[];
     storeCommission?: number;
     orderId?: number;
+    // The restaurant, for picking a replacement product (16 Dec).
+    storeId?: number;
     canEditItems?: boolean;
     showPricing?: boolean;
     invoiceItems?: { orderItemId: number; pricing?: PricingSnapshot }[];
@@ -112,6 +114,8 @@ export default function OrderItemsList({ items, orderId, canEditItems = false, s
                                 productName={(item.Service?.name as any)?.[locale] || (item.Service?.name as any)?.ar || (item.Service?.name as any)?.en || ""}
                                 quantity={Number(item.quantity) || 1}
                                 baseUnitPrice={pricing?.editedUnitBase ?? pricing?.originalUnitBase ?? null}
+                                storeId={Number((item.Service as any)?.storeId) || storeId}
+                                serviceId={Number((item as any).serviceId ?? (item.Service as any)?.id) || undefined}
                             />
                         )}
                         <div className="text-end">

@@ -202,6 +202,7 @@ export default async function ActivityLogsPage({
     { label: t("ORDER_STATUS_CHANGED"), value: "ORDER_STATUS_CHANGED" },
     { label: t("ORDER_ITEM_PRICE_CHANGED"), value: "ORDER_ITEM_PRICE_CHANGED" },
     { label: t("ORDER_ITEM_QUANTITY_CHANGED"), value: "ORDER_ITEM_QUANTITY_CHANGED" },
+    { label: t("ORDER_ITEM_REPLACED"), value: "ORDER_ITEM_REPLACED" },
     { label: t("ORDER_ITEM_REMOVED"), value: "ORDER_ITEM_REMOVED" },
     { label: t("ORDER_CANCELLED"), value: "ORDER_CANCELLED" },
     { label: t("ORDER_REJECTED"), value: "ORDER_REJECTED" },

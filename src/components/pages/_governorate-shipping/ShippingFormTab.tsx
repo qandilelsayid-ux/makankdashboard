@@ -20,10 +20,29 @@ type Field = Entry & {
   type: keyof typeof fieldTypes; label: string; labelEn: string; hint: string;
   required: boolean; showToDriver: boolean; options: string[];
 };
+// 16 Dec: shipment types the customer picks from, and the motorcycle's limits.
+type ShipmentType = {
+  id: string; nameAr: string; nameEn: string; enabled: boolean; motorcycleAllowed: boolean;
+  maxWeightKg: number | null; serviceFee: number | null;
+};
+type Vehicle = {
+  type: "MOTORCYCLE"; maxWeightKg: number | null; maxLengthCm: number | null; maxWidthCm: number | null;
+  maxHeightCm: number | null; maxVolumeCm3: number | null; dimensionsRequired: boolean; photoRequired: boolean;
+};
+const emptyVehicle: Vehicle = {
+  type: "MOTORCYCLE", maxWeightKg: null, maxLengthCm: null, maxWidthCm: null, maxHeightCm: null,
+  maxVolumeCm3: null, dimensionsRequired: false, photoRequired: false,
+};
+const defaultTypes = [
+  "مستندات وأوراق", "مستلزمات شخصية", "ملابس", "إكسسوارات", "منتجات صغيرة",
+  "أطعمة ومستلزمات مغلفة", "طرود صغيرة", "طرود متوسطة",
+];
+const numOrNull = (v: string) => (v.trim() === "" ? null : Number(v));
 type ShippingForm = {
   cityId: number; shippingType: ShippingType; instructions: string; banners: Banner[]; fields: Field[];
   weightMode: "MANUAL" | "LIST"; weightRequired: boolean; weightsKg: number[];
   showNotes: boolean; paymentTypes: PaymentType[];
+  serviceFeeEnabled?: boolean; serviceFeeAmount?: number; shipmentTypes?: ShipmentType[]; vehicle?: Vehicle;
 };
 
 const selectClass = "h-10 rounded-md border border-input bg-background px-3 text-sm";
@@ -70,7 +89,7 @@ function ShippingFormEditor({ cityId, type }: { cityId: number; type: ShippingTy
   const [draft, setDraft] = useState<ShippingForm>();
   const [uploading, setUploading] = useState(0);
   const [weight, setWeight] = useState("");
-  const [tab, setTab] = useState<"banners" | "fields" | "options">("banners");
+  const [tab, setTab] = useState<"banners" | "fields" | "options" | "pricing">("banners");
   const config = useQuery({
     queryKey,
     queryFn: async () => {
@@ -119,7 +138,7 @@ function ShippingFormEditor({ cityId, type }: { cityId: number; type: ShippingTy
 
   return <div className="space-y-4">
     <div className="flex flex-wrap gap-2" aria-label="إعدادات صفحة الشحن">
-      {([ ["banners", "البانرات والتعليمات"], ["fields", "حقول الطلب"], ["options", "الوزن والدفع"] ] as const).map(([key, label]) =>
+      {([ ["banners", "البانرات والتعليمات"], ["fields", "حقول الطلب"], ["options", "الوزن والدفع"], ["pricing", "الرسوم والأنواع والموتوسيكل"] ] as const).map(([key, label]) =>
         <Button type="button" key={key} aria-pressed={tab === key} variant={tab === key ? "default" : "outline"} onClick={() => setTab(key)}>{label}</Button>,
       )}
     </div>
@@ -197,6 +216,74 @@ function ShippingFormEditor({ cityId, type }: { cityId: number; type: ShippingTy
             paymentTypes: enabled ? [...form.paymentTypes, type] : form.paymentTypes.filter((value) => value !== type),
           })} />)}
       </>}
+      {tab === "pricing" && (() => {
+        const types = form.shipmentTypes ?? [];
+        const vehicle = { ...emptyVehicle, ...(form.vehicle ?? {}) };
+        const editType = (id: string, changes: Partial<ShipmentType>) =>
+          edit({ shipmentTypes: types.map((t) => (t.id === id ? { ...t, ...changes } : t)) });
+        const editVehicle = (changes: Partial<Vehicle>) => edit({ vehicle: { ...vehicle, ...changes } });
+        const newType = (nameAr = ""): ShipmentType => ({
+          id: crypto.randomUUID().slice(0, 12), nameAr, nameEn: "", enabled: true, motorcycleAllowed: true, maxWeightKg: null, serviceFee: null,
+        });
+        return <>
+          <div className="space-y-2 rounded-lg border p-4">
+            <p className="font-semibold">رسوم خدمة الشحن (بند منفصل عن سعر الشحن)</p>
+            <Toggle label="تفعيل الرسوم العامة على كل الرحلات" checked={!!form.serviceFeeEnabled} onChange={(serviceFeeEnabled) => edit({ serviceFeeEnabled })} />
+            <label className="grid max-w-xs gap-1 text-sm">قيمة الرسوم العامة (ج.م)
+              <Input type="number" min="0" step="0.5" value={form.serviceFeeAmount ?? 0} onChange={(e) => edit({ serviceFeeAmount: Number(e.target.value) || 0 })} />
+            </label>
+            <p className="text-xs text-muted-foreground">
+              أي رحلة ليها رسوم خاصة (من تبويب المسارات) بتاخد رسومها بدل العامة، إلا لو اخترت هناك تضيف الاتنين.
+              وتقدر تحط رسوم إضافية لكل نوع شحنة تحت، ولكل فئة وزن من تبويب الحمولة والأوزان.
+            </p>
+          </div>
+
+          <div className="space-y-3 rounded-lg border p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-semibold">أنواع الشحنات</p>
+              <div className="flex gap-2">
+                {!types.length && <Button type="button" variant="outline" size="sm" onClick={() => edit({ shipmentTypes: defaultTypes.map((n) => newType(n)) })}>إضافة الأنواع المقترحة</Button>}
+                <Button type="button" variant="outline" size="sm" disabled={types.length >= 40} onClick={() => edit({ shipmentTypes: [...types, newType()] })}>إضافة نوع</Button>
+              </div>
+            </div>
+            {!types.length && <p className="text-sm text-muted-foreground">مفيش أنواع، فالعميل مش هيختار نوع للشحنة.</p>}
+            {types.map((t, i) => <div key={t.id} className="space-y-2 rounded-md border p-3">
+              <div className="grid gap-2 sm:grid-cols-4">
+                <Input aria-label="اسم النوع" placeholder="اسم النوع بالعربي" value={t.nameAr} onChange={(e) => editType(t.id, { nameAr: e.target.value })} />
+                <Input aria-label="الاسم بالإنجليزي" placeholder="بالإنجليزي (اختياري)" value={t.nameEn} onChange={(e) => editType(t.id, { nameEn: e.target.value })} />
+                <Input type="number" min="0" step="0.1" aria-label="أقصى وزن" placeholder="أقصى وزن كجم (اختياري)" value={t.maxWeightKg ?? ""} onChange={(e) => editType(t.id, { maxWeightKg: numOrNull(e.target.value) })} />
+                <Input type="number" min="0" step="0.5" aria-label="رسوم إضافية" placeholder="رسوم إضافية ج.م (اختياري)" value={t.serviceFee ?? ""} onChange={(e) => editType(t.id, { serviceFee: numOrNull(e.target.value) })} />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-4">
+                  <Toggle label="مفعّل" checked={t.enabled} onChange={(enabled) => editType(t.id, { enabled })} />
+                  <Toggle label="ينفع يتشحن بالموتوسيكل" checked={t.motorcycleAllowed} onChange={(motorcycleAllowed) => editType(t.id, { motorcycleAllowed })} />
+                </div>
+                <EntryActions index={i} last={i === types.length - 1} move={(delta) => edit({ shipmentTypes: moveEntry(types, i, delta) })}
+                  remove={() => edit({ shipmentTypes: types.filter((x) => x.id !== t.id) })} />
+              </div>
+            </div>)}
+            <p className="text-xs text-muted-foreground">النوع اللي مش "ينفع يتشحن بالموتوسيكل" بيبقى ممنوع ومش بيظهر للعميل.</p>
+          </div>
+
+          <div className="space-y-3 rounded-lg border p-4">
+            <p className="font-semibold">حدود الموتوسيكل (وسيلة النقل الوحيدة حاليًا)</p>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {([
+                ["maxWeightKg", "أقصى وزن (كجم)"], ["maxLengthCm", "أقصى طول (سم)"], ["maxWidthCm", "أقصى عرض (سم)"],
+                ["maxHeightCm", "أقصى ارتفاع (سم)"], ["maxVolumeCm3", "أقصى حجم (سم³)"],
+              ] as const).map(([key, label]) => <label key={key} className="grid gap-1 text-sm">{label}
+                <Input type="number" min="0" placeholder="بدون حد" value={vehicle[key] ?? ""} onChange={(e) => editVehicle({ [key]: numOrNull(e.target.value) } as Partial<Vehicle>)} />
+              </label>)}
+            </div>
+            <div className="flex flex-wrap gap-4">
+              <Toggle label="الأبعاد إلزامية" checked={vehicle.dimensionsRequired} onChange={(dimensionsRequired) => editVehicle({ dimensionsRequired })} />
+              {/* Photo of the parcel: comes once the customer app can upload one. */}
+            </div>
+            <p className="text-xs text-muted-foreground">أي شحنة وزنها أو أبعادها أو حجمها أكبر من الحدود دي بتترفض قبل ما الطلب يتعمل.</p>
+          </div>
+        </>;
+      })()}
     </fieldset>
     <Button type="button" disabled={!draft || uploading > 0 || save.isPending} onClick={() => save.mutate(form)}>
       {save.isPending ? "جاري الحفظ…" : "حفظ صفحة الشحن"}

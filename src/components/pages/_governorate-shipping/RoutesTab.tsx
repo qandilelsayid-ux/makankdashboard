@@ -160,6 +160,11 @@ export function RoutesTab({
   const [toCenter, setToCenter] = useState("");
   const [instantEnabled, setInstantEnabled] = useState<boolean>(true);
   const [price, setPrice] = useState<string>("80");
+  // 16 Dec: before / after the discount, the offer switch, the route's service fee.
+  const [originalPrice, setOriginalPrice] = useState("");
+  const [discountEnabled, setDiscountEnabled] = useState(false);
+  const [routeServiceFee, setRouteServiceFee] = useState("");
+  const [addGlobalFee, setAddGlobalFee] = useState(false);
   const [estimatedDelivery, setEstimatedDelivery] = useState("خلال 24 ساعة");
   const [scheduledEnabled, setScheduledEnabled] = useState<boolean>(false);
   const [scheduledPrice, setScheduledPrice] = useState<string>("");
@@ -231,6 +236,10 @@ export function RoutesTab({
     setToCenter("");
     setInstantEnabled(true);
     setPrice("");
+    setOriginalPrice("");
+    setDiscountEnabled(false);
+    setRouteServiceFee("");
+    setAddGlobalFee(false);
     setEstimatedDelivery("");
     setScheduledEnabled(false);
     setScheduledPrice("");
@@ -251,6 +260,10 @@ export function RoutesTab({
     setToCenter(route.toCenter || "");
     setInstantEnabled(route.instantEnabled !== false);
     setPrice(String(route.price));
+    setOriginalPrice(route.originalPrice != null ? String(route.originalPrice) : "");
+    setDiscountEnabled(Boolean(route.discountEnabled));
+    setRouteServiceFee(route.serviceFee != null ? String(route.serviceFee) : "");
+    setAddGlobalFee(Boolean(route.addGlobalFee));
     setEstimatedDelivery(route.estimatedDelivery || "");
     setScheduledEnabled(Boolean(route.scheduledEnabled));
     setScheduledPrice(
@@ -274,6 +287,9 @@ export function RoutesTab({
       if (!instantEnabled && !scheduledEnabled) {
         throw new Error("يجب تفعيل الشحن الفوري أو الشحن بالحجز على الأقل");
       }
+      if (originalPrice.trim() && (Number(originalPrice) < 0 || Number(price) > Number(originalPrice))) {
+        throw new Error("السعر بعد الخصم مينفعش يكون أكبر من السعر الأساسي");
+      }
       if (scheduledEnabled && (!scheduledPrice.trim() || Number(scheduledPrice) < 0)) {
         throw new Error("يرجى إدخال سعر الشحن بالحجز");
       }
@@ -286,6 +302,10 @@ export function RoutesTab({
         toCenter: formType === "GOVERNORATE" && toCenter ? toCenter : undefined,
         instantEnabled,
         price: Number(price || 0),
+        originalPrice: originalPrice.trim() ? Number(originalPrice) : null,
+        discountEnabled: discountEnabled && !!originalPrice.trim(),
+        serviceFee: routeServiceFee.trim() ? Number(routeServiceFee) : null,
+        addGlobalFee: routeServiceFee.trim() ? addGlobalFee : false,
         estimatedDelivery: estimatedDelivery.trim() || undefined,
         scheduledEnabled,
         scheduledPrice:
@@ -638,7 +658,17 @@ export function RoutesTab({
                               <Zap className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                               {hasInstant ? (
                                 <span className="font-bold text-primary">
-                                  فوري: {route.price} ج.م
+                                  فوري:{" "}
+                                  {route.discountEnabled && Number(route.originalPrice) > Number(route.price) ? (
+                                    <>
+                                      <s className="text-muted-foreground font-normal">{route.originalPrice}</s> {route.price} ج.م
+                                      <Badge variant="secondary" className="ms-1 text-[10px]">
+                                        خصم {Math.round(((Number(route.originalPrice) - Number(route.price)) / Number(route.originalPrice)) * 100)}%
+                                      </Badge>
+                                    </>
+                                  ) : (
+                                    <>{Number(route.originalPrice) > 0 ? route.originalPrice : route.price} ج.م</>
+                                  )}
                                 </span>
                               ) : (
                                 <span className="text-muted-foreground line-through">فوري معطل</span>
@@ -657,6 +687,11 @@ export function RoutesTab({
                             {Number(route.extraPricePerKg) > 0 && (
                               <div className="text-[10px] text-muted-foreground">
                                 +{route.extraPricePerKg} ج.م/كجم
+                              </div>
+                            )}
+                            {route.serviceFee != null && (
+                              <div className="text-[10px] text-muted-foreground">
+                                رسوم خدمة المسار: {route.serviceFee} ج.م{route.addGlobalFee ? " + الرسوم العامة" : ""}
                               </div>
                             )}
                           </div>
@@ -943,13 +978,58 @@ export function RoutesTab({
               {instantEnabled && (
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-xs font-bold">سعر الشحن الفوري (ج.م):</label>
+                    <label className="text-xs font-bold">السعر الأساسي قبل الخصم (ج.م):</label>
+                    <Input
+                      type="number"
+                      min="0"
+                      value={originalPrice}
+                      onChange={(e) => setOriginalPrice(e.target.value)}
+                      placeholder="اختياري، مثال: 150"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold">
+                      {originalPrice.trim() ? "السعر بعد الخصم (ج.م):" : "سعر الشحن الفوري (ج.م):"}
+                    </label>
                     <Input
                       type="number"
                       min="0"
                       value={price}
                       onChange={(e) => setPrice(e.target.value)}
                     />
+                  </div>
+                  {originalPrice.trim() && (
+                    <div className="col-span-2 flex items-center justify-between rounded-md border bg-background p-2 text-xs">
+                      <span>
+                        {Number(originalPrice) > Number(price || 0)
+                          ? `الخصم ${Math.round((Number(originalPrice) - Number(price || 0)) * 100) / 100} ج.م (${Math.round(((Number(originalPrice) - Number(price || 0)) / Number(originalPrice)) * 1000) / 10}%)`
+                          : "مفيش خصم (السعرين زي بعض)"}
+                        {" · "}
+                        {discountEnabled ? "العميل هيدفع السعر بعد الخصم" : "الخصم متوقف: العميل هيدفع السعر الأساسي"}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        تفعيل الخصم
+                        <Switch checked={discountEnabled} onCheckedChange={setDiscountEnabled} />
+                      </span>
+                    </div>
+                  )}
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold">رسوم خدمة الشحن للمسار (ج.م):</label>
+                    <Input
+                      type="number"
+                      min="0"
+                      value={routeServiceFee}
+                      onChange={(e) => setRouteServiceFee(e.target.value)}
+                      placeholder="فاضي = الرسوم العامة"
+                    />
+                  </div>
+                  <div className="flex items-end pb-2 text-xs">
+                    {routeServiceFee.trim() && (
+                      <label className="flex items-center gap-2">
+                        <Switch checked={addGlobalFee} onCheckedChange={setAddGlobalFee} />
+                        ضيف الرسوم العامة كمان
+                      </label>
+                    )}
                   </div>
                   <div className="space-y-1">
                     <label className="text-xs font-bold">المدة المتوقعة للفوري:</label>

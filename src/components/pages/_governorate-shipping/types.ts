@@ -112,6 +112,11 @@ export interface ShippingRoute {
   fromCenter?: string | null;
   toCenter?: string | null;
   price: number;
+  // 16 Dec: price before the discount, the discount switch and the route's own service fee.
+  originalPrice?: number | null;
+  discountEnabled?: boolean;
+  serviceFee?: number | null;
+  addGlobalFee?: boolean;
   instantEnabled?: boolean;
   scheduledEnabled?: boolean;
   scheduledPrice?: number | null;

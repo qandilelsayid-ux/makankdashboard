@@ -157,14 +157,14 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
               </Badge>
             )}
           </div>
-          <p className="text-muted-foreground text-sm mt-1.5 flex items-center gap-1.5">
+          <div className="text-muted-foreground text-sm mt-1.5 flex items-center gap-1.5">
             {t("Created on")} <DateCol date={data?.createdAt} />
-          </p>
+          </div>
           {data.invoice?.timeline?.driverArrivedAt && (
-            <p className="text-muted-foreground text-sm mt-1.5 flex items-center gap-1.5">
+            <div className="text-muted-foreground text-sm mt-1.5 flex items-center gap-1.5">
               {locale === "ar" ? "وصل المندوب للعميل" : "Driver arrived at the customer"}
               <DateCol date={data.invoice.timeline.driverArrivedAt} />
-            </p>
+            </div>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-3 print:hidden">
@@ -283,6 +283,7 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
               <OrderItemsList
                 items={data.OrderItems}
                 orderId={Number(data.id)}
+                storeId={Number((data as any).Branch?.storeId ?? (data as any).Branch?.Store?.id) || undefined}
                 canEditItems={canEditItems}
                 showPricing={isSuperAdmin}
                 invoiceItems={Array.isArray((data as any).invoice?.items) ? (data as any).invoice.items : []}

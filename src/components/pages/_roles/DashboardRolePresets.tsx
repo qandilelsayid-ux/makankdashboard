@@ -26,7 +26,8 @@ export function DashboardRolePresets({ canCreate }: { canCreate: boolean }) {
   const [busy, setBusy] = useState(false);
   const { data } = useQuery({
     queryKey: ["rolePresetsInfo"],
-    queryFn: () => fetchHelper({ endPoint: ["rolePresetsInfo"], isLocalized: false }),
+    // Main admin only: a city admin gets a 403 here and simply sees no presets box.
+    queryFn: () => fetchHelper({ endPoint: ["rolePresetsInfo"], isLocalized: false, silent: true, redirectOnUnauthorized: false }),
     staleTime: 5 * 60_000
   });
   const presets: Preset[] = Array.isArray((data as any)?.data) ? (data as any).data : [];

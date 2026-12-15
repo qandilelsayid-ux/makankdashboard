@@ -107,6 +107,7 @@
   "ORDER_ITEM_PRICE_CHANGED": "Order item price changed",
   "ORDER_ITEM_REMOVED": "Order item removed",
   "ORDER_ITEM_QUANTITY_CHANGED": "Order item quantity changed",
+  "ORDER_ITEM_REPLACED": "Order item replaced",
   "restaurantPriceColumn": "Restaurant price",
   "customerPriceColumn": "Customer price in the app",
   "discountWholeStoreConfirm": "No category ticked: the discount applies to every product of the store. Continue?",
@@ -3669,5 +3670,6 @@
   "Driver Cash Collected In Period": "Cash collected in period",
   "unavailableProducts": "Paused & unavailable products",
   "pausedTemporarily": "Paused for now",
-  "unavailable-products": "Paused products"
+  "unavailable-products": "Paused products",
+  "driver-shift-board": "Shift board"
 }

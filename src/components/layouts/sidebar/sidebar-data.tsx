@@ -171,7 +171,9 @@ export const links = ({
             title: "roles",
             url: "/roles"
           },
-          permissions?.Permissions?.get && {
+          // The permissions table itself is the main admin's (a city admin only
+          // picks from his own permissions inside a role).
+          isMainAdmin && permissions?.Permissions?.get && {
             title: "permissions",
             url: "/permissions"
           },

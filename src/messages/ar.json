@@ -107,6 +107,7 @@
   "ORDER_ITEM_PRICE_CHANGED": "تعديل سعر صنف في طلب",
   "ORDER_ITEM_REMOVED": "مسح صنف من طلب",
   "ORDER_ITEM_QUANTITY_CHANGED": "تعديل كمية صنف في طلب",
+  "ORDER_ITEM_REPLACED": "تبديل صنف في طلب",
   "restaurantPriceColumn": "سعر المطعم",
   "customerPriceColumn": "سعر العميل في الأبلكيشن",
   "discountWholeStoreConfirm": "مختارتش ولا فئة، يعني الخصم هيتطبّق على كل منتجات المتجر. متأكد؟",
@@ -3672,5 +3673,6 @@
   "Driver Cash Collected In Period": "الكاش المحصّل في الفترة",
   "unavailableProducts": "المنتجات الموقوفة وغير المتاحة",
   "pausedTemporarily": "موقوف مؤقتًا",
-  "unavailable-products": "المنتجات الموقوفة"
+  "unavailable-products": "المنتجات الموقوفة",
+  "driver-shift-board": "لوحة الورديات"
 }
