@@ -42,14 +42,15 @@ function toInstant(value: string) {
 
 type Destination = { shippingType: "GOVERNORATE" | "VILLAGE"; governorate: string; center?: string | null; shipmentCount?: number };
 type Shipment = { id: number; orderNumber: string; shippingType: Destination["shippingType"]; deliveryGovernorate: string; deliveryCenter?: string;
-  dispatchDay?: string; status?: string; outcome?: string; receiverName?: string; receiverPhone?: string; cancellationReason?: string; deliveryAddress?: string };
+  dispatchDay?: string; status?: string; outcome?: string; receiverName?: string; receiverPhone?: string; cancellationReason?: string; deliveryAddress?: string;
+  driverRejectReason?: string | null; driverRejectedById?: number | null };
 type Driver = { id: number; name: string };
 type TripStatus = "PLANNED" | "ACTIVE" | "RETURNED" | "SETTLED" | "CANCELLED";
 type Trip = { id: number; Driver: Driver; status: TripStatus; departureAt: string; expectedReturnAt: string;
   returnedAt?: string; updatedAt: string; notes?: string; exceptionReason?: string; plannedShipmentCount: number;
   destinations: Destination[]; late: boolean; shipmentCount: number; delivered: number; unsuccessful: number;
   commissionPiastres: number; earningsPiastres: number; expensePiastres: number; collectedPiastres: number; unsettledPiastres: number;
-  refundPendingPiastres: number; remittancePendingPiastres: number; settlementReference?: string };
+  refundPendingPiastres: number; remittancePendingPiastres: number; settlementReference?: string; driverAcceptedAt?: string | null };
 type Event = { id: number; actorId: number; action: string; shipmentId?: number; createdAt: string; latitude?: number;
   longitude?: number; details?: { note?: string; reference?: string; exceptionReason?: string; reason?: string } };
 type TripDetail = Trip & { shipments: Shipment[]; events: Event[]; location?: { lat: number; lng: number; lastLocationUpdate?: string } };
@@ -61,7 +62,11 @@ const events: Record<string, string> = { CREATED: "جدولة الرحلة", EDI
   CANCEL: "إلغاء الرحلة", UPDATE_ACTIVE: "تعديل رحلة جارية", SETTLE: "تسوية العهدة", SHIPMENT_PICKED_UP: "استلام شحنة", SHIPMENT_IN_TRANSIT: "شحنة في الطريق",
   SHIPMENT_DELIVERED: "تسليم شحنة", SHIPMENT_FAILED: "تعذر تسليم شحنة", SHIPMENT_RETURNED: "إرجاع شحنة",
   SHIPMENT_CANCELLED: "إلغاء الشحنة من العميل",
-  SHIPMENT_TRANSFERRED_OUT: "نقل شحنة لرحلة أخرى", SHIPMENT_TRANSFERRED_IN: "إضافة شحنة من رحلة أخرى" };
+  SHIPMENT_TRANSFERRED_OUT: "نقل شحنة لرحلة أخرى", SHIPMENT_TRANSFERRED_IN: "إضافة شحنة من رحلة أخرى",
+  DRIVER_ACCEPTED: "المندوب قبل الرحلة", SHIPMENT_REJECTED_BY_DRIVER: "المندوب رفض شحنة ورجّعها للإدارة" };
+const acceptance = (trip: Trip) => trip.status !== "PLANNED" ? null : trip.driverAcceptedAt
+  ? <span className="rounded-full bg-green-100 px-2 py-1 text-xs font-medium text-green-800">المندوب قبل الرحلة</span>
+  : <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900">بانتظار قبول المندوب</span>;
 
 const shipmentStop = (shipment: Shipment): Destination => ({ shippingType: shipment.shippingType,
   governorate: shipment.deliveryGovernorate, center: shipment.deliveryCenter });
@@ -161,6 +166,7 @@ function TripEditor({ trip, day, onClose }: { trip?: TripDetail; day: string; on
           <label key={shipment.id} className="flex cursor-pointer items-center gap-2 rounded-md p-2 text-sm hover:bg-muted">
             <input type="checkbox" checked={selected.some(({ id }) => id === shipment.id)} onChange={() => toggleShipment(shipment)} />
             <span>#{shipment.orderNumber} · {place(shipmentStop(shipment))} {shipment.dispatchDay && `· ${shipment.dispatchDay}`}</span>
+            {shipment.driverRejectReason && <span className="rounded bg-red-50 px-1.5 text-xs text-red-700">رفضها مندوب: {shipment.driverRejectReason}</span>}
           </label>)}
       </div>
     </fieldset>
@@ -199,7 +205,7 @@ function TripReview({ trip, onEdit }: { trip: TripDetail; onEdit: () => void }) 
   }), onSuccess: () => { setTransferOrder(null); void cache.invalidateQueries({ queryKey: ["shipping-trips"] }); } });
 
   return <div className="space-y-4 text-sm">
-    <div className="flex flex-wrap gap-2 font-medium"><span>{trip.Driver.name}</span><span>· {labels[trip.status]}</span>
+    <div className="flex flex-wrap items-center gap-2 font-medium"><span>{trip.Driver.name}</span><span>· {labels[trip.status]}</span>{acceptance(trip)}
       <span>· {showTime(trip.departureAt)} ← {showTime(trip.expectedReturnAt)}</span></div>
     {trip.returnedAt && <p>عاد للمحلة في {showTime(trip.returnedAt)}</p>}
     {trip.exceptionReason && <p className="rounded-lg bg-muted p-2">الاستثناء المعتمد · {trip.exceptionReason}</p>}
@@ -302,6 +308,7 @@ export function TripsTab() {
       <div className="text-sm"><div className="flex items-center gap-1"><CalendarDays className="h-4 w-4" /> {showTime(trip.departureAt)} ← {showTime(trip.expectedReturnAt)}</div>
         <span>{trip.shipmentCount}/{trip.plannedShipmentCount} شحنة · {trip.delivered} اتسلّمت</span></div>
       <span className={`rounded-full px-2 py-1 text-xs font-medium ${trip.late ? "bg-amber-100 text-amber-900" : "bg-muted"}`}>{trip.late ? `متأخرة · ${labels[trip.status]}` : labels[trip.status]}</span>
+      {acceptance(trip)}
     </button>)}
     <Dialog open={mode !== null} onOpenChange={(open) => { if (!open) close(); }}>
       <DialogContent dir="rtl" className="max-h-[88vh] max-w-3xl overflow-y-auto">

@@ -278,7 +278,7 @@ function ShippingFormEditor({ cityId, type }: { cityId: number; type: ShippingTy
             </div>
             <div className="flex flex-wrap gap-4">
               <Toggle label="الأبعاد إلزامية" checked={vehicle.dimensionsRequired} onChange={(dimensionsRequired) => editVehicle({ dimensionsRequired })} />
-              {/* Photo of the parcel: comes once the customer app can upload one. */}
+              <Toggle label="صورة الشحنة إلزامية" checked={vehicle.photoRequired} onChange={(photoRequired) => editVehicle({ photoRequired })} />
             </div>
             <p className="text-xs text-muted-foreground">أي شحنة وزنها أو أبعادها أو حجمها أكبر من الحدود دي بتترفض قبل ما الطلب يتعمل.</p>
           </div>

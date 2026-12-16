@@ -161,6 +161,10 @@ export interface ShippingOrder {
   shippingOptionName?: string | null;
   cargoType?: string | null;
   images?: string[];
+  driverRejectedAt?: string | null;
+  driverRejectedById?: number | null;
+  driverRejectReason?: string | null;
+  DriverRejectedBy?: { id: number; name: string; phone?: string } | null;
   notes?: string | null;
   formAnswers?: { id: string; label: string; labelEn?: string; value: string | number | boolean }[] | null;
   routePrice?: number;

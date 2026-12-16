@@ -1,4 +1,5 @@
 import { fetchHelper } from "@/api/fetch";
+import { getEnv } from "@/lib/env";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -396,6 +397,9 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
 
                         <TableCell className="max-w-[210px]">
                           <p className="truncate font-medium text-xs">{order.packageDescription}</p>
+                          {order.driverRejectReason && !order.tripId && (
+                            <span className="block text-[10px] font-semibold text-red-600">رفضها مندوب · {order.driverRejectReason}</span>
+                          )}
                           {(order.shippingOptionName || order.packageSize) && (
                             <div className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">
                               الحمولة: {order.shippingOptionName || order.packageSize}
@@ -628,6 +632,25 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                       </span>
                     )}
                   </div>
+                  {selectedOrder.images?.length ? <div className="space-y-1 border-t pt-2">
+                    <div className="text-xs font-medium">صور الشحنة</div>
+                    <div className="flex flex-wrap gap-2">
+                      {selectedOrder.images.filter(Boolean).map((image) => {
+                        const url = /^https?:\/\//.test(image) ? image
+                          : `${getEnv("VITE_API_IMG_URL")}${encodeURIComponent(image.replace(/^\/+/, ""))}`;
+                        return <a key={image} href={url} target="_blank" rel="noreferrer">
+                          <img src={url} alt="صورة الشحنة" className="h-20 w-20 rounded-md border object-cover" />
+                        </a>;
+                      })}
+                    </div>
+                  </div> : null}
+                  {selectedOrder.driverRejectReason && !selectedOrder.tripId ? (
+                    <div className="rounded border border-red-200 bg-red-50 p-2 text-xs text-red-800 dark:bg-red-950/30 dark:text-red-300">
+                      المندوب {selectedOrder.DriverRejectedBy?.name ?? `#${selectedOrder.driverRejectedById ?? ""}`} رفض الشحنة
+                      {selectedOrder.driverRejectedAt ? ` (${new Date(selectedOrder.driverRejectedAt).toLocaleString("ar-EG")})` : ""}
+                      {" "}· السبب: {selectedOrder.driverRejectReason} · وزّعها على رحلة تانية من جدولة الرحلات.
+                    </div>
+                  ) : null}
                   {selectedOrder.formAnswers?.length ? <dl className="space-y-2 border-t pt-2 text-sm">
                     {selectedOrder.formAnswers.map(({ id, label, value }) => (
                       <div key={id} className="grid gap-1 sm:grid-cols-2">
