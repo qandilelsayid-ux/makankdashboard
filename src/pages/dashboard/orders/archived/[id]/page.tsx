@@ -117,9 +117,9 @@ export default async function ArchivedOrderPage({
                 {t("Scheduled Order") || "طلب مجدول"}
               </Badge>
             </div>
-            <p className="text-muted-foreground text-sm mt-1.5 flex items-center gap-1.5">
+            <div className="text-muted-foreground text-sm mt-1.5 flex items-center gap-1.5">
               {t("Created on")} <DateCol date={data?.createdAt} />
-            </p>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <TableStatusBadge status="SCHEDULED" />
