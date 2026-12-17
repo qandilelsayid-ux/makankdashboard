@@ -1,6 +1,8 @@
 "use client";
 
 import { ImageCell } from "@/components/common/table/columns/img-cell";
+import { useIsMainAdmin } from "@/hooks/useIsMainAdmin";
+import { BookingOwnerGrant } from "./BookingOwnerGrant";
 import { Badge } from "@/components/ui/badge";
 import BookingCrud, { CrudColumn } from "./BookingCrud";
 import { FieldDef, loc } from "./booking-utils";
@@ -80,6 +82,11 @@ export function BookingCategoriesPage() {
 
 // -------------------------------------------------------------------- places
 export function BookingPlacesPage() {
+  const main = useIsMainAdmin();
+  const owner: CrudColumn = {
+    key: "owner", label: "Activity owner",
+    render: (row, {locale}) => <BookingOwnerGrant placeId={row.id} name={loc(row.name,locale)} />
+  };
   return (
     <BookingCrud
       title="Booking Places"
@@ -103,6 +110,7 @@ export function BookingPlacesPage() {
       prefillFromFilters={["categoryId"]}
       columns={[
         nameCol,
+        ...(main ? [owner] : []),
         imgCol("cover", "Cover"),
         { key: "categoryId", label: "Category", render: (row, { locale }) => loc(row.Category?.name, locale) || `#${row.categoryId}` },
         cityCol,
@@ -147,13 +155,13 @@ export function BookingItemsPage() {
       requiredFilters={["placeId"]}
       prefillFromFilters={["placeId"]}
       filters={[{ kind: "remote", param: "placeId", label: "Place", endpoint: "bookingPlaces", required: true }]}
-      note="Total shown to the customer = price + booking fee. A slot can override the price."
+      note="Reservation configuration guide"
       columns={[
         nameCol,
         imgCol("images", "Images"),
         { key: "price", label: "Price" },
         { key: "bookingFee", label: "Booking fee" },
-        { key: "total", label: "Total", render: row => String((Number(row.price) || 0) + (Number(row.bookingFee) || 0)) },
+        { key: "total", label: "Total", render: row => ((Math.round(Number(row.price)*100) - Math.round(Math.round(Number(row.price)*100) * (row.bookingMode === "LEGACY" ? 0 : Number(row.discountPercent || 0)) / 100)) / 100 + Number(row.bookingFee)).toFixed(2) },
         activeCol()
       ]}
       fields={[
@@ -168,6 +176,15 @@ export function BookingItemsPage() {
         { name: "description", label: "Description", type: "localizedText" },
         { name: "images", label: "Images", type: "files" },
         { name: "price", label: "Price", type: "number", required: true },
+        { name: "bookingMode", label: "Reservation mode", type: "select", options: [
+          {value:"LEGACY", label:"Original booking"},
+          {value:"PERIOD", label:"Fixed session"},
+          {value:"HOUR", label:"Hourly booking"},
+          {value:"NIGHT", label:"Nightly booking"}
+        ] },
+        { name: "maxPeriods", label: "Maximum hours or nights", type: "number" },
+        { name: "guestLimit", label: "Guest limit per reservation", type: "number" },
+        { name: "discountPercent", label: "Reservation discount percent", type: "number" },
         { name: "bookingFee", label: "Booking fee", type: "number", required: true, help: "Part of the total, not added on top of it in the app." },
         { name: "isActive", label: "Active", type: "bool" },
         { name: "sortOrder", label: "Sort order", type: "number" }

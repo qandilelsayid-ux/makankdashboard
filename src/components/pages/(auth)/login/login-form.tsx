@@ -136,6 +136,9 @@ export function LoginForm() {
                     )}
                   </Button>
                 </form>
+                <a href="/ar/booking-owner" className="block py-3 text-center font-medium text-orange-600 underline">
+                  {locale === "ar" ? "دخول صاحب نشاط الحجوزات" : "Booking owner sign in"}
+                </a>
               </Tabs>
 
               <footer className="mt-8 text-center text-xs text-muted-foreground">

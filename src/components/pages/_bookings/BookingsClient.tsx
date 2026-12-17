@@ -239,10 +239,16 @@ function BookingsQueue({ cityId, managed }: { cityId: number | null; managed: bo
                 <div dir="ltr"><b>{t("Phone")}:</b> {detail.customerPhone}</div>
                 <div><b>{t("Place")}:</b> {loc(detail.Place?.name, locale)}</div>
                 <div><b>{t("Item")}:</b> {loc(detail.Item?.name, locale)}</div>
-                <div><b>{t("Time")}:</b> {fmt(detail.Slot?.startAt)} - {fmt(detail.Slot?.endAt)}</div>
+                <div><b>{t("Time")}:</b> {fmt(detail.Slot?.startAt)} - {fmt(detail.reservationSnapshot?.endAt ?? detail.Slot?.endAt)}</div>
                 <div><b>{t("Guests")}:</b> {detail.guestsCount ?? "-"}</div>
+                {detail.ownerAcceptedAt && <div className="text-emerald-600">{t("Owner accepted time")} · {fmt(detail.ownerAcceptedAt)}</div>}
                 <div><b>{t("Quantity")}:</b> {detail.quantity ?? 1}</div>
-                <div><b>{t("Item price")}:</b> {detail.itemPrice}</div>
+                {detail.reservationSnapshot ? <>
+                  <div><b>{t("Number of periods")}:</b> {detail.reservationSnapshot.lines.length}</div>
+                  <div><b>{t("Reservation guests")}:</b> {detail.guestsCount}</div>
+                  <div><b>{t("Before reservation discount")}:</b> {(detail.reservationSnapshot.subtotalCents / 100).toFixed(2)}</div>
+                  <div><b>{t("Reservation savings")}:</b> {(detail.reservationSnapshot.discountCents / 100).toFixed(2)}</div>
+                </> : <div><b>{t("Item price")}:</b> {detail.itemPrice}</div>}
                 <div><b>{t("Booking fee")}:</b> {detail.bookingFee}</div>
                 <div><b>{t("Total")}:</b> {detail.totalAmount}</div>
                 <div><b>{t("Created")}:</b> {fmt(detail.createdAt)}</div>

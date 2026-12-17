@@ -317,6 +317,10 @@ export const router = createBrowserRouter([
         element: <Navigate to="dashboard" replace />,
       },
       {
+        path: "booking-owner",
+        lazy: async () => ({Component: (await import("@/components/pages/_bookings/BookingOwnerPortal")).default}),
+      },
+      {
         element: <PublicRoute />,
         children: authRoutes,
       },
