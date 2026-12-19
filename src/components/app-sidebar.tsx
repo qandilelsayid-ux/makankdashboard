@@ -79,8 +79,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   });
 
   const pendingReservationsQuery = useQuery({
-    queryKey: ["tableReservationsPendingCount"],
-    queryFn: () => fetchHelper({ endPoint: ["tableReservations", "tableReservationsPendingCount"] }),
+    queryKey: ["tableReservationsPendingCount", selectedCityId],
+    queryFn: () => fetchHelper({ endPoint: ["tableReservations", "tableReservationsPendingCount"], params: {cityId:selectedCityId ?? undefined} }),
     staleTime: 30_000,
     refetchInterval: 30_000,
     retry: false

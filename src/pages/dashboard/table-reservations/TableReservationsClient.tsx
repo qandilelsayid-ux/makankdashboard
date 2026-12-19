@@ -1,5 +1,9 @@
 "use client";
 
+import { ImageCell } from "@/components/common/table/columns/img-cell";
+import { useCityStore } from "@/store/cityStore";
+import { useIsCityAdmin } from "@/hooks/useIsMainAdmin";
+import CitySelector from "@/components/shared/CitySelector";
 import { fetchHelper } from "@/api/fetch";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -45,12 +49,22 @@ import {
   UtensilsCrossed,
   XCircle
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 export type ReservationStatus = "PENDING" | "CONFIRMED" | "COMPLETED" | "CANCELLED";
 
+const paymentLabels: Record<string,string> = {
+  AWAITING_RECEIPT:"في انتظار الإيصال", REVIEW:"راجع التحويل", TRANSFER_PAID:"تم التحقق من التحويل",
+  DUE_ON_ARRIVAL:"الدفع عند الوصول",COLLECTED:"تم التحصيل بالكامل",NO_REFUND:"لا يوجد استرداد مستحق",
+  WALLET_PAID:"مدفوع بالمحفظة", WALLET_REFUNDED:"رُد للمحفظة", REFUND_DUE:"مطلوب رد التحويل", REFUNDED:"تم رد التحويل", VOID:"ملغي دون اعتماد الدفع"
+};
 interface ReservationItem {
+  paymentTerms?: {offer?:{name:string;platformCents:number;ownerCents:number};total:number;dueNow:number;dueAtArrival:number;refund?:number;collectedAtArrival?:number};
+  paymentState:string;
+  receiptImage?:string;
+  refundReference?:string;
+  paymentSnapshot?:{walletNumber:string};
   id: number;
   userId: number;
   storeId: number;
@@ -67,18 +81,19 @@ interface ReservationItem {
   status: ReservationStatus;
   createdAt: string;
   updatedAt: string;
-  user?: {
+  Slot?: { Item: { name: Record<string,string>; Place: { DiningBranch: { name: Record<string,string> } } } };
+  User?: {
     id: number;
     name: string;
     phone: string;
     email?: string;
   };
-  store?: {
+  Store?: {
     id: number;
     name: Record<string, string> | string;
     logo?: string;
   };
-  order?: {
+  Order?: {
     id: number;
     paymentStatus: string;
     paymentMethod: string;
@@ -89,7 +104,7 @@ interface ReservationItem {
       id: number;
       price: number;
       quantity: number;
-      service?: {
+      Service?: {
         id: number;
         name: Record<string, string> | string;
       };
@@ -121,19 +136,23 @@ export default function TableReservationsClient() {
     nextStatus: ReservationStatus;
   } | null>(null);
 
+  const { selectedCityId } = useCityStore();
+  const isCityAdmin = useIsCityAdmin();
+  useEffect(() => {
+    setPage(1);
+    setSelectedReservation(null);
+    setIsDetailsOpen(false);
+    setConfirmStatusModal(null);
+  }, [selectedCityId]);
+
   // Fetch reservations
   const { data: reservationsResponse, isLoading, isFetching, refetch } = useQuery({
-    queryKey: ["tableReservationsAdmin", page, statusFilter, searchQuery],
+    queryKey: ["tableReservationsAdmin", selectedCityId, page, statusFilter, searchQuery],
     queryFn: () =>
-      fetchHelper<{
-        reservations: ReservationItem[];
-        total: number;
-        page: number;
-        limit: number;
-        totalPages: number;
-      }>({
+      fetchHelper<ReservationItem[]>({
         endPoint: ["tableReservations", "tableReservationsAdmin"],
         params: {
+          cityId:selectedCityId ?? undefined,
           page,
           limit: 15,
           status: statusFilter === "ALL" ? undefined : statusFilter,
@@ -145,26 +164,37 @@ export default function TableReservationsClient() {
 
   // Fetch pending count badge
   const { data: pendingCountResponse } = useQuery({
-    queryKey: ["tableReservationsPendingCount"],
+    queryKey: ["tableReservationsPendingCount", selectedCityId],
     queryFn: () =>
       fetchHelper<{ pendingCount: number }>({
-        endPoint: ["tableReservations", "tableReservationsPendingCount"]
+        endPoint: ["tableReservations", "tableReservationsPendingCount"], params: {cityId:selectedCityId ?? undefined}
       }),
     refetchInterval: 15_000
   });
 
-  const reservations = reservationsResponse?.data?.reservations || [];
-  const total = reservationsResponse?.data?.total || 0;
-  const totalPages = reservationsResponse?.data?.totalPages || 1;
+  const reservations = reservationsResponse?.data ?? [];
+  const total = reservationsResponse?.total ?? 0;
+  const totalPages = Math.max(1,Math.ceil(total/15));
   const pendingCount = pendingCountResponse?.data?.pendingCount ?? 0;
 
   // Status mutation
+  const [reference,setReference]=useState("");
+  useEffect(()=>setReference(""),[selectedReservation?.id]);
+  const refund=useMutation({
+    mutationFn: (id:number)=>fetchHelper({endPoint:["tableReservations","tableReservationsAdmin",id,"tableRefund"],method:"PATCH",body:{reference:reference.trim()}}),
+    onSuccess:res=>{
+      if(!res.success){toast.error(res.message || "تعذر تسجيل الرد");return;}
+      toast.success("تم تسجيل رد التحويل");
+      setIsDetailsOpen(false);
+      queryClient.invalidateQueries({queryKey:["tableReservationsAdmin"]});
+    }
+  });
   const updateStatusMutation = useMutation({
     mutationFn: async ({ id, status }: { id: number; status: ReservationStatus }) => {
       const res = await fetchHelper({
         endPoint: ["tableReservations", "tableReservationsAdmin", id, "status"],
         method: "PATCH",
-        body: { status }
+        body: { status, collectedCents: status === "COMPLETED" ? Math.round((reservations.find(r=>r.id===id)?.paymentTerms?.dueAtArrival ?? 0)*100) : undefined, verifyTransfer: status === "CONFIRMED" && selectedReservation?.id === id && selectedReservation.paymentState === "REVIEW" }
       });
       return res;
     },
@@ -235,6 +265,7 @@ export default function TableReservationsClient() {
 
   return (
     <div className="space-y-6">
+      {!isCityAdmin && <CitySelector />}
       {/* Top statistics summary cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="border-border/60 shadow-sm">
@@ -278,7 +309,7 @@ export default function TableReservationsClient() {
             <CheckCircle2 className="h-4 w-4 text-emerald-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-base font-bold text-emerald-600">دفع إلكتروني مسبق</div>
+            <div className="text-base font-bold text-emerald-600">حسب إعدادات المكان</div>
             <p className="text-xs text-muted-foreground mt-1">توصيل = 0 ج.م (تناول داخل المطعم)</p>
           </CardContent>
         </Card>
@@ -401,7 +432,7 @@ export default function TableReservationsClient() {
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <span className="font-medium text-sm">
-                          {getLocalizedName(item.store?.name) || `مطعم #${item.storeId}`}
+                          {getLocalizedName(item.Store?.name) || `مطعم #${item.storeId}`}
                         </span>
                       </div>
                     </TableCell>
@@ -410,7 +441,8 @@ export default function TableReservationsClient() {
                       <div className="flex flex-col gap-0.5 text-xs">
                         <span className="flex items-center gap-1 text-foreground">
                           <Calendar className="h-3.5 w-3.5 text-primary" />
-                          {item.reservationDate}
+                          {item.reservationDate.slice(0,10)}
+                          <div>{getLocalizedName(item.Slot?.Item.Place.DiningBranch?.name)} · {getLocalizedName(item.Slot?.Item.name)}</div>
                         </span>
                         <span className="flex items-center gap-1 text-muted-foreground">
                           <Clock className="h-3.5 w-3.5 text-primary" />
@@ -426,13 +458,13 @@ export default function TableReservationsClient() {
                     <TableCell>
                       <div className="flex flex-col text-xs">
                         <span className="font-bold text-sm text-primary">
-                          {Number(item.totalPaid || 0).toFixed(2)} ج.م
+                          {Number(item.paymentTerms?.total ?? item.totalPaid ?? 0).toFixed(2)} ج.م
                         </span>
                         <span className="text-muted-foreground">
                           أكل: {Number(item.foodTotal || 0).toFixed(2)}
                           {Number(item.tableFee || 0) > 0 ? ` + طاولة: ${Number(item.tableFee).toFixed(2)}` : ""}
                         </span>
-                        <span className="text-[10px] text-emerald-600 font-medium">مدفوع إلكترونياً</span>
+                        <span className="text-[10px] text-emerald-600 font-medium">{paymentLabels[item.paymentState]}</span>
                       </div>
                     </TableCell>
 
@@ -453,7 +485,7 @@ export default function TableReservationsClient() {
                           التفاصيل
                         </Button>
 
-                        {item.status === "PENDING" && (
+                        {item.status === "PENDING" && item.paymentState === "WALLET_PAID" && (
                           <>
                             <Button
                               size="sm"
@@ -586,7 +618,7 @@ export default function TableReservationsClient() {
                   <div className="text-xs text-muted-foreground font-semibold">المطعم</div>
                   <div className="font-medium flex items-center gap-1.5">
                     <Store className="h-4 w-4 text-primary" />
-                    {getLocalizedName(selectedReservation.store?.name) || `مطعم #${selectedReservation.storeId}`}
+                    {getLocalizedName(selectedReservation.Store?.name) || `مطعم #${selectedReservation.storeId}`}
                   </div>
                   <div className="text-xs text-muted-foreground">طلب أكل مسبق وتناول داخل الصالة</div>
                 </div>
@@ -596,7 +628,8 @@ export default function TableReservationsClient() {
               <div className="grid grid-cols-3 gap-2 p-3 border rounded-lg text-center text-sm">
                 <div>
                   <div className="text-xs text-muted-foreground">تاريخ الحضور</div>
-                  <div className="font-semibold text-primary mt-0.5">{selectedReservation.reservationDate}</div>
+                  <div className="font-semibold text-primary mt-0.5">{selectedReservation.reservationDate.slice(0,10)}
+                    <div>{getLocalizedName(selectedReservation.Slot?.Item.Place.DiningBranch?.name)} · {getLocalizedName(selectedReservation.Slot?.Item.name)}</div></div>
                 </div>
                 <div>
                   <div className="text-xs text-muted-foreground">ساعة الحضور</div>
@@ -636,11 +669,11 @@ export default function TableReservationsClient() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {selectedReservation.order?.OrderItems?.map((item) => (
+                      {selectedReservation.Order?.OrderItems?.map((item) => (
                         <TableRow key={item.id} className="text-xs">
                           <TableCell>
                             <div className="font-medium">
-                              {getLocalizedName(item.service?.name) || `صنف #${item.id}`}
+                              {getLocalizedName(item.Service?.name) || `صنف #${item.id}`}
                             </div>
                             {item.OrderChoiceGroups?.map((group) => (
                               <div key={group.id} className="text-[11px] text-muted-foreground">
@@ -650,9 +683,9 @@ export default function TableReservationsClient() {
                             ))}
                           </TableCell>
                           <TableCell className="text-center font-bold">x{item.quantity}</TableCell>
-                          <TableCell className="text-center">{Number(item.price).toFixed(2)} ج.م</TableCell>
+                          <TableCell className="text-center">{(Number(item.price)/Math.max(1,item.quantity)).toFixed(2)} ج.م</TableCell>
                           <TableCell className="text-end font-semibold">
-                            {(Number(item.price) * item.quantity).toFixed(2)} ج.م
+                            {Number(item.price).toFixed(2)} ج.م
                           </TableCell>
                         </TableRow>
                       ))}
@@ -678,13 +711,24 @@ export default function TableReservationsClient() {
                   <span className="font-medium text-emerald-600">0.00 ج.م (تناول بالصالة)</span>
                 </div>
                 <div className="flex justify-between border-t pt-1.5 text-sm font-bold">
-                  <span>المبلغ الإجمالي المدفوع:</span>
-                  <span className="text-primary">{Number(selectedReservation.totalPaid).toFixed(2)} ج.م</span>
+                  <span>إجمالي الحجز:</span>
+                  <span className="text-primary">{Number(selectedReservation.paymentTerms?.total ?? selectedReservation.totalPaid).toFixed(2)} ج.م</span>
                 </div>
                 <div className="text-[11px] text-emerald-600 font-medium pt-0.5">
-                  حالة الدفع: مدفوع إلكترونياً (
-                  {selectedReservation.order?.paidWithWallet ? "بالمحفظة الإلكترونية" : "دفع أونلاين"}
-                  )
+                  {selectedReservation.paymentTerms?.offer && <div>{selectedReservation.paymentTerms.offer.name} · مكانك {selectedReservation.paymentTerms.offer.platformCents/100} ج.م · النشاط {selectedReservation.paymentTerms.offer.ownerCents/100} ج.م</div>}
+                  {selectedReservation.paymentTerms && <div className="text-sm">
+                    عند الحجز {selectedReservation.paymentTerms.dueNow} ج.م · عند الوصول {selectedReservation.paymentTerms.dueAtArrival} ج.م
+                    {selectedReservation.paymentTerms.refund != null && <p>قيمة الرد {selectedReservation.paymentTerms.refund} ج.م</p>}
+                  </div>}
+                  {paymentLabels[selectedReservation.paymentState]} {selectedReservation.refundReference}
+                  {selectedReservation.paymentSnapshot && <p>حساب الاستلام {selectedReservation.paymentSnapshot.walletNumber}</p>}
+                  {selectedReservation.receiptImage && <ImageCell cell={selectedReservation.receiptImage} />}
+                  {selectedReservation.paymentState==="REVIEW" && <p>طابق المبلغ والحساب مع التحويل الفعلي قبل التأكيد. لو المبلغ وصل وتحتاج الإلغاء، أكّد التحويل أولًا ثم ألغِ الحجز لتسجيل الاسترداد.</p>}
+                  {selectedReservation.paymentState==="REFUND_DUE" && <div className="space-y-2 text-foreground">
+                    <p>ردّ المبلغ للعميل خارج التطبيق ثم سجّل مرجع عملية الرد. الزر لا يحوّل أموالًا.</p>
+                    <Input value={reference} onChange={e=>setReference(e.target.value)} placeholder="رقم عملية رد المبلغ" />
+                    <Button disabled={!reference.trim() || refund.isPending} onClick={()=>refund.mutate(selectedReservation.id)}>تسجيل الرد المنفّذ</Button>
+                  </div>}
                 </div>
               </div>
             </div>
@@ -699,6 +743,7 @@ export default function TableReservationsClient() {
                   <>
                     <Button
                       size="sm"
+                      disabled={selectedReservation.paymentState === "AWAITING_RECEIPT"}
                       className="bg-emerald-600 hover:bg-emerald-700 text-white"
                       onClick={() =>
                         setConfirmStatusModal({
@@ -707,7 +752,7 @@ export default function TableReservationsClient() {
                         })
                       }
                     >
-                      تأكيد الحجز
+                      {selectedReservation.paymentState === "REVIEW" ? "تحققت من وصول التحويل وتأكيد الحجز" : "تأكيد الحجز"}
                     </Button>
                     <Button
                       size="sm"
@@ -772,9 +817,9 @@ export default function TableReservationsClient() {
               </DialogTitle>
               <DialogDescription>
                 {confirmStatusModal.nextStatus === "CONFIRMED"
-                  ? "هل أنت متأكد من رغبتك في تأكيد هذا الحجز؟ سيتم إخطار العميل بأن الطاولة جاهزة له في الوقت المحدد."
+                  ? "هل راجعت شروط الدفع وتحققت من وصول المبلغ المطلوب مقدمًا إن وجد؟"
                   : confirmStatusModal.nextStatus === "COMPLETED"
-                  ? "هل حضر العميل بالفعل وتم تناول الطعام بنجاح؟"
+                  ? `هل حضر العميل وتم تحصيل المتبقي عند الوصول؟ المبلغ ${reservations.find(r=>r.id===confirmStatusModal.reservationId)?.paymentTerms?.dueAtArrival ?? 0} ج.م`
                   : "تحذير: سيتم إلغاء الحجز والطلب المرتبط به، وإذا كان العميل قد دفع عبر المحفظة فسيتم استرداد المبلغ بالكامل إلى محفظته آلياً."}
               </DialogDescription>
             </DialogHeader>

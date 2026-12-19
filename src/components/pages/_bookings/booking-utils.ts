@@ -37,6 +37,7 @@ export type FieldType =
   | "file"
   | "files"
   | "datetime"
+  | "offers"
   | "choices"
   | "json";
 
@@ -75,7 +76,7 @@ export function toFormData(values: Record<string, any>, defs: FieldDef[], isEdit
       fd.append(def.name, JSON.stringify({ ar: v.ar ?? "", en: v.en ?? "" }));
     } else if (def.type === "datetime") {
       fd.append(def.name, new Date(v).toISOString());
-    } else if (def.type === "json") {
+    } else if (def.type === "offers" || def.type === "json") {
       fd.append(def.name, typeof v === "string" ? v : JSON.stringify(v));
     } else {
       fd.append(def.name, String(v));

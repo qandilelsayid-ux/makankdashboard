@@ -1,6 +1,9 @@
 "use client";
 
 import { ImageCell } from "@/components/common/table/columns/img-cell";
+import { useCityStore } from "@/store/cityStore";
+import CitySelector from "@/components/shared/CitySelector";
+import { useIsCityAdmin } from "@/hooks/useIsMainAdmin";
 import { useIsMainAdmin } from "@/hooks/useIsMainAdmin";
 import { BookingOwnerGrant } from "./BookingOwnerGrant";
 import { Badge } from "@/components/ui/badge";
@@ -51,7 +54,7 @@ export function BookingCategoriesPage() {
       permissionKey="booking-categories"
       multipart
       filters={[{ kind: "city" }]}
-      note="A category of type TABLE_RESERVATION opens the existing table reservation flow in the app and has no places."
+      note="Link each table reservation place to one restaurant branch. Add table types and slots, with capacity in tables and guest limit per table. The restaurant sets the reservation fee."
       columns={[
         nameCol,
         imgCol("image"),
@@ -90,12 +93,13 @@ export function BookingPlacesPage() {
   return (
     <BookingCrud
       title="Booking Places"
+      note="Link each table reservation place to one restaurant branch. Add table types and slots, with capacity in tables and guest limit per table. The restaurant sets the reservation fee."
       endpoint="bookingPlaces"
       permissionKey="booking-places"
       multipart
       filters={[
         { kind: "city" },
-        { kind: "remote", param: "categoryId", label: "Category", endpoint: "bookingCategories", params: { type: "GENERIC" } },
+        { kind: "remote", param: "categoryId", label: "Category", endpoint: "bookingCategories" },
         { kind: "text", param: "search", label: "Search" },
         {
           kind: "select",
@@ -125,9 +129,13 @@ export function BookingPlacesPage() {
           type: "remote",
           required: true,
           cityScoped: true,
-          remote: { endpoint: "bookingCategories", params: { type: "GENERIC" } }
+          remote: { endpoint: "bookingCategories" }
         },
         cityField,
+        { name: "prepayPercent", label: "Prepayment percentage (0 on arrival, 100 in full, default 100)", type: "number" },
+        { name: "cancellationHours", label: "Free cancellation cutoff in hours (default 0)", type: "number" },
+        { name: "lateRefundPercent", label: "Late refund percentage of advance (default 100)", type: "number" },
+        { name: "diningBranchId", label: "Restaurant branch (tables only)", type: "remote", cityScoped: true, readOnlyOnEdit: true, remote: { endpoint: "diningBranches" } },
         { name: "name", label: "Name", type: "localized", required: true },
         { name: "description", label: "Description", type: "localizedText" },
         { name: "cover", label: "Cover", type: "file", required: true },
@@ -146,8 +154,11 @@ export function BookingPlacesPage() {
 
 // --------------------------------------------------------------------- items
 export function BookingItemsPage() {
-  return (
-    <BookingCrud
+  const cityId=useCityStore(s=>s.selectedCityId);
+  const managed=useIsCityAdmin();
+  return (<div className="space-y-4">
+    {!managed && <CitySelector />}
+    <BookingCrud key={cityId ?? "all"}
       title="Booking Items"
       endpoint="bookingItems"
       permissionKey="booking-items"
@@ -161,7 +172,8 @@ export function BookingItemsPage() {
         imgCol("images", "Images"),
         { key: "price", label: "Price" },
         { key: "bookingFee", label: "Booking fee" },
-        { key: "total", label: "Total", render: row => ((Math.round(Number(row.price)*100) - Math.round(Math.round(Number(row.price)*100) * (row.bookingMode === "LEGACY" ? 0 : Number(row.discountPercent || 0)) / 100)) / 100 + Number(row.bookingFee)).toFixed(2) },
+        { key:"activityType",label:"Activity template" },
+        { key: "total", label: "Total", render: row => row.offerRules?.some((r:any)=>r.active) ? "حسب الموعد" : ((Math.round(Number(row.price)*100) - Math.round(Math.round(Number(row.price)*100) * (row.bookingMode === "LEGACY" ? 0 : Number(row.discountPercent || 0)) / 100)) / 100 + Number(row.bookingFee)).toFixed(2) },
         activeCol()
       ]}
       fields={[
@@ -170,12 +182,14 @@ export function BookingItemsPage() {
           label: "Place",
           type: "remote",
           required: true,
-          remote: { endpoint: "bookingPlaces" }
+          readOnlyOnEdit:true,
+          remote: { endpoint: "bookingPlaces", params: cityId?{cityId}:{} }
         },
         { name: "name", label: "Name", type: "localized", required: true },
         { name: "description", label: "Description", type: "localizedText" },
         { name: "images", label: "Images", type: "files" },
         { name: "price", label: "Price", type: "number", required: true },
+        { name:"activityType", label:"Activity template",type:"select",options:[{"value": "CUSTOM", "label": "Template CUSTOM"}, {"value": "TABLE", "label": "Template TABLE"}, {"value": "CAFE", "label": "Template CAFE"}, {"value": "PITCH", "label": "Template PITCH"}, {"value": "HOTEL", "label": "Template HOTEL"}, {"value": "CHALET", "label": "Template CHALET"}, {"value": "HALL", "label": "Template HALL"}, {"value": "STUDIO", "label": "Template STUDIO"}] },
         { name: "bookingMode", label: "Reservation mode", type: "select", options: [
           {value:"LEGACY", label:"Original booking"},
           {value:"PERIOD", label:"Fixed session"},
@@ -184,12 +198,14 @@ export function BookingItemsPage() {
         ] },
         { name: "maxPeriods", label: "Maximum hours or nights", type: "number" },
         { name: "guestLimit", label: "Guest limit per reservation", type: "number" },
+        { name:"offerRules",label:"Advanced offers",type:"offers" },
         { name: "discountPercent", label: "Reservation discount percent", type: "number" },
         { name: "bookingFee", label: "Booking fee", type: "number", required: true, help: "Part of the total, not added on top of it in the app." },
         { name: "isActive", label: "Active", type: "bool" },
         { name: "sortOrder", label: "Sort order", type: "number" }
       ]}
     />
+    </div>
   );
 }
 

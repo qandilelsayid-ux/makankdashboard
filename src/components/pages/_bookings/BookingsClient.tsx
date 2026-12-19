@@ -1,5 +1,6 @@
 "use client";
 
+import Operations from "./Operations";
 import { fetchHelper } from "@/api/fetch";
 import { ImageCell } from "@/components/common/table/columns/img-cell";
 import { Badge } from "@/components/ui/badge";
@@ -88,7 +89,9 @@ function BookingsQueue({ cityId, managed }: { cityId: number | null; managed: bo
   const actionMutation = useMutation({
     mutationFn: ({ id, action }: { id: number; action: Action }) => {
       const body =
-        action === "approve"
+        action === "complete"
+          ? { collectedCents: Math.round((detail?.paymentTerms?.dueAtArrival ?? 0)*100) }
+          : action === "approve"
           ? { adminNote: note.trim() || undefined }
           : action === "reject" || action === "cancel"
           ? { reason: note.trim() || undefined }
@@ -145,6 +148,7 @@ function BookingsQueue({ cityId, managed }: { cityId: number | null; managed: bo
         {!managed && <CitySelector className="w-52" />}
       </CardHeader>
       <CardContent className="space-y-4">
+        {!managed && <Operations city={cityId} />}
         <div className="flex flex-wrap gap-2">
           {["ALL", ...BOOKING_STATUSES, "REFUND_DUE"].map(s => (
             <Button key={s} size="sm" variant={status === s ? "default" : "outline"} onClick={() => { setStatus(s); setPage(1); }}>
@@ -269,6 +273,11 @@ function BookingsQueue({ cityId, managed }: { cityId: number | null; managed: bo
               )}
               <div>
                 <b>{t("Payment receipt")}:</b>
+                {detail.reservationSnapshot?.offer && <div>{detail.reservationSnapshot.offer.name} · مكانك {detail.reservationSnapshot.offer.platformCents/100} ج.م · النشاط {detail.reservationSnapshot.offer.ownerCents/100} ج.م</div>}
+                {detail.paymentTerms && <div className="my-2 rounded-lg bg-muted p-3">
+                  {t("At booking")} {detail.paymentTerms.dueNow} · {t("At arrival")} {detail.paymentTerms.dueAtArrival}
+                  {detail.paymentTerms.refund != null && <b className="block">{t("Refund amount")} {detail.paymentTerms.refund}</b>}
+                </div>}
                 {detail.receiptImage ? (
                   <div className="mt-2 max-h-96 overflow-auto rounded border p-1">
                     <ImageCell cell={detail.receiptImage} />
@@ -315,8 +324,10 @@ function BookingsQueue({ cityId, managed }: { cityId: number | null; managed: bo
               <textarea rows={3} className="w-full rounded-md border bg-background p-2 text-sm" value={note} onChange={e => setNote(e.target.value)} />
             </div>
           )}
-          {pending?.action === "approve" && <p className="text-xs text-muted-foreground">{t("Approve only after you verified the receipt and the money arrived.")}</p>}
-          {pending?.action === "reject" && <p className="text-xs text-muted-foreground">{t("The slot is released and the refund is marked due (manual).")}</p>}
+          {pending?.action === "complete" && detail?.paymentTerms?.dueAtArrival > 0 && <b>{t("Confirm balance received")} {detail.paymentTerms.dueAtArrival}</b>}
+          {pending?.action === "refunded" && <b>{t("Refund amount")} {detail?.paymentTerms?.refund ?? detail?.totalAmount}</b>}
+          {pending?.action === "approve" && detail?.paymentStatus !== "DUE_ON_ARRIVAL" && <p className="text-xs text-muted-foreground">{t("Approve only after you verified the receipt and the money arrived.")}</p>}
+          {pending?.action === "reject" && detail?.paymentStatus !== "DUE_ON_ARRIVAL" && <p className="text-xs text-muted-foreground">{t("The slot is released and the refund is marked due (manual).")}</p>}
           <DialogFooter>
             <Button variant="outline" onClick={() => setPending(null)}>{t("Cancel")}</Button>
             <Button onClick={submitAction} disabled={actionMutation.isPending}>{t("Confirm")}</Button>

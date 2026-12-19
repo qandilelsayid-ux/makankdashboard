@@ -1,6 +1,7 @@
 "use client";
 
 import getPermissions from "@/api/permissions";
+import { OfferEditor } from "./OfferEditor";
 import { fetchHelper } from "@/api/fetch";
 import { ImageCell } from "@/components/common/table/columns/img-cell";
 import { Badge } from "@/components/ui/badge";
@@ -102,12 +103,13 @@ function RemoteSelect({
   });
   const rows = rowsOf(q.data);
   return (
-    <Select value={value ? String(value) : ""} onValueChange={onChange} disabled={disabled}>
+    <Select value={value ? String(value) : ""} onValueChange={v => onChange(v === "none" ? "" : v)} disabled={disabled}>
       <SelectTrigger>
         <SelectValue placeholder="-" />
       </SelectTrigger>
       <SelectContent>
-        {rows.map((r: any) => (
+        {def.endpoint === "diningBranches" && <SelectItem value="none">{t("No branch")}</SelectItem>}
+        {rows.filter((r:any) => def.endpoint !== "diningBranches" || !r.linked || String(r.id) === String(value)).map((r: any) => (
           <SelectItem key={r.id} value={String(r.id)}>
             {loc(r.name ?? r.title, locale) || `#${r.id}`}
           </SelectItem>
@@ -264,6 +266,9 @@ export default function BookingCrud({
   };
 
   const submit = () => {
+    if(endpoint==="bookingItems" && Array.isArray(values.offerRules) && values.offerRules.some(r=>!r.name.trim())){
+      toast.error(t("Offer name required"));return;
+    }
     for (const f of visibleFields) {
       const v = values[f.name];
       const empty =
@@ -283,6 +288,10 @@ export default function BookingCrud({
 
   const set = (name: string, v: any) => setValues(prev => {
     const next = { ...prev, [name]: v };
+    if(name==="activityType" && endpoint==="bookingItems"){
+      const mode=({PITCH:"HOUR",HOTEL:"NIGHT",CHALET:"NIGHT",CAFE:"PERIOD",TABLE:"PERIOD",STUDIO:"HOUR",HALL:"PERIOD"} as Record<string,string>)[String(v)];
+      if(mode){next.bookingMode=mode; next.maxPeriods=mode==="PERIOD"?1:mode==="NIGHT"?14:4;}
+    }
     if (name === "cityId" && String(prev.cityId) !== String(v)) {
       for (const f of fields) if (f.cityScoped) next[f.name] = "";
     }
@@ -314,6 +323,7 @@ export default function BookingCrud({
         return <Input type="number" step="any" value={v ?? ""} disabled={readOnly} onChange={e => set(f.name, e.target.value)} />;
       case "datetime":
         return <Input type="datetime-local" value={v ?? ""} onChange={e => set(f.name, e.target.value)} />;
+      case "offers": return <OfferEditor rules={Array.isArray(v)?v:[]} change={rules=>set(f.name,rules)} />;
       case "choices": {
         const choices: { value: string; label: { ar?: string; en?: string } | string }[] = Array.isArray(v) ? v : [];
         const update = (index: number, language: "ar" | "en", value: string) => set(f.name,
@@ -408,7 +418,7 @@ export default function BookingCrud({
                     <CitySelect value={params[param]} onChange={v => { setPage(1); setParams(p => ({ ...p, [param]: v })); }} />
                   )}
                   {f.kind === "remote" && (
-                    <RemoteSelect def={{ endpoint: f.endpoint, params: f.params }} value={params[param]} onChange={v => { setPage(1); setParams(p => ({ ...p, [param]: v })); }} />
+                    <RemoteSelect def={{ endpoint: f.endpoint, params: f.endpoint==="bookingPlaces" && selectedCityId?{...f.params,cityId:selectedCityId}:f.params }} value={params[param]} onChange={v => { setPage(1); setParams(p => ({ ...p, [param]: v })); }} />
                   )}
                   {f.kind === "select" && (
                     <Select value={params[param] ?? ""} onValueChange={v => { setPage(1); setParams(p => ({ ...p, [param]: v === "ALL" ? "" : v })); }}>
