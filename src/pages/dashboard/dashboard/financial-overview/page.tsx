@@ -260,7 +260,7 @@ export default function FinancialOverviewPage() {
                   <h3 className="text-2xl font-bold text-violet-950 dark:text-violet-100 mt-1">
                     {formatMoney(summary.platformCommission, locale)}
                   </h3>
-                  <p className="text-xs text-muted-foreground mt-1">أرباح السيرفر الصافية</p>
+                  <p className="text-xs text-muted-foreground mt-1">للطلبات بحالة «تم التوصيل» فقط</p>
                 </div>
                 <div className="p-3 bg-violet-500/20 text-violet-600 rounded-xl">
                   <ShieldCheck className="h-6 w-6" />
@@ -360,9 +360,9 @@ export default function FinancialOverviewPage() {
                 <div className="p-4 rounded-xl border bg-violet-50/50 dark:bg-violet-950/20 border-violet-200">
                   <p className="text-xs text-violet-800 dark:text-violet-300 font-semibold">عمولة المنصة الصافية</p>
                   <h3 className="text-2xl font-bold text-violet-900 dark:text-violet-100 mt-1">
-                    {formatMoney(commission.platformCommission || summary.platformCommission, locale)}
+                    {formatMoney(commission.platformCommission ?? summary.platformCommission, locale)}
                   </h3>
-                  <p className="text-xs text-muted-foreground mt-1">مستقطعة تلقائياً من الطلبات الناجحة</p>
+                  <p className="text-xs text-muted-foreground mt-1">تُحتسب فقط إذا كانت حالة الطلب «تم التوصيل»</p>
                 </div>
 
                 {commission.storeCommission > 0 && (
