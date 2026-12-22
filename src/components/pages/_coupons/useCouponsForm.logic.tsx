@@ -24,6 +24,7 @@ export default function useCouponsLogic({ data }: { data?: CouponsType }) {
 		resolver: zodResolver(CouponsSchema(t)),
 		defaultValues: {
 			...(extractFormDefaultInputs(defaultInputs, { ...data }) as CouponsType),
+			discountBearer: data?.discountBearer ?? undefined,
 			isHidden: (data as any)?.isHidden ? ["true"] : [],
 		} as CouponsType,
 	});
@@ -39,8 +40,8 @@ export default function useCouponsLogic({ data }: { data?: CouponsType }) {
 		};
 
 		const normalizedData = {
-			usageCount: 0,
 			...formData,
+			discountBearer: formData.type === "STORE_WISE" ? formData.discountBearer : undefined,
 			startDate: parseToIso(formData.startDate),
 			endDate: parseToIso(formData.endDate),
 			type: formData.type,

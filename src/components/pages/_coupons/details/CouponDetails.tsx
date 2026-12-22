@@ -22,6 +22,7 @@ interface CouponDetailsProps {
         maxDiscountValue: number;
         createdAt: string;
         UserCoupons?: any[];
+        discountBearer?: "STORE" | "PLATFORM" | null;
         StoreCoupons?: any[];
         CouponZones?: any[];
         ZoneCoupons?: any[];
@@ -74,6 +75,11 @@ export function CouponDetails({ data }: CouponDetailsProps) {
             value: data.discountType,
             icon: data.discountType === "PERCENTAGE" ? Percent : DollarSign
         },
+        ...(data.type === "STORE_WISE" ? [{
+            label: t("discountBearer"),
+            value: t(data.discountBearer === "STORE" ? "couponRestaurant" : data.discountBearer === "PLATFORM" ? "couponPlatform" : "couponLegacy"),
+            icon: Tag,
+        }] : []),
         {
             label: t("Discount Value"),
             value: data.discountType === "PERCENTAGE" ? `${data.discountValue}%` : `${currency}${data.discountValue}`,

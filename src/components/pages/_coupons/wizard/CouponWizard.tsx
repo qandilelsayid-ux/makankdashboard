@@ -86,6 +86,7 @@ export default function CouponWizard() {
 
   const [title, setTitle] = useState(restaurantId ? (ar ? "خصم المطعم" : "Restaurant discount") : "");
   const [code, setCode] = useState(randomCode("MK", 5));
+  const [discountBearer, setDiscountBearer] = useState<"PLATFORM" | "STORE">("PLATFORM");
   const [discountType, setDiscountType] = useState<"AMOUNT" | "PERCENTAGE">(restaurantId ? "PERCENTAGE" : "AMOUNT");
   const [value, setValue] = useState("");
   const [cap, setCap] = useState("");
@@ -148,6 +149,7 @@ export default function CouponWizard() {
       title: { ar: title.trim(), en: title.trim() },
       code,
       type: tpl.type,
+      ...(tpl.type === "STORE_WISE" && { discountBearer }),
       discountType,
       discountValue: Number(value),
       // Percentage with no cap: a cap high enough never to bite.
@@ -257,6 +259,28 @@ export default function CouponWizard() {
             </div>
           </div>
         </div>
+
+        {tpl?.type === "STORE_WISE" && (
+          <fieldset className="space-y-2 rounded-xl border p-4">
+            <legend className="px-1 text-sm font-semibold">{ar ? "مين يتحمّل خصم الكوبون؟" : "Who funds the coupon?"}</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(["PLATFORM", "STORE"] as const).map((payer) => (
+                <label key={payer} className={`cursor-pointer rounded-lg border p-3 text-sm ${discountBearer === payer ? "border-primary bg-primary/5" : ""}`}>
+                  <span className="flex items-center gap-2 font-semibold">
+                    <input type="radio" name="discountBearer" value={payer} checked={discountBearer === payer}
+                      onChange={() => setDiscountBearer(payer)} />
+                    {payer === "STORE" ? (ar ? "المطعم" : "Restaurant") : (ar ? "مكانك" : "Makanak")}
+                  </span>
+                  <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                    {payer === "STORE"
+                      ? (ar ? "الخصم من مستحق المطعم، وعمولة مكانك كاملة." : "Deducted from restaurant earnings. Makanak keeps its commission.")
+                      : (ar ? "مكانك تتحمّل الخصم بالكامل حتى لو زاد عن العمولة." : "Makanak covers the full discount even if it exceeds commission.")}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
 
         <DiscountFields ar={ar} discountType={discountType} setDiscountType={restaurantId ? undefined : setDiscountType} value={value} setValue={setValue} cap={cap} setCap={setCap} />
 

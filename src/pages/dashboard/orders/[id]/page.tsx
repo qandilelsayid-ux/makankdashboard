@@ -106,6 +106,9 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
 
   const invoice = data.invoice?.summary;
   const financials = (data as any).financialBreakdown;
+  const couponBearer = (invoice as any)?.couponBearer;
+  const couponAmount = recordedAmount((invoice as any)?.couponAmount) ?? 0;
+  const restaurantCoupon = couponBearer === "STORE" ? couponAmount : 0;
   // These numbers describe the order as recorded; catalog edits must not change them.
   const platformContribution = recordedAmount(invoice?.platformDiscountContribution) ?? 0;
   const menuDiscountSubsidy = recordedAmount(invoice?.menuDiscountSubsidy) ?? 0;
@@ -121,17 +124,18 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
   // An older funded offer separates the amount paid at the counter from
   // the restaurant's wallet credit. Print the amount actually paid.
   const counterCollection = data.type === "DELIVERY" && data.paymentMethod === "CASH" &&
-      !data.isPartnerStore && !data.paidWithWallet && !data.transferType && !data.transferImage && menuDiscountSubsidy > 0
+      !data.isPartnerStore && !data.paidWithWallet && !data.transferType && !data.transferImage && (menuDiscountSubsidy > 0 || (couponBearer === "PLATFORM" && (netPlatformCommission ?? 0) < 0))
     ? recordedAmount(financials?.payToStoreAmount)
     : null;
   const restaurantLine = (item: ApiResponse["OrderItems"][number]) =>
-    item.isFree ? 0 : (counterCollection != null ? recordedAmount(item.restaurantCounterLineTotal) : null)
+    item.isFree ? 0 : (counterCollection != null && !couponBearer ? recordedAmount(item.restaurantCounterLineTotal) : null)
       ?? recordedAmount(item.restaurantLineTotal) ?? item.price;
   const receiptProductsTotal = Array.isArray(data?.OrderItems)
     ? data.OrderItems.reduce((sum: number, item: any) => sum + (item?.isFree ? 0 : restaurantLine(item)), 0)
     : 0;
-  const receiptTotal = counterCollection ?? receiptProductsTotal;
-  const receiptWalletCredit = Math.max(0, Math.round((receiptProductsTotal - receiptTotal) * 100) / 100);
+  const receiptTotal = counterCollection ?? (couponBearer && storeNetEarnings != null
+    ? storeNetEarnings : receiptProductsTotal);
+  const receiptWalletCredit = Math.max(0, Math.round((receiptProductsTotal - restaurantCoupon - receiptTotal) * 100) / 100);
   const receiptItemDiscount = Array.isArray(data?.OrderItems)
     ? data.OrderItems.reduce((sum: number, item: any) => {
         const original = Number(item?.restaurantOriginalLineTotal);
@@ -458,6 +462,11 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
                     <p className="text-xs font-normal text-muted-foreground">
                       {t("combinedDiscountHelper")}
                     </p>
+                    {couponAmount > 0 && couponBearer && (
+                      <p className="text-xs font-medium">
+                        {t("discountBearer")} · {t(couponBearer === "STORE" ? "couponRestaurant" : "couponPlatform")} · <PriceAmount value={couponAmount} />
+                      </p>
+                    )}
                     {/* Who paid the wheel discount (orders from 10 Dec record it). */}
                     {Number((data as any)?.invoice?.summary?.fortuneDiscount ?? 0) > 0 && (data as any)?.invoice?.summary?.fortuneBearer && (
                       <p className="text-xs font-normal text-muted-foreground">
@@ -540,7 +549,7 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
                   </Badge>
                 </div>
               )}
-              {(data?.transferNumer || data?.transferImage || (data as any)?.transferType) && (
+              {(data?.transferNumber || data?.transferNumer || data?.transferImage || (data as any)?.transferType) && (
                 <div className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-4">
                   <h3 className="font-semibold text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                     {t("Bank Transfer Verification")}
@@ -561,7 +570,7 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
                       <div className="space-y-1">
                         <span className="text-muted-foreground text-xs block">{t("Reference Number")}</span>
                         <div className="font-mono text-sm bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2 rounded-md select-all text-slate-800 dark:text-slate-200">
-                          {data?.transferNumer ?? '-'}
+                          {data?.transferNumber ?? data?.transferNumer ?? '-'}
                         </div>
                       </div>
                     )}
@@ -967,6 +976,12 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
                 <span className="font-sans">- {formatMoneyVal(receiptItemDiscount)} ج.م</span>
               </div>
             </>
+          )}
+          {restaurantCoupon > 0 && (
+            <div className="flex justify-between">
+              <span>خصم الكوبون على المطعم</span>
+              <span className="font-sans">- {formatMoneyVal(restaurantCoupon)} ج.م</span>
+            </div>
           )}
           {receiptWalletCredit > 0 && (
             <div className="flex justify-between">

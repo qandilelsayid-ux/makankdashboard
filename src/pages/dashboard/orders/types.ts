@@ -269,6 +269,7 @@ export interface ApiResponse {
   Complaints: ApiResponseComplaintsItem[];
   estimatedArrivalMinutes: number;
   canDeliver: boolean;
+  transferNumber?: string | number | null;
   transferNumer?: string | number | null;
   transferImage?: string | null;
   transferType?: "VODAFONE_CASH" | "INSTAPAY" | "BANK_TRANSFER" | null;

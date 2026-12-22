@@ -12,6 +12,7 @@ export const CouponsSchema = (t: TFunction) => {
     code: StringReq(t),
     type: noSchema(),
     discountType: noSchema(),
+    discountBearer: z.enum(["STORE", "PLATFORM"]).nullish(),
     discountValue: PriceSchema(t, 0),
     maxUsage: PriceSchema(t, 0),
     startDate: dateSchema(t),

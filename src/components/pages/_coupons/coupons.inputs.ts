@@ -30,6 +30,8 @@ export const CouponsInputs = (couponType?: CouponType | null) => {
       options: [{ label: t("hiddenCoupon"), value: "true" }],
     },
     { name: "type", type: "radioGroup", width: 6, cardId: 'discount', required: true, options: CouponTypesOPtions(t) },
+    { name: "discountBearer", type: "radioGroup", cardId: "discount", isHidden: !showStoreRestrictions,
+      options: [{ label: t("couponPlatform"), value: "PLATFORM" }, { label: t("couponRestaurant"), value: "STORE" }] },
     { name: "discountType", type: "radioGroup", cardId: 'discount', required: true, options: CouponDiscountTypeOptions(t) },
     { name: "discountValue", type: "number", cardId: 'discount', required: true },
     { name: "minDiscountValue", type: "number", cardId: 'discount', required: true },
