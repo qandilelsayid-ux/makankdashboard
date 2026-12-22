@@ -1,6 +1,7 @@
 "use client";
 
 import { fetchHelper } from "@/api/fetch";
+import CitySelector from "@/components/shared/CitySelector";
 import MapPointerInput from "@/components/common/Inputs/map/MapPointerInput";
 import { Button } from "@/components/ui/button";
 import {
@@ -69,12 +70,14 @@ export default function SpecialCourierPageSettings() {
   });
   const managedCityId = Number(data?.data?.user?.managedCityId ?? data?.data?.managedCityId) || null;
   const cityId = managedCityId ?? selectedCityId;
-  if (!cityId) {
-    return <Card className="mb-4"><CardContent className="py-4 text-sm">
-      {isAr ? "اختار المدينة من الشريط العلوي لضبط صفحة المندوب الخاص." : "Select a city in the top bar to set up the private courier page."}
-    </CardContent></Card>;
-  }
-  return <CitySpecialCourierPageSettings key={cityId} cityId={cityId} />;
+  return <>
+    {!managedCityId && <div className="mb-3 flex items-center gap-2">
+      <span>{isAr ? "مدينة المندوب الخاص" : "Courier city"}</span>
+      <CitySelector className="w-56" />
+    </div>}
+    {cityId ? <CitySpecialCourierPageSettings key={cityId} cityId={cityId} /> :
+      <p className="mb-4">{isAr ? "اختار مدينة لضبط صفحة المندوب الخاص." : "Select a city to configure the courier page."}</p>}
+  </>;
 }
 
 function CitySpecialCourierPageSettings({ cityId }: { cityId: number }) {
@@ -341,7 +344,13 @@ function CitySpecialCourierPageSettings({ cityId }: { cityId: number }) {
                     <Input id={`${fieldId}-pickup-address`} maxLength={200} value={manualPickup.address} disabled={saving}
                       onChange={(event) => updateManualPickup({ address: event.target.value })} />
                   </div>
+                  <p className="md:col-span-2 text-sm" aria-live="polite">
+                    {manualPickup.lat != null && manualPickup.lng != null
+                      ? <>{isAr ? "نقطة الاستلام المختارة" : "Selected pickup"} <bdi dir="ltr">{manualPickup.lat}, {manualPickup.lng}</bdi></>
+                      : (isAr ? "البحث بيقرّب الخريطة بس. اضغط على مكان المطعم نفسه داخل منطقة استلام شغالة في المدينة." : "Search to move the map, then tap the restaurant inside an active pickup zone.")}
+                  </p>
                   <MapPointerInput
+                    clickToPin
                     className="md:col-span-2"
                     value={manualPickup.lat != null && manualPickup.lng != null ? { lat: manualPickup.lat, lng: manualPickup.lng } : null}
                     onChange={(point) => { if (!saving) updateManualPickup({ lat: point?.lat ?? null, lng: point?.lng ?? null }); }}

@@ -1,7 +1,7 @@
 "use strict";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MAP_TILE_ATTRIBUTION, mapTileUrl } from "@/utils/mapTiles";
-import { FeatureGroup, MapContainer, Marker, TileLayer, useMap } from "react-leaflet";
+import { FeatureGroup, MapContainer, Marker, TileLayer, useMap, useMapEvent } from "react-leaflet";
 import { EditControl } from "react-leaflet-draw";
 
 import "leaflet-draw/dist/leaflet.draw.css";
@@ -34,10 +34,18 @@ export type MapPointerInputProps = {
   className?: string;
   defaultCenter?: LatLngLiteral;
   hideActions?: boolean;
+  clickToPin?: boolean;
   defaultZoom?: number;
 };
 
 type NominatimResult = { lat: string; lon: string };
+
+function PinOnClick({ select }: { select: (point: MapPointer) => void }) {
+  useMapEvent("click", ({ latlng }) => select({
+    lat: Number(latlng.lat.toFixed(6)), lng: Number(latlng.lng.toFixed(6)),
+  }));
+  return null;
+}
 
 function MapController({ onMapReady }: { onMapReady: (map: L.Map) => void }) {
   const map = useMap();
@@ -68,6 +76,7 @@ export default function MapPointerInput({
   onChange,
   placeholder,
   hideActions = false,
+  clickToPin = false,
   className,
   defaultCenter = { lat: 30.0444, lng: 31.2357 },
   defaultZoom = 12
@@ -182,7 +191,8 @@ export default function MapPointerInput({
       const lng = parseFloat(data[0].lon);
       const pos = { lat, lng };
 
-      setPickedLocation(pos);
+      if (clickToPin) emit(null);
+      else setPickedLocation(pos);
       mapRef.current?.setView(pos, 14);
     } catch {
       setSearchError("Search failed. Try again.");
@@ -239,7 +249,8 @@ export default function MapPointerInput({
 
             {pickedLocation && <Marker position={pickedLocation} />}
 
-            {!hideActions ? (
+            {clickToPin && <PinOnClick select={emit} />}
+            {!hideActions && !clickToPin ? (
               <FeatureGroup ref={fgRef}>
                 <EditControl
                   position="topright"
