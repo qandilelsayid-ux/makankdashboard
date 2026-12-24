@@ -555,7 +555,7 @@ export default function KioskClient() {
     setProdImage(prod.image || "");
     setProdPrice(String(prod.price || ""));
     setProdDiscountPrice(prod.priceAfterDiscount ? String(prod.priceAfterDiscount) : "");
-    setProdCategoryId(String(prod.categoryId || ""));
+    setProdCategoryId(needsCategory(prod) ? "" : String(prod.categoryId || ""));
     setProdAvailable(prod.available ?? true);
     setIsProductDialogOpen(true);
   };
@@ -615,6 +615,26 @@ export default function KioskClient() {
   };
 
   // Filtered Products
+  const categoryIds = new Set(allSelectableCategories.map((c) => Number(c.id)));
+  const needsCategory = (product: any) =>
+    Array.isArray(categoriesResponse?.data) && !categoryIds.has(Number(product.categoryId));
+  const missingCount = products.filter(needsCategory).length;
+
+  const requestCategoryDelete = (category: any) => {
+    if (category.Children?.length) {
+      toast.error("انقل الفئات الفرعية أو احذفها قبل حذف القسم");
+      return;
+    }
+    if (products.some((p: any) => Number(p.categoryId) === Number(category.id))) {
+      setProductSearch("");
+      setProductCategoryFilter(String(category.id));
+      setActiveTab("products");
+      toast.error("الفئة فيها منتجات. انقلها لفئة تانية أو احذفها قبل حذف الفئة.");
+      return;
+    }
+    if (confirm("هل تريد حذف هذه الفئة الفارغة؟")) deleteCategoryMutation.mutate(category.id);
+  };
+
   const filteredProducts = products.filter((p) => {
     const nameAr = p.name?.ar || "";
     const nameEn = p.name?.en || "";
@@ -624,7 +644,7 @@ export default function KioskClient() {
 
     const matchesCat =
       productCategoryFilter === "ALL" ||
-      String(p.categoryId) === productCategoryFilter;
+      (productCategoryFilter === "MISSING" ? needsCategory(p) : String(p.categoryId) === productCategoryFilter);
 
     return matchesSearch && matchesCat;
   });
@@ -1013,11 +1033,7 @@ export default function KioskClient() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            onClick={() => {
-                              if (confirm(`هل أنت متأكد من حذف فئة "${nameAr}" وجميع تصنيفاتها الفرعية؟`)) {
-                                deleteCategoryMutation.mutate(cat.id);
-                              }
-                            }}
+                            onClick={() => requestCategoryDelete(cat)}
                             className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -1064,11 +1080,7 @@ export default function KioskClient() {
                                   <Button
                                     size="sm"
                                     variant="ghost"
-                                    onClick={() => {
-                                      if (confirm(`حذف التصنيف الفرعي "${subNameAr}"؟`)) {
-                                        deleteCategoryMutation.mutate(sub.id);
-                                      }
-                                    }}
+                                    onClick={() => requestCategoryDelete(sub)}
                                     className="h-7 w-7 p-0 text-red-500 hover:bg-red-50"
                                   >
                                     <Trash2 className="h-3.5 w-3.5" />
@@ -1115,7 +1127,13 @@ export default function KioskClient() {
             </Button>
           </div>
 
-          {/* Search & Filter Bar */}
+          {missingCount > 0 && (
+              <button type="button" className="w-full rounded-lg border border-amber-300 bg-amber-50 p-3 text-start text-sm text-amber-900"
+                onClick={() => { setProductSearch(""); setProductCategoryFilter("MISSING"); }}>
+                عرض المنتجات اللي محتاجة إعادة تصنيف ({missingCount}) — افتح تعديل المنتج واختار فئة جديدة عشان يظهر في التطبيق.
+              </button>
+            )}
+            {/* Search & Filter Bar */}
           <div className="flex flex-col sm:flex-row items-center gap-3 bg-white dark:bg-gray-800 p-3 rounded-xl border">
             <div className="relative flex-1 w-full">
               <Search className="absolute right-3 top-2.5 h-4 w-4 text-gray-400" />
@@ -1136,6 +1154,7 @@ export default function KioskClient() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL">جميع الفئات</SelectItem>
+                  <SelectItem value="MISSING">تحتاج إعادة تصنيف ({missingCount})</SelectItem>
                   {allSelectableCategories.map((c) => (
                     <SelectItem key={c.id} value={String(c.id)}>
                       {c.name}
@@ -1144,7 +1163,7 @@ export default function KioskClient() {
                 </SelectContent>
               </Select>
               {/* Order of the chosen category's products in the app */}
-              {productCategoryFilter !== "ALL" && currentKiosk?.id && (
+              {Number(productCategoryFilter) > 0 && currentKiosk?.id && (
                 <div className="mt-2"><ReorderProductsDialog storeId={Number(currentKiosk.id)} categoryId={Number(productCategoryFilter)} /></div>
               )}
             </div>
@@ -1194,7 +1213,7 @@ export default function KioskClient() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredProducts.map((p) => {
                 const nameAr = p.name?.ar || p.name?.en || "منتج بدون اسم";
-                const catName = p.Category?.name?.ar || p.Category?.name?.en || "غير محدد";
+                const catName = needsCategory(p) ? "تحتاج إعادة تصنيف" : p.Category?.name?.ar || p.Category?.name?.en || "غير محدد";
                 const hasDiscount = p.priceAfterDiscount && p.priceAfterDiscount < p.price;
 
                 return (
@@ -1497,12 +1516,15 @@ export default function KioskClient() {
 
             <div>
               <label className="text-xs font-bold">الفئة أو الـ Sub-category *</label>
+              {editingProduct && needsCategory(editingProduct) && (
+                <p className="text-sm text-amber-600">الفئة القديمة غير موجودة. اختار فئة نشطة من نفس المتجر.</p>
+              )}
               <Select value={prodCategoryId} onValueChange={setProdCategoryId}>
                 <SelectTrigger>
                   <SelectValue placeholder="اختر الفئة التابع لها المنتج" />
                 </SelectTrigger>
                 <SelectContent>
-                  {allSelectableCategories.map((c) => (
+                  {allSelectableCategories.filter((c) => !editingProduct || !needsCategory(editingProduct) || c.active).map((c) => (
                     <SelectItem key={c.id} value={String(c.id)}>
                       {c.name}
                     </SelectItem>

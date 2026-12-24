@@ -909,7 +909,7 @@ export default function MartClient() {
     setProdUnitValue(prod.unitValue || "1");
     setProdStock(String(prod.stockQuantity ?? 0));
     setProdMinAlert(String(prod.minAlertStock ?? 5));
-    setProdCategoryId(String(prod.categoryId || ""));
+    setProdCategoryId(needsCategory(prod) ? "" : String(prod.categoryId || ""));
     setProdAvailable(prod.available ?? true);
     setIsProductDialogOpen(true);
   };
@@ -968,8 +968,30 @@ export default function MartClient() {
   };
 
   // Filtered Products
+  const categoryIds = new Set(flatCategoriesList.map((c) => Number(c.id)));
+  const needsCategory = (product: any) =>
+    Array.isArray(deptsResponse?.data) && !categoryIds.has(Number(product.categoryId));
+  const missingCount = products.filter(needsCategory).length;
+
+  const requestCategoryDelete = (category: any) => {
+    if (category.Children?.length) {
+      toast.error("انقل الفئات الفرعية أو احذفها قبل حذف القسم");
+      return;
+    }
+    if (products.some((p: any) => Number(p.categoryId) === Number(category.id))) {
+      setProductSearch("");
+      setProductCategoryFilter(String(category.id));
+      setActiveTab("products");
+      toast.error("الفئة فيها منتجات. انقلها لفئة تانية أو احذفها قبل حذف الفئة.");
+      return;
+    }
+    if (confirm("هل تريد حذف هذه الفئة الفارغة؟")) deleteDeptMutation.mutate(category.id);
+  };
+
   const filteredProducts = products.filter((p: any) => {
-    if (productCategoryFilter !== "ALL" && String(p.categoryId) !== productCategoryFilter) {
+    if (productCategoryFilter === "MISSING"
+      ? !needsCategory(p)
+      : productCategoryFilter !== "ALL" && String(p.categoryId) !== productCategoryFilter) {
       return false;
     }
     if (productSearch) {
@@ -1404,11 +1426,7 @@ export default function MartClient() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => {
-                              if (confirm("هل أنت متأكد من حذف هذا القسم؟")) {
-                                deleteDeptMutation.mutate(dept.id);
-                              }
-                            }}
+                            onClick={() => requestCategoryDelete(dept)}
                           >
                             <Trash2 className="h-4 w-4 text-red-500" />
                           </Button>
@@ -1439,11 +1457,7 @@ export default function MartClient() {
                                     <Edit2 className="h-3 w-3" />
                                   </button>
                                   <button
-                                    onClick={() => {
-                                      if (confirm("حذف هذه الفئة الفرعية؟")) {
-                                        deleteDeptMutation.mutate(sub.id);
-                                      }
-                                    }}
+                                    onClick={() => requestCategoryDelete(sub)}
                                     className="p-1 text-red-400 hover:text-red-600"
                                   >
                                     <Trash2 className="h-3 w-3" />
@@ -1483,6 +1497,12 @@ export default function MartClient() {
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
+            {missingCount > 0 && (
+              <button type="button" className="w-full rounded-lg border border-amber-300 bg-amber-50 p-3 text-start text-sm text-amber-900"
+                onClick={() => { setProductSearch(""); setProductCategoryFilter("MISSING"); }}>
+                عرض المنتجات اللي محتاجة إعادة تصنيف ({missingCount}) — افتح تعديل المنتج واختار فئة جديدة عشان يظهر في التطبيق.
+              </button>
+            )}
             {/* Search & Filter Bar */}
             <div className="flex flex-col sm:flex-row gap-3">
               <div className="relative flex-1">
@@ -1503,6 +1523,7 @@ export default function MartClient() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL">جميع الفئات</SelectItem>
+                  <SelectItem value="MISSING">تحتاج إعادة تصنيف ({missingCount})</SelectItem>
                   {flatCategoriesList.map((cat) => (
                     <SelectItem key={cat.id} value={String(cat.id)}>
                       {cat.name}
@@ -1511,7 +1532,7 @@ export default function MartClient() {
                 </SelectContent>
               </Select>
               {/* Order of the chosen category's products in the app */}
-              {productCategoryFilter !== "ALL" && currentMart?.id && (
+              {Number(productCategoryFilter) > 0 && currentMart?.id && (
                 <ReorderProductsDialog storeId={Number(currentMart.id)} categoryId={Number(productCategoryFilter)} />
               )}
             </div>
@@ -1571,7 +1592,7 @@ export default function MartClient() {
                             </div>
                           </td>
                           <td className="p-3 text-xs text-gray-500">
-                            {prod.Category?.name?.ar || prod.Category?.name || "—"}
+                            {needsCategory(prod) ? "تحتاج إعادة تصنيف" : prod.Category?.name?.ar || prod.Category?.name?.en || "—"}
                           </td>
                           <td className="p-3 font-bold text-gray-900 dark:text-gray-100">
                             {prod.price} ج
@@ -2240,12 +2261,15 @@ export default function MartClient() {
 
             <div>
               <label className="text-xs font-semibold">الفئة التابع لها</label>
+              {editingProduct && needsCategory(editingProduct) && (
+                <p className="text-sm text-amber-600">الفئة القديمة غير موجودة. اختار فئة نشطة من نفس المتجر.</p>
+              )}
               <Select value={prodCategoryId} onValueChange={setProdCategoryId}>
                 <SelectTrigger className="mt-1">
                   <SelectValue placeholder="اختر الفئة" />
                 </SelectTrigger>
                 <SelectContent>
-                  {flatCategoriesList.map((cat) => (
+                  {flatCategoriesList.filter((c) => !editingProduct || !needsCategory(editingProduct) || c.active).map((cat) => (
                     <SelectItem key={cat.id} value={String(cat.id)}>
                       {cat.name}
                     </SelectItem>
