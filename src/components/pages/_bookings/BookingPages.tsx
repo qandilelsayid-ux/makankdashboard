@@ -39,7 +39,7 @@ const cityCol: CrudColumn = {
 
 const activeCol = (key = "isActive"): CrudColumn => ({
   key,
-  label: "Active",
+  label: key === "isFeatured" ? "Featured" : "Booking active",
   render: row => <Badge variant={row[key] ? "default" : "secondary"}>{row[key] ? "✓" : "✗"}</Badge>
 });
 
@@ -54,7 +54,7 @@ export function BookingCategoriesPage() {
       permissionKey="booking-categories"
       multipart
       filters={[{ kind: "city" }]}
-      note="Link each table reservation place to one restaurant branch. Add table types and slots, with capacity in tables and guest limit per table. The restaurant sets the reservation fee."
+      note="Booking category guide"
       columns={[
         nameCol,
         imgCol("image"),
@@ -77,7 +77,7 @@ export function BookingCategoriesPage() {
         },
         cityField,
         { name: "sortOrder", label: "Sort order", type: "number" },
-        { name: "isActive", label: "Active", type: "bool" }
+        { name: "isActive", label: "Booking active", type: "bool" }
       ]}
     />
   );
@@ -132,6 +132,9 @@ export function BookingPlacesPage() {
           remote: { endpoint: "bookingCategories" }
         },
         cityField,
+        { name: "instantConfirm", label: "تأكيد فوري عند الوصول أو الدفع بالمحفظة (التحويل يحتاج مراجعة)", type: "bool" },
+        { name: "allowReschedule", label: "السماح بتغيير الموعد قبل مهلة الإلغاء بنفس السعر", type: "bool" },
+        { name: "fixedDeposit", label: "عربون ثابت بالجنيه بدل النسبة (صفر لاستخدام النسبة)", type: "number" },
         { name: "prepayPercent", label: "Prepayment percentage (0 on arrival, 100 in full, default 100)", type: "number" },
         { name: "cancellationHours", label: "Free cancellation cutoff in hours (default 0)", type: "number" },
         { name: "lateRefundPercent", label: "Late refund percentage of advance (default 100)", type: "number" },
@@ -145,7 +148,7 @@ export function BookingPlacesPage() {
         { name: "lng", label: "Longitude", type: "number" },
         { name: "phone", label: "Phone", type: "text" },
         { name: "isFeatured", label: "Featured", type: "bool" },
-        { name: "isActive", label: "Active", type: "bool" },
+        { name: "isActive", label: "Booking active", type: "bool" },
         { name: "sortOrder", label: "Sort order", type: "number" }
       ]}
     />
@@ -201,7 +204,7 @@ export function BookingItemsPage() {
         { name:"offerRules",label:"Advanced offers",type:"offers" },
         { name: "discountPercent", label: "Reservation discount percent", type: "number" },
         { name: "bookingFee", label: "Booking fee", type: "number", required: true, help: "Part of the total, not added on top of it in the app." },
-        { name: "isActive", label: "Active", type: "bool" },
+        { name: "isActive", label: "Booking active", type: "bool" },
         { name: "sortOrder", label: "Sort order", type: "number" }
       ]}
     />
@@ -251,7 +254,7 @@ export function BookingFieldsPage() {
         },
         { name: "required", label: "Required", type: "bool" },
         { name: "sortOrder", label: "Sort order", type: "number" },
-        { name: "isActive", label: "Active", type: "bool" }
+        { name: "isActive", label: "Booking active", type: "bool" }
       ]}
     />
   );
@@ -291,7 +294,7 @@ export function BookingBannersPage() {
         { name: "clickUrl", label: "URL", type: "text", required: true, placeholder: "https://…",
           visibleWhen: { field: "targetType", value: "URL" } },
         { name: "order", label: "Order", type: "number" },
-        { name: "active", label: "Active", type: "bool" },
+        { name: "active", label: "Booking active", type: "bool" },
         { name: "startDate", label: "Start date", type: "datetime" },
         { name: "endDate", label: "End date", type: "datetime" }
       ]}
@@ -322,7 +325,7 @@ export function BookingPaymentSettingsPage() {
         { name: "walletNumber", label: "Wallet number", type: "text", required: true },
         { name: "accountName", label: "Account name", type: "text" },
         { name: "instructions", label: "Instructions", type: "localizedText" },
-        { name: "isActive", label: "Active", type: "bool" }
+        { name: "isActive", label: "Booking active", type: "bool" }
       ]}
     />
   );

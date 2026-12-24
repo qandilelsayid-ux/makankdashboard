@@ -7,6 +7,8 @@ const I18nContext = createContext(null);
 
 function getPathValue(source, key) {
   if (!key) return undefined;
+  // Full sentences can contain periods. Resolve exact translation keys first.
+  if (Object.prototype.hasOwnProperty.call(source, key)) return source[key];
   return key.split(".").reduce((value, part) => value?.[part], source);
 }
 

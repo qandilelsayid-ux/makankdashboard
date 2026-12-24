@@ -79,7 +79,7 @@ type Props = {
 };
 
 const emptyValue = (def: FieldDef) => {
-  if (def.type === "bool") return true;
+  if (def.type === "bool") return !["instantConfirm","allowReschedule"].includes(def.name);
   if (def.type === "localized" || def.type === "localizedText") return { ar: "", en: "" };
   if (def.type === "files" || def.type === "choices") return [];
   return "";
@@ -96,6 +96,7 @@ function RemoteSelect({
   onChange: (v: string) => void;
   disabled?: boolean;
 }) {
+  const t = useTranslations();
   const locale = useLocale();
   const q = useQuery({
     queryKey: ["bookingRemote", def.endpoint, def.params],
@@ -249,7 +250,7 @@ export default function BookingCrud({
       const v = row[f.name];
       if (f.type === "file" || f.type === "files") init[f.name] = f.type === "files" ? [] : "";
       else if (f.type === "localized" || f.type === "localizedText") init[f.name] = { ar: v?.ar ?? "", en: v?.en ?? "" };
-      else if (f.type === "bool") init[f.name] = v ?? true;
+      else if (f.type === "bool") init[f.name] = v ?? emptyValue(f);
       else if (f.type === "choices") init[f.name] = Array.isArray(v) ? v : [];
       else if (f.type === "json") init[f.name] = v === undefined || v === null ? "" : typeof v === "string" ? v : JSON.stringify(v, null, 2);
       else if (f.type === "datetime") {

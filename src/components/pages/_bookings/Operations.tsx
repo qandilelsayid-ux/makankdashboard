@@ -52,7 +52,12 @@ export default function Operations({ city }: { city: number | null }) {
   return (
     <div dir="rtl" className="space-y-3">
       <div className={row}>
-        {["المنافسات والبطولات", "التقارير والتسويات"].map((t) => (
+        {[
+          "المنافسات والبطولات",
+          "التقارير والتسويات",
+          "سجل التعديلات",
+          "شكاوى الحجوزات",
+        ].map((t) => (
           <button
             key={t}
             className={tab === t ? btn : field}
@@ -65,11 +70,120 @@ export default function Operations({ city }: { city: number | null }) {
       {tab &&
         (!city ? (
           <p>اختر المدينة أولًا</p>
+        ) : tab === "سجل التعديلات" || tab === "شكاوى الحجوزات" ? (
+          <Records
+            key={base + tab}
+            base={base}
+            issues={tab === "شكاوى الحجوزات"}
+          />
         ) : tab.startsWith("التقارير") ? (
-          <Finance base={base} />
+          <Finance key={base} base={base} />
         ) : (
-          <Sports base={base} />
+          <Sports key={base} base={base} />
         ))}
+    </div>
+  );
+}
+function Records({ base, issues }: { base: string; issues: boolean }) {
+  const [before, set] = useState(0);
+  const path =
+    base + (issues ? "/issues" : "/history?before=" + (before || ""));
+  const q = useQuery({
+    queryKey: ["bookingRecords", path],
+    queryFn: () => get(path),
+  });
+  const send = useMutation({
+    mutationFn: ({ id, reply }: { id: number; reply: string }) =>
+      apiClient.post(path + "/" + id, { reply }),
+    onSuccess: () => {
+      toast.success("تم إرسال الرد");
+      q.refetch();
+    },
+    onError: () => toast.error("تعذر تسجيل الرد"),
+  });
+  if (!q.data) return <p>{q.isError ? "تعذر التحميل" : "جار التحميل"}</p>;
+  const labels: Record<string, string> = {
+    booking_slots: "موعد",
+    booking_places: "مكان",
+    booking_items: "وحدة",
+    booking_offer_sets: "عروض",
+    bookings: "حجز",
+    table_reservations: "حجز طاولة",
+  };
+  return (
+    <div className="space-y-2">
+      {!q.data.length && <p>لا توجد سجلات</p>}
+      {q.data.map((r: any) =>
+        issues ? (
+          <div className={box} key={r.id}>
+            <b>
+              {r.kind === "table" ? "طاولة" : "حجز"} #{r.reference} ·{" "}
+              {time(r.createdAt)}
+            </b>
+            <p>{r.message}</p>
+            {r.reply ? (
+              <p>الرد — {r.reply}</p>
+            ) : (
+              <form
+                className={row}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  send.mutate({
+                    id: r.id,
+                    reply: String(new FormData(e.currentTarget).get("reply")),
+                  });
+                }}
+              >
+                <input
+                  required
+                  maxLength={1000}
+                  className={field}
+                  name="reply"
+                  placeholder="رد الإدارة"
+                />
+                <button disabled={send.isPending} className={btn}>
+                  إرسال الرد
+                </button>
+              </form>
+            )}
+          </div>
+        ) : (
+          <details key={r.id} className={box}>
+            <summary className="cursor-pointer">
+              {labels[r.resource]} #{r.recordId} ·{" "}
+              {r.operation === "INSERT"
+                ? "إضافة"
+                : r.operation === "UPDATE"
+                  ? "تعديل"
+                  : "حذف"}{" "}
+              · {time(r.createdAt)}
+            </summary>
+            {Object.keys(r.current || r.previous || {})
+              .filter(
+                (k) =>
+                  JSON.stringify(r.previous?.[k]) !==
+                  JSON.stringify(r.current?.[k]),
+              )
+              .map((k) => (
+                <div className="break-all" key={k}>
+                  <b>{k}</b>
+                  <div>قبل — {JSON.stringify(r.previous?.[k]) ?? "—"}</div>
+                  <div>بعد — {JSON.stringify(r.current?.[k]) ?? "—"}</div>
+                </div>
+              ))}
+          </details>
+        ),
+      )}
+      {!!before && (
+        <button className={field} onClick={() => set(0)}>
+          الأحدث
+        </button>
+      )}
+      {!issues && q.data.length === 50 && (
+        <button className={field} onClick={() => set(q.data[49].id)}>
+          الأقدم
+        </button>
+      )}
     </div>
   );
 }
@@ -220,6 +334,7 @@ function EntryReview({
   );
 }
 function Cups({ path }: { path: string }) {
+  const [format, setFormat] = useState("MANUAL");
   const { data, run, busy, error } = useBoard(path);
   if (!data) return <p>{error ? "تعذر تحميل البطولات" : "جار التحميل"}</p>;
   return (
@@ -230,9 +345,20 @@ function Cups({ path }: { path: string }) {
           e.preventDefault();
           const f = e.currentTarget;
           const d = new FormData(f);
+          const teams = Number(d.get("limit"));
+          const groups = Number(d.get("groups"));
+          if (
+            format === "GROUPS" &&
+            (teams % groups || teams / groups < 3 || teams / groups > 8)
+          ) {
+            toast.error("وزّع الفرق بالتساوي، من ٣ إلى ٨ فرق في كل مجموعة");
+            return;
+          }
           run(
             {
               op: "create",
+              format,
+              groupCount: Number(d.get("groups")),
               title: d.get("title"),
               prize: d.get("prize"),
               teamLimit: Number(d.get("limit")),
@@ -249,6 +375,28 @@ function Cups({ path }: { path: string }) {
           name="title"
         />
         <input required className={field} placeholder="الجوائز" name="prize" />
+        <select
+          aria-label="نظام البطولة"
+          className={field}
+          value={format}
+          onChange={(e) => setFormat(e.target.value)}
+        >
+          <option value="MANUAL">جدول يدوي</option>
+          <option value="GROUPS">مجموعات ثم خروج المغلوب</option>
+          <option value="KNOCKOUT">خروج المغلوب مباشرة</option>
+        </select>
+        {format === "GROUPS" && (
+          <label>
+            عدد المجموعات{" "}
+            <select className={field} name="groups" defaultValue="2">
+              {[2, 4, 8, 16, 32].map((n) => (
+                <option key={n}>{n}</option>
+              ))}
+            </select>{" "}
+            من ٣ إلى ٨ فرق بالتساوي، يتأهل أول فريقين. الترتيب بالنقاط ثم فارق
+            الأهداف ثم الأهداف المسجلة ثم أسبقية التسجيل.
+          </label>
+        )}
         <label>
           الفرق{" "}
           <input
@@ -294,6 +442,77 @@ function Cups({ path }: { path: string }) {
               {c.title} · {c.prize} · {cash(c.feeCents)} · {c.standings.length}{" "}
               من {c.teamLimit} فرق
             </b>
+            <p>
+              {c.format === "GROUPS"
+                ? "مجموعات ثم خروج المغلوب"
+                : c.format === "KNOCKOUT"
+                  ? "خروج المغلوب"
+                  : "جدول يدوي"}
+            </p>
+            {c.champion && (
+              <strong className="text-emerald-600">
+                بطل البطولة — {team(c.champion)}
+              </strong>
+            )}
+            {c.teams.some((t: any) => t.players?.length > 0) && (
+              <details>
+                <summary>قوائم اللاعبين</summary>
+                {c.teams.map((t: any) => (
+                  <p key={t.id}>
+                    {t.name} — {t.players?.join("، ")}
+                  </p>
+                ))}
+              </details>
+            )}
+            {c.groups?.map((g: any) => (
+              <div className={box} key={g.number}>
+                <b>المجموعة {g.number}</b>
+                {g.rows.map((t: any, i: number) => (
+                  <p key={t.id}>
+                    {i + 1}. {t.name} · لعب {t.played} · فارق {t.difference} ·{" "}
+                    {t.points} نقطة
+                  </p>
+                ))}
+              </div>
+            ))}
+            {!c.closed &&
+              c.format !== "MANUAL" &&
+              !c.champion &&
+              (c.standings.length !== c.teamLimit ? (
+                <p>اعتمد كل الفرق قبل توليد الجدول</p>
+              ) : c.nextGames ? (
+                <form
+                  className={row}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const slotId = Number(
+                      new FormData(e.currentTarget).get("first"),
+                    );
+                    if (
+                      confirm(
+                        "حجز " +
+                          c.nextGames +
+                          " موعدًا متاحًا بالتتابع من الموعد المختار؟",
+                      )
+                    )
+                      send("generate", { slotId });
+                  }}
+                >
+                  <select name="first" className={field} required>
+                    <option value="">بداية الدور</option>
+                    {data.slots.map((s: any) => (
+                      <option key={s.id} value={s.id}>
+                        {time(s.startAt)}
+                      </option>
+                    ))}
+                  </select>
+                  <button className={btn}>
+                    توليد جدول الدور وحجز {c.nextGames} مباراة
+                  </button>
+                </form>
+              ) : (
+                <p>سجل نتائج الدور الحالي أولًا</p>
+              ))}
             {c.feeCents > 0 && <EntryReview cup={c} send={send} />}
             {c.closed ? (
               <p>انتهت البطولة</p>
@@ -324,7 +543,7 @@ function Cups({ path }: { path: string }) {
                       </button>
                     </div>
                   ))}
-                {c.standings.length >= 2 && (
+                {c.format === "MANUAL" && c.standings.length >= 2 && (
                   <form
                     className={row}
                     onSubmit={(e) => {
@@ -377,15 +596,32 @@ function Cups({ path }: { path: string }) {
                 onSubmit={(e) => {
                   e.preventDefault();
                   const f = new FormData(e.currentTarget);
+                  if (
+                    m.round > 0 &&
+                    f.get("a") === f.get("b") &&
+                    !Number(f.get("penalty"))
+                  ) {
+                    toast.error("اختر الفريق الفائز بركلات الترجيح");
+                    return;
+                  }
                   send("score", {
                     slotId: m.slotId,
                     goalsHome: Number(f.get("a")),
                     goalsAway: Number(f.get("b")),
+                    shootoutWinner: Number(f.get("penalty")),
                   });
                 }}
               >
+                {m.groupNo
+                  ? "المجموعة " + m.groupNo
+                  : m.round
+                    ? "دور خروج المغلوب " + m.round
+                    : ""}{" "}
+                {m.shootoutWinner
+                  ? " · فاز بالترجيح " + team(m.shootoutWinner)
+                  : ""}
                 {time(m.Slot.startAt)} · {team(m.home)} ضد {team(m.away)}
-                {c.closed ? (
+                {c.closed || c.matches.some((x: any) => x.round > m.round) ? (
                   <span>
                     {m.goalsHome} — {m.goalsAway}
                   </span>
@@ -413,10 +649,26 @@ function Cups({ path }: { path: string }) {
                           className={field}
                           defaultValue={m.goalsAway}
                         />
+                        {m.round > 0 && (
+                          <select
+                            className={field}
+                            name="penalty"
+                            defaultValue={m.shootoutWinner || ""}
+                          >
+                            <option value="">
+                              عند التعادل اختر الفائز بالترجيح
+                            </option>
+                            {[m.home, m.away].map((id) => (
+                              <option key={id} value={id}>
+                                {team(id)}
+                              </option>
+                            ))}
+                          </select>
+                        )}
                         <button className={btn}>حفظ النتيجة</button>
                       </>
                     )}
-                    {m.goalsHome == null && (
+                    {c.format === "MANUAL" && m.goalsHome == null && (
                       <button
                         type="button"
                         className={field}
@@ -432,12 +684,13 @@ function Cups({ path }: { path: string }) {
                 )}
               </form>
             ))}
-            {c.standings.map((t: any, i: number) => (
-              <p key={t.id}>
-                {i + 1}. {t.name} · لعب {t.played} · فارق {t.difference} ·{" "}
-                {t.points} نقطة
-              </p>
-            ))}
+            {c.format === "MANUAL" &&
+              c.standings.map((t: any, i: number) => (
+                <p key={t.id}>
+                  {i + 1}. {t.name} · لعب {t.played} · فارق {t.difference} ·{" "}
+                  {t.points} نقطة
+                </p>
+              ))}
           </section>
         );
       })}

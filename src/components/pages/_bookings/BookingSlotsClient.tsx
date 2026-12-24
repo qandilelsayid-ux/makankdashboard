@@ -90,6 +90,7 @@ export default function BookingSlotsClient() {
   const [genTo, setGenTo] = useState("");
 
   const slotsQuery = useQuery({
+    refetchInterval: 15_000,
     queryKey: ["booking", "bookingSlots", itemId, from, to, page],
     enabled: !!itemId,
     queryFn: () =>
