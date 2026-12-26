@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { fetchHelper } from "@/api/fetch";
 import SelectPaginated from "@/components/common/Inputs/select/SelectPaginatedInput";
 import CityHomeServices from "@/components/pages/CityHomeServices";
@@ -78,16 +78,7 @@ export default function HomeBuilderClient() {
   const [editingSection, setEditingSection] = useState<AdminHomeSection | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
 
-  const [floatingBadge, setFloatingBadge] = useState(() => floatingBadgeDraft({
-    enabled: false,
-    storeId: null,
-    storeName: "",
-    text: "",
-    image: "",
-  }));
-  const [badgeLoaded, setBadgeLoaded] = useState(false);
-  const [savingBadge, setSavingBadge] = useState(false);
-  const badgePreviewImage = resolveDashboardImageUrl(floatingBadge.image || floatingBadge.storeLogo);
+  const [badgeCity, setBadgeCity] = useState(0);
 
   const [quickServices, setQuickServices] = useState<{
     martImage: string;
@@ -116,7 +107,7 @@ export default function HomeBuilderClient() {
 
   const loadAll = useCallback(async () => {
     setLoading(true);
-    const [secRes, specialSecRes, cityRes, tplRes, bannerRes, badgeRes, qsRes] = await Promise.all([
+    const [secRes, specialSecRes, cityRes, tplRes, bannerRes, qsRes] = await Promise.all([
       fetchHelper({
         endPoint: ["homeAdminSections"],
         method: "GET",
@@ -144,11 +135,6 @@ export default function HomeBuilderClient() {
         endPoint: ["banners"],
         method: "GET",
         params: { limit: 100 },
-        redirectOnUnauthorized: false,
-      }),
-      fetchHelper<FloatingBadgeSettings>({
-        endPoint: ["settings", "floating-badge"],
-        method: "GET",
         redirectOnUnauthorized: false,
       }),
       fetchHelper({
@@ -180,13 +166,6 @@ export default function HomeBuilderClient() {
       setMainBanners(sorted);
     }
 
-    if (badgeRes.success && badgeRes.data) {
-      setFloatingBadge(floatingBadgeDraft(badgeRes.data));
-      setBadgeLoaded(true);
-    } else {
-      setBadgeLoaded(false);
-    }
-
     if (qsRes?.success && qsRes.data) {
       const images = {
         martImage: qsRes.data.martImage || "",
@@ -203,51 +182,7 @@ export default function HomeBuilderClient() {
     setLoading(false);
   }, []);
 
-  const selectBadgeStore = async (value: unknown) => {
-    const storeId = Number(value) || null;
-    setFloatingBadge((prev) => prev.storeId === storeId ? prev : {
-      ...prev, storeId, storeName: "", storeLogo: "", text: "", image: "",
-    });
-    if (!storeId) return;
-    const result = await fetchHelper({ endPoint: ["stores", storeId] });
-    if (!result.success || !result.data) return;
-    setFloatingBadge((prev) => prev.storeId === storeId ? {
-      ...prev,
-      storeName: getLocalizedText(result.data.name, locale),
-      storeLogo: result.data.logo || "",
-    } : prev);
-  };
 
-  const handleSaveFloatingBadge = async () => {
-    if (!badgeLoaded || savingBadge) return;
-    if (floatingBadge.enabled && floatingBadge.storeId == null) {
-      toast.error(isAr ? "اختار مطعم عشان تفعّل الدايرة." : "Choose a restaurant to enable the badge.");
-      return;
-    }
-    try {
-      setSavingBadge(true);
-      const res = await fetchHelper<FloatingBadgeSettings>({
-        endPoint: ["settings", "floating-badge"],
-        method: "PATCH",
-        body: {
-          enabled: floatingBadge.enabled,
-          storeId: floatingBadge.storeId,
-          text: floatingBadge.text,
-          image: floatingBadge.image,
-        },
-      });
-      if (res.success && res.data) {
-        setFloatingBadge(floatingBadgeDraft(res.data));
-        toast.success(isAr ? "تم حفظ إعدادات الودجت الدوار بنجاح!" : "Floating badge saved successfully!");
-      } else {
-        toast.error(res.message || (isAr ? "حدث خطأ أثناء الحفظ" : "Failed to save floating badge"));
-      }
-    } catch (e: any) {
-      toast.error(e?.message || (isAr ? "حدث خطأ أثناء الحفظ" : "Failed to save"));
-    } finally {
-      setSavingBadge(false);
-    }
-  };
 
   const handleQuickCardUpload = async (
     key: "martImage" | "kioskImage" | "shippingImage" | "tableImage" | "specialImage",
@@ -1189,16 +1124,118 @@ export default function HomeBuilderClient() {
 
         {/* TAB 5: FLOATING BADGE (الودجت الدوار) */}
         <TabsContent value="floatingBadge" className="mt-4">
+          <label className="mb-4 flex items-center gap-3">
+            {isAr ? "مدينة الدائرة الدوارة" : "Badge city"}
+            <select className="rounded-md border bg-background p-2" value={badgeCity} disabled={loading}
+              onChange={event => setBadgeCity(Number(event.target.value))}>
+              <option value={0}>{isAr ? "اختر المدينة" : "Select city"}</option>
+              {cities.map(city => <option key={city.id} value={city.id}>{getLocalizedText(city.name,locale)}</option>)}
+            </select>
+          </label>
+          {badgeCity > 0 && !loading && <CityBadge key={badgeCity} cityId={badgeCity} />}
+        </TabsContent>
+      </Tabs>
+
+      <SectionEditorDialog
+        open={editorOpen}
+        onOpenChange={setEditorOpen}
+        editingSection={editingSection}
+        cities={cities}
+        defaultPage={editorPage}
+        onSaved={loadAll}
+      />
+    </div>
+  );
+}
+
+function CityBadge({ cityId }: { cityId: number }) {
+  const locale = useLocale();
+  const isAr = locale === "ar";
+  const [loading, setLoading] = useState(true);
+  const filters = useMemo(() => [{ key: "cityId", value: cityId }], [cityId]);
+  const [floatingBadge, setFloatingBadge] = useState(() => floatingBadgeDraft({
+    enabled: false,
+    storeId: null,
+    storeName: "",
+    text: "",
+    image: "",
+  }));
+  const [badgeLoaded, setBadgeLoaded] = useState(false);
+  const [savingBadge, setSavingBadge] = useState(false);
+  const badgePreviewImage = resolveDashboardImageUrl(floatingBadge.image || floatingBadge.storeLogo);
+
+  useEffect(() => {
+    let current = true;
+    fetchHelper<FloatingBadgeSettings>({
+      endPoint: ["settings", "floating-badge"],
+      method: "GET", params: {cityId}, redirectOnUnauthorized: false,
+    }).then(res => {
+      if (current && res.success && res.data) {
+        setFloatingBadge(floatingBadgeDraft(res.data));
+        setBadgeLoaded(true);
+      }
+    }).catch(() => { if (current) setBadgeLoaded(false); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [cityId]);
+
+  const selectBadgeStore = async (value: unknown) => {
+    const storeId = Number(value) || null;
+    setFloatingBadge((prev) => prev.storeId === storeId ? prev : {
+      ...prev, storeId, storeName: "", storeLogo: "", text: "", image: "",
+    });
+    if (!storeId) return;
+    const result = await fetchHelper({ endPoint: ["stores", storeId] });
+    if (!result.success || !result.data) return;
+    setFloatingBadge((prev) => prev.storeId === storeId ? {
+      ...prev,
+      storeName: getLocalizedText(result.data.name, locale),
+      storeLogo: result.data.logo || "",
+    } : prev);
+  };
+
+  const handleSaveFloatingBadge = async () => {
+    if (!badgeLoaded || savingBadge) return;
+    if (floatingBadge.enabled && floatingBadge.storeId == null) {
+      toast.error(isAr ? "اختار مطعم عشان تفعّل الدايرة." : "Choose a restaurant to enable the badge.");
+      return;
+    }
+    try {
+      setSavingBadge(true);
+      const res = await fetchHelper<FloatingBadgeSettings>({
+        endPoint: ["settings", "floating-badge"],
+        method: "PATCH",
+        body: {
+          cityId,
+          enabled: floatingBadge.enabled,
+          storeId: floatingBadge.storeId,
+          text: floatingBadge.text,
+          image: floatingBadge.image,
+        },
+      });
+      if (res.success && res.data) {
+        setFloatingBadge(floatingBadgeDraft(res.data));
+        toast.success(isAr ? "تم حفظ إعدادات الودجت الدوار بنجاح!" : "Floating badge saved successfully!");
+      } else {
+        toast.error(res.message || (isAr ? "حدث خطأ أثناء الحفظ" : "Failed to save floating badge"));
+      }
+    } catch (e: any) {
+      toast.error(e?.message || (isAr ? "حدث خطأ أثناء الحفظ" : "Failed to save"));
+    } finally {
+      setSavingBadge(false);
+    }
+  };
+  return (
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div>
                   <CardTitle>
-                    {isAr ? "الودجت الدوار في الرئيسية (Floating Badge)" : "Home Floating Partner Badge"}
+                    {isAr ? "الدائرة الدوارة في الرئيسية" : "Home Floating Partner Badge"}
                   </CardTitle>
                   <CardDescription>
                     {isAr
-                      ? "ودجت دائري دوار يظهر على الجانب الأيسر من الشاشة لتسليط الضوء على مطعم وتوجيه العملاء إليه بنقرة واحدة"
+                      ? "الدائرة بتظهر لعملاء المدينة المختارة بس. اختار مطعم من نفس المدينة واحفظ التغييرات."
                       : "Spinning circular badge on the left screen edge to highlight a featured store"}
                   </CardDescription>
                 </div>
@@ -1230,6 +1267,7 @@ export default function HomeBuilderClient() {
                     <SelectPaginated
                       name="floating-badge-store"
                       apiUrl={STORE_OPTIONS_ENDPOINT}
+                      searchFilters={filters}
                       value={floatingBadge.storeId == null ? "" : String(floatingBadge.storeId)}
                       onChange={selectBadgeStore}
                       placeholder={isAr ? "ابحث عن المطعم" : "Find a restaurant"}
@@ -1328,17 +1366,5 @@ export default function HomeBuilderClient() {
               </div>
             </CardContent>
           </Card>
-        </TabsContent>
-      </Tabs>
-
-      <SectionEditorDialog
-        open={editorOpen}
-        onOpenChange={setEditorOpen}
-        editingSection={editingSection}
-        cities={cities}
-        defaultPage={editorPage}
-        onSaved={loadAll}
-      />
-    </div>
   );
 }
