@@ -416,10 +416,11 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                           <div className="font-bold text-sm text-primary">
                             {order.deliveryPrice} ج.م
                           </div>
-                          {Number(order.optionExtraPrice) > 0 && (
+                          {(Number(order.optionExtraPrice) > 0 || Number(order.serviceFee) > 0) && (
                             <div className="text-[10px] text-muted-foreground">
-                              مسار {order.routePrice ?? order.deliveryPrice} + حمولة{" "}
-                              {order.optionExtraPrice}
+                              مسار {order.routePrice ?? order.deliveryPrice}
+                              {Number(order.optionExtraPrice) > 0 && ` + وزن وحمولة ${order.optionExtraPrice}`}
+                              {Number(order.serviceFee) > 0 && ` + خدمة ${order.serviceFee}`}
                             </div>
                           )}
                           <span className="text-[11px] text-muted-foreground block">
@@ -674,13 +675,13 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                     </div>
                     {/* 16 Dec: every part of the customer's total on its own line. */}
                     <dl className="mt-1 space-y-0.5 text-xs text-muted-foreground">
-                      {Number((selectedOrder as any).routeDiscount) > 0 && <>
-                        <div className="flex justify-between"><dt>السعر الأساسي</dt><dd>{(selectedOrder as any).originalRoutePrice} ج.م</dd></div>
-                        <div className="flex justify-between text-emerald-600"><dt>الخصم</dt><dd>− {(selectedOrder as any).routeDiscount} ج.م</dd></div>
+                      {Number(selectedOrder.routeDiscount) > 0 && <>
+                        <div className="flex justify-between"><dt>السعر الأساسي</dt><dd>{selectedOrder.originalRoutePrice} ج.م</dd></div>
+                        <div className="flex justify-between text-emerald-600"><dt>الخصم</dt><dd>− {selectedOrder.routeDiscount} ج.م</dd></div>
                       </>}
-                      <div className="flex justify-between"><dt>{Number((selectedOrder as any).routeDiscount) > 0 ? "السعر بعد الخصم" : "سعر الشحن"}</dt><dd>{selectedOrder.routePrice} ج.م</dd></div>
-                      {Number((selectedOrder as any).serviceFee) > 0 && (
-                        <div className="flex justify-between"><dt>رسوم خدمة الشحن</dt><dd>{(selectedOrder as any).serviceFee} ج.م</dd></div>
+                      <div className="flex justify-between"><dt>{Number(selectedOrder.routeDiscount) > 0 ? "السعر بعد الخصم" : "سعر الشحن"}</dt><dd>{selectedOrder.routePrice} ج.م</dd></div>
+                      {Number(selectedOrder.serviceFee) > 0 && (
+                        <div className="flex justify-between"><dt>رسوم خدمة الشحن</dt><dd>{selectedOrder.serviceFee} ج.م</dd></div>
                       )}
                       {Number(selectedOrder.optionExtraPrice) > 0 && (
                         <div className="flex justify-between"><dt>رسوم الوزن / الحمولة</dt><dd>{selectedOrder.optionExtraPrice} ج.م</dd></div>

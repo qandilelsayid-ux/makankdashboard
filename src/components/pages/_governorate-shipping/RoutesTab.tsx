@@ -191,10 +191,18 @@ export function RoutesTab({
     },
   });
 
-  const routesList: ShippingRoute[] = useMemo(
-    () => (Array.isArray(routesResponse?.data) ? routesResponse.data : []),
-    [routesResponse],
-  );
+  const [routeSearch, setRouteSearch] = useState("");
+  const routesList = useMemo(() => {
+    const rows: ShippingRoute[] = Array.isArray(routesResponse?.data) ? routesResponse.data : [];
+    const query = routeSearch.trim().toLowerCase();
+    return rows.filter(route => (!effectiveCityId || route.cityId === effectiveCityId) &&
+      (!query || [route.fromGovernorate, route.fromCenter, route.toGovernorate, route.toCenter,
+        route.City && formatCityLabel(route.City)].some(part => part?.toLowerCase().includes(query))));
+  }, [routesResponse, effectiveCityId, routeSearch]);
+
+  const sameGovernorate = formType === "GOVERNORATE" && !!fromLoc && fromLoc === toLoc;
+  const invalidPair = fromLoc === toLoc &&
+    (!sameGovernorate || !fromCenter || !toCenter || fromCenter === toCenter);
 
   // Selected Governorate objects for center dropdowns
   const fromGovObj = useMemo(
@@ -221,8 +229,8 @@ export function RoutesTab({
       : formCityId
         ? Number(formCityId)
         : effectiveCityId;
-    if (!cid) return villagesList;
-    return villagesList.filter((v) => v.cityId === cid);
+    if (!cid) return [];
+    return villagesList.filter((v) => v.cityId === cid && v.isActive);
   }, [villagesList, formCityId, effectiveCityId, isCityAdmin]);
 
   const openCreateModal = (defaultType?: ShippingType) => {
@@ -280,7 +288,9 @@ export function RoutesTab({
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      if (!formCityId) throw new Error("اختار مدينة المسار");
+      if (!formCityId || (effectiveCityId && Number(formCityId) !== effectiveCityId))
+        throw new Error("اختار مدينة المسار");
+      if (!fromLoc || !toLoc || invalidPair) throw new Error("اختار نقطتين مختلفتين للاستلام والتسليم");
       if (instantEnabled && (!price.trim() || !Number.isFinite(Number(price)) || Number(price) < 0)) {
         throw new Error("يرجى إدخال سعر الشحن الفوري");
       }
@@ -294,6 +304,12 @@ export function RoutesTab({
         throw new Error("يرجى إدخال سعر الشحن بالحجز");
       }
 
+      const rows: ShippingRoute[] = Array.isArray(routesResponse?.data) ? routesResponse.data : [];
+      if (rows.some(r => r.id !== editingRoute?.id && r.cityId === Number(formCityId) &&
+          r.shippingType === formType && r.fromGovernorate === fromLoc && r.toGovernorate === toLoc &&
+          (r.fromCenter || "") === fromCenter && (r.toCenter || "") === toCenter)) {
+        throw new Error("المسار موجود بالفعل في هذه المدينة. عدّل السعر من صف المسار.");
+      }
       const payload: Record<string, any> = {
         shippingType: formType,
         fromGovernorate: fromLoc,
@@ -317,7 +333,7 @@ export function RoutesTab({
             ? scheduledEstimatedDelivery.trim()
             : undefined,
         cargoDescription: cargoDescription.trim() || undefined,
-        maxWeightKg: maxWeightKg.trim() ? Number(maxWeightKg) : undefined,
+        maxWeightKg: maxWeightKg.trim() ? Number(maxWeightKg) : (editingRoute ? null : undefined),
         extraPricePerKg: extraPricePerKg.trim() ? Number(extraPricePerKg) : 0,
       };
       if (!isCityAdmin) {
@@ -556,6 +572,9 @@ export function RoutesTab({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <Input className="w-60 h-9 text-xs" value={routeSearch}
+              placeholder="بحث بالمدينة أو نقطة الاستلام أو التسليم" aria-label="بحث عن مسار"
+              onChange={e => setRouteSearch(e.target.value)} />
             <Select
               value={typeFilter}
               onValueChange={(v) => setTypeFilter(v as "ALL" | ShippingType)}
@@ -596,7 +615,7 @@ export function RoutesTab({
           ) : routesList.length === 0 ? (
             <div className="py-12 text-center text-gray-500">
               <Truck className="w-12 h-12 mx-auto mb-3 text-gray-300 dark:text-gray-700" />
-              <p className="font-semibold">لا توجد مسارات أسعار مضافة بعد</p>
+              <p className="font-semibold">{routeSearch.trim() ? "لا توجد مسارات مطابقة للبحث" : "لا توجد مسارات أسعار مضافة بعد"}</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -663,7 +682,7 @@ export function RoutesTab({
                                     <>
                                       <s className="text-muted-foreground font-normal">{route.originalPrice}</s> {route.price} ج.م
                                       <Badge variant="secondary" className="ms-1 text-[10px]">
-                                        خصم {Math.round(((Number(route.originalPrice) - Number(route.price)) / Number(route.originalPrice)) * 100)}%
+                                        خصم {Math.round(((Number(route.originalPrice) - Number(route.price)) / Number(route.originalPrice)) * 1000) / 10}%
                                       </Badge>
                                     </>
                                   ) : (
@@ -831,6 +850,10 @@ export function RoutesTab({
               </div>
             )}
 
+            <p className="text-xs text-muted-foreground">كل اتجاه له سعر مستقل. للعودة أضف مسارًا آخر بنقطتي استلام وتسليم معكوستين.</p>
+            {sameGovernorate && invalidPair && (
+              <p role="alert" className="text-sm text-amber-600">للشحن داخل نفس المحافظة اختر مركزين أو منطقتين مختلفتين.</p>
+            )}
             {formType === "GOVERNORATE" ? (
               <>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -847,7 +870,7 @@ export function RoutesTab({
                         <SelectValue placeholder="اختر محافظة الانطلاق" />
                       </SelectTrigger>
                       <SelectContent>
-                        {govsList.map((g) => (
+                        {govsList.filter(g => g.isActive).map((g) => (
                           <SelectItem key={g.id} value={g.nameAr}>
                             {g.nameAr}
                           </SelectItem>
@@ -857,7 +880,7 @@ export function RoutesTab({
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-bold">مركز الانطلاق (اختياري):</label>
+                    <label className="text-xs font-bold">مركز الانطلاق</label>
                     <Select
                       value={fromCenter || "__all__"}
                       onValueChange={(v) => setFromCenter(v === "__all__" ? "" : v)}
@@ -891,7 +914,7 @@ export function RoutesTab({
                         <SelectValue placeholder="اختر محافظة الوجهة" />
                       </SelectTrigger>
                       <SelectContent>
-                        {govsList.map((g) => (
+                        {govsList.filter(g => g.isActive).map((g) => (
                           <SelectItem key={g.id} value={g.nameAr}>
                             {g.nameAr}
                           </SelectItem>
@@ -901,7 +924,7 @@ export function RoutesTab({
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-bold">مركز/حي الوجهة (اختياري):</label>
+                    <label className="text-xs font-bold">مركز/حي الوجهة</label>
                     <Select
                       value={toCenter || "__all__"}
                       onValueChange={(v) => setToCenter(v === "__all__" ? "" : v)}
@@ -925,12 +948,12 @@ export function RoutesTab({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="text-xs font-bold">من قرية / منطقة:</label>
-                  <Select value={fromLoc} onValueChange={setFromLoc}>
+                  <Select value={fromLoc} onValueChange={v => { setFromLoc(v); if (toLoc === v) setToLoc(""); }}>
                     <SelectTrigger>
                       <SelectValue placeholder="اختر قرية الانطلاق" />
                     </SelectTrigger>
                     <SelectContent>
-                      {modalVillages.map((v) => (
+                      {modalVillages.filter(v => v.isPickupOrigin).map((v) => (
                         <SelectItem key={v.id} value={v.nameAr}>
                           {v.nameAr}
                         </SelectItem>
@@ -946,7 +969,7 @@ export function RoutesTab({
                       <SelectValue placeholder="اختر قرية الوجهة" />
                     </SelectTrigger>
                     <SelectContent>
-                      {modalVillages.map((v) => (
+                      {modalVillages.filter(v => v.nameAr !== fromLoc).map((v) => (
                         <SelectItem key={v.id} value={v.nameAr}>
                           {v.nameAr}
                         </SelectItem>
@@ -954,9 +977,9 @@ export function RoutesTab({
                     </SelectContent>
                   </Select>
                 </div>
-                {modalVillages.length === 0 && (
+                {!modalVillages.some(v => v.isPickupOrigin) && (
                   <p className="col-span-2 text-xs text-amber-600">
-                    أضف قرى المدينة أولاً من تبويب «القرى والمناطق» لتظهر هنا.
+                    اختار المدينة وفعّل نقطة استلام واحدة على الأقل من «القرى والمناطق».
                   </p>
                 )}
               </div>
@@ -1122,7 +1145,7 @@ export function RoutesTab({
               disabled={
                 !fromLoc ||
                 !toLoc ||
-                fromLoc === toLoc ||
+                invalidPair ||
                 (!instantEnabled && !scheduledEnabled) ||
                 (scheduledEnabled && (!scheduledPrice.trim() || Number(scheduledPrice) < 0)) ||
                 saveMutation.isPending

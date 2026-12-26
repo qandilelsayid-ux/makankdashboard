@@ -40,7 +40,7 @@ export default function MartChangePanel({ orderId }: { orderId: number }) {
     refetchInterval: (q) => q.state.data?.data?.unresolved ? 8000 : false,
   });
   const view = query.data?.data;
-  const previousVersion = useRef<number>();
+  const previousVersion = useRef<number | undefined>(undefined);
   useEffect(() => {
     if (!view) return;
     if (previousVersion.current !== undefined && previousVersion.current !== view.version &&

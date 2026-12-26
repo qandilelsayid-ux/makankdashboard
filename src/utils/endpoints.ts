@@ -1,5 +1,13 @@
 
 export const endpoints = {
+  settlePickupWalletDebt: "settlePickupWalletDebt",
+  all: "all",
+  announcement: "announcement",
+  "quick-services": "quick-services",
+  "floating-badge": "floating-badge",
+  PHARMACY: "PHARMACY",
+  CUSTOM_DELIVERY: "CUSTOM_DELIVERY",
+  availability: "availability",
   adminLogin: "/api/authentication/login/Admin",
   resetPassword: "/api/authentication/reset-password",
   changePassword: "/api/users/me/change-password",

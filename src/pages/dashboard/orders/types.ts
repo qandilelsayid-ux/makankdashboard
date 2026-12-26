@@ -22,6 +22,7 @@ export interface ApiResponseInvoiceStore {
 }
 
 export interface ApiResponseInvoiceSummary {
+  totalDiscount?: number;
   subtotal?: number;
   estimatedItemsCost?: number;
   tax: number;
@@ -231,6 +232,8 @@ export interface ApiResponseAddress {
 }
 
 export interface ApiResponse {
+  scheduledAt?: string | null;
+  totalPrice?: number;
   id: number;
   price: number;
   tip?: number | null;

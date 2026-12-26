@@ -168,6 +168,9 @@ export interface ShippingOrder {
   notes?: string | null;
   formAnswers?: { id: string; label: string; labelEn?: string; value: string | number | boolean }[] | null;
   routePrice?: number;
+  originalRoutePrice?: number | null;
+  routeDiscount?: number;
+  serviceFee?: number;
   optionExtraPrice?: number;
   deliveryPrice: number;
   paymentType: PaymentType;

@@ -53,7 +53,7 @@ export function GovernoratesCentersTab({
   const [govNameAr, setGovNameAr] = useState("");
   const [govNameEn, setGovNameEn] = useState("");
 
-  // Add / Edit Center (Available to BOTH Super Admin & City Admin!)
+  // Add / Edit Center (shared directory)
   const [isCenterOpen, setIsCenterOpen] = useState(false);
   const [centerGov, setCenterGov] = useState<ShippingGovernorate | null>(null);
   const [editingCenter, setEditingCenter] = useState<ShippingCenter | null>(null);
@@ -134,6 +134,18 @@ export function GovernoratesCentersTab({
     },
   });
 
+  const toggleGovernorate = useMutation({
+    mutationFn: (gov: ShippingGovernorate) => fetchHelper({
+      endPoint: ["governorateShipping", "govShippingAdmin", "govShippingGovs", gov.id],
+      method: "PATCH",
+      body: { isActive: !gov.isActive },
+    }),
+    onSuccess: res => {
+      if (!res.success) return toast.error(res.message || "تعذر تغيير الإتاحة");
+      refetchGovs();
+    },
+  });
+
   const toggleCenterMutation = useMutation({
     mutationFn: async ({ id, isActive }: { id: number; isActive: boolean }) =>
       fetchHelper({
@@ -173,7 +185,7 @@ export function GovernoratesCentersTab({
           <div>
             <CardTitle className="text-base">المحافظات ومراكزها (مشتركة لكل المدن)</CardTitle>
             <p className="text-xs text-muted-foreground mt-1">
-              دليل المحافظات والمراكز مشترك. التغطية والأسعار بتتحدد من مسارات كل مدينة.
+              تعديل دليل المحافظات والمراكز متاح للإدارة الرئيسية ويسري على كل المدن. حدّد الاستلام والتسليم لكل مدينة من المسارات.
             </p>
           </div>
 
@@ -205,10 +217,6 @@ export function GovernoratesCentersTab({
             </div>
           ) : (
             <>
-              <div className="mb-4 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-800 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
-                أماكن الاستلام بتتحدد من المسارات المفعّلة لكل مدينة.
-              </div>
-
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {filteredGovs.map((gov) => {
                   const centers = gov.Centers || gov.centers || [];
@@ -225,6 +233,20 @@ export function GovernoratesCentersTab({
                           </div>
                           <div className="text-xs text-muted-foreground">{gov.nameEn}</div>
                         </div>
+                        {isCityAdmin ? (
+                          <Badge variant="outline">{gov.isActive ? "مفعّلة" : "متوقفة"}</Badge>
+                        ) : (
+                          <Switch
+                            aria-label={`تفعيل ${gov.nameAr} لكل المدن`}
+                            checked={gov.isActive}
+                            disabled={toggleGovernorate.isPending}
+                            onCheckedChange={() => {
+                              if (window.confirm(`هل تريد ${gov.isActive ? "إيقاف" : "تفعيل"} ${gov.nameAr} في كل المدن؟`)) {
+                                toggleGovernorate.mutate(gov);
+                              }
+                            }}
+                          />
+                        )}
 
                       </div>
 
@@ -234,7 +256,7 @@ export function GovernoratesCentersTab({
                           <span className="text-[11px] font-bold text-muted-foreground">
                             المراكز / الأحياء ({centers.length})
                           </span>
-                          <Button
+                          {!isCityAdmin && <Button
                             size="sm"
                             variant="outline"
                             className="h-6 px-2 text-[11px] gap-1"
@@ -248,7 +270,7 @@ export function GovernoratesCentersTab({
                           >
                             <Plus className="w-3 h-3" />
                             <span>إضافة مركز</span>
-                          </Button>
+                          </Button>}
                         </div>
 
                         {centers.length === 0 ? (
@@ -267,6 +289,7 @@ export function GovernoratesCentersTab({
                                 }`}
                               >
                                 <span>{c.nameAr}</span>
+                                {!isCityAdmin && <>
                                 <button
                                   type="button"
                                   title="تعديل"
@@ -284,16 +307,16 @@ export function GovernoratesCentersTab({
                                 <button
                                   type="button"
                                   title={c.isActive ? "تعطيل" : "تفعيل"}
-                                  onClick={() =>
-                                    toggleCenterMutation.mutate({
-                                      id: c.id,
-                                      isActive: !c.isActive,
-                                    })
-                                  }
+                                  onClick={() => {
+                                    if (window.confirm(`هل تريد ${c.isActive ? "إيقاف" : "تفعيل"} ${c.nameAr} في كل المدن؟`)) {
+                                      toggleCenterMutation.mutate({ id: c.id, isActive: !c.isActive });
+                                    }
+                                  }}
                                   className="text-[10px] font-bold text-amber-600"
                                 >
                                   {c.isActive ? "×" : "✓"}
                                 </button>
+                                </>}
                                 {!isCityAdmin && (
                                   <button
                                     type="button"
