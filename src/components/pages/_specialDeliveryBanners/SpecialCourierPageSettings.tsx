@@ -19,7 +19,10 @@ import { apiClient } from "@/lib/axios";
 import { useCityStore } from "@/store/cityStore";
 import { getLocalizedText } from "@/pages/dashboard/home-builder/homeBuilderUtils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Loader2 } from "lucide-react";
+import { CourierCircleImageField } from "./CourierCircleImageField";
+import { circleImageForm } from "./courierCircleImage";
+import { courierEstimate, type DeliveryEstimate } from "./courierEstimate";
+import { ArrowDown, ArrowUp, Clock3, Loader2 } from "lucide-react";
 import { useDeferredValue, useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 
@@ -36,9 +39,16 @@ type PageCircle = {
   pickup?: { branchId: number | null; name: unknown; branchName: unknown; address: string } | null;
 };
 type PageConfig = {
+  cityId: number;
+  deliveryEstimate: DeliveryEstimate | null;
   blocks: PageBlock[];
   cards: Record<string, boolean>;
   circle: PageCircle;
+};
+
+type PageChanges = Partial<Omit<PageConfig, "cityId" | "circle">> & {
+  circle?: Partial<PageCircle>;
+  imageFile?: File;
 };
 
 const ENDPOINT = ["settings", "special-courier-page"] as any;
@@ -87,6 +97,7 @@ function CitySpecialCourierPageSettings({ cityId }: { cityId: number }) {
   const queryClient = useQueryClient();
   const queryKey = ["special-courier-page", cityId];
   const [circleDraft, setCircleDraft] = useState<PageCircle | null>(null);
+  const [imageFile, setImageFile] = useState<File | null>(null);
   const [branchSearch, setBranchSearch] = useState("");
   const search = useDeferredValue(branchSearch.trim());
   const branches = useQuery({
@@ -112,20 +123,32 @@ function CitySpecialCourierPageSettings({ cityId }: { cityId: number }) {
   });
 
   const save = useMutation({
-    mutationFn: async (config: PageConfig) => {
-      const { enabled, branchId, manualPickup, text, image, expiresAt } = config.circle;
+    mutationFn: async ({ imageFile, ...changes }: PageChanges) => {
       const response = await fetchHelper<PageConfig>({
         endPoint: ENDPOINT,
         method: "PATCH",
-        body: { cityId, blocks: config.blocks, cards: config.cards,
-          circle: { enabled, branchId, manualPickup, text, image, expiresAt } },
+        body: imageFile && changes.circle
+          ? circleImageForm(cityId, changes.circle, imageFile)
+          : { cityId, ...changes },
       });
       if (!response.success || !response.data) throw new Error(response.message);
+      if (imageFile && (!response.data.circle?.image?.startsWith(`uploads/special-courier/${cityId}/`) ||
+          response.data.circle.image === load.data?.circle.image)) {
+        throw new Error(isAr ? "تعذّر حفظ صورة الدايرة" : "Could not save the circle image");
+      }
       return response.data;
     },
-    onSuccess: (config) => {
+    onSuccess: (config, changes) => {
       queryClient.setQueryData(queryKey, config);
-      setCircleDraft(config.circle);
+      if (changes.circle) {
+        if (changes.circle.image === undefined) {
+          // Disabling the offer leaves any unsaved edits and local preview in place.
+          setCircleDraft((prev) => prev && { ...prev, enabled: config.circle.enabled });
+        } else {
+          setCircleDraft(config.circle);
+          setImageFile(null);
+        }
+      }
       toast.success(
         isAr ? "تم حفظ صفحة المندوب الخاص" : "Private courier page saved",
       );
@@ -144,14 +167,18 @@ function CitySpecialCourierPageSettings({ cityId }: { cityId: number }) {
 
   // Every switch saves on its own, so flipping one on or off takes effect in the
   // app without a second "save" step.
-  const commit = (next: PageConfig) => save.mutate(next);
+  const commitCircle = ({ enabled, branchId, manualPickup, text, image, expiresAt }: PageCircle) =>
+    save.mutate({
+      circle: { enabled, branchId, manualPickup, text, image, expiresAt },
+      imageFile: imageFile ?? undefined,
+    });
 
   const toggleBlock = (index: number) => {
     if (!config) return;
     const blocks = config.blocks.map((block, i) =>
       i === index ? { ...block, enabled: !block.enabled } : block,
     );
-    commit({ ...config, blocks });
+    save.mutate({ blocks });
   };
 
   const moveBlock = (index: number, direction: -1 | 1) => {
@@ -161,12 +188,12 @@ function CitySpecialCourierPageSettings({ cityId }: { cityId: number }) {
     const blocks = [...config.blocks];
     const [moved] = blocks.splice(index, 1);
     blocks.splice(target, 0, moved);
-    commit({ ...config, blocks });
+    save.mutate({ blocks });
   };
 
   const toggleCard = (key: string) => {
     if (!config) return;
-    commit({ ...config, cards: { ...config.cards, [key]: !config.cards[key] } });
+    save.mutate({ cards: { ...config.cards, [key]: !config.cards[key] } });
   };
 
   const checkPickup = (draft: PageCircle) => {
@@ -179,15 +206,14 @@ function CitySpecialCourierPageSettings({ cityId }: { cityId: number }) {
 
   const toggleCircle = (enabled: boolean) => {
     if (!config || !circleDraft) return;
-    if (enabled && !checkPickup(circleDraft)) return;
-    const circle = { ...(enabled ? circleDraft : config.circle), enabled };
-    commit({ ...config, circle });
+    if (!enabled) return save.mutate({ circle: { enabled: false } });
+    if (checkPickup(circleDraft)) commitCircle({ ...circleDraft, enabled });
   };
 
   const saveCircleDetails = () => {
     if (!config || !circleDraft) return;
     if ((circleDraft.enabled || circleDraft.manualPickup != null) && !checkPickup(circleDraft)) return;
-    commit({ ...config, circle: circleDraft });
+    commitCircle(circleDraft);
   };
 
   const saving = save.isPending;
@@ -225,6 +251,14 @@ function CitySpecialCourierPageSettings({ cityId }: { cityId: number }) {
           </Button>
         ) : (
           <>
+            {config.cityId === cityId && config.deliveryEstimate !== undefined && (
+              <CourierEstimateEditor
+                key={JSON.stringify(config.deliveryEstimate)}
+                value={config.deliveryEstimate}
+                saving={saving}
+                onSave={(deliveryEstimate) => save.mutate({ deliveryEstimate })}
+              />
+            )}
             <div className="space-y-3">
               <h3 className="text-sm font-bold">
                 {isAr ? "ترتيب الأقسام" : "Block order"}
@@ -405,22 +439,16 @@ function CitySpecialCourierPageSettings({ cityId }: { cityId: number }) {
                     }
                   />
                 </div>
-                <div className="space-y-1 md:col-span-2">
-                  <Label htmlFor={`${fieldId}-image`}>
-                    {isAr ? "رابط صورة الدايرة (اختياري)" : "Circle image URL (optional)"}
-                  </Label>
-                  <Input
-                    id={`${fieldId}-image`}
-                    value={circleDraft?.image ?? ""}
-                    placeholder="https://..."
-                    disabled={saving || !circleDraft}
-                    onChange={(event) =>
-                      setCircleDraft((prev) =>
-                        prev ? { ...prev, image: event.target.value } : prev,
-                      )
-                    }
-                  />
-                </div>
+                <CourierCircleImageField
+                  isAr={isAr}
+                  image={circleDraft?.image ?? ""}
+                  file={imageFile}
+                  disabled={saving || !circleDraft}
+                  onChange={(file) => {
+                    setImageFile(file);
+                    if (!file) setCircleDraft((prev) => prev && { ...prev, image: "" });
+                  }}
+                />
               </div>
               <Button onClick={saveCircleDetails} disabled={saving || !circleDraft}>
                 {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -431,5 +459,62 @@ function CitySpecialCourierPageSettings({ cityId }: { cityId: number }) {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function CourierEstimateEditor({ value, saving, onSave }: {
+  value: DeliveryEstimate | null;
+  saving: boolean;
+  onSave: (next: DeliveryEstimate | null) => void;
+}) {
+  const isAr = useLocale() === "ar";
+  const id = useId();
+  const [from, setFrom] = useState(value ? String(value.minMinutes) : "");
+  const [to, setTo] = useState(value && value.maxMinutes !== value.minMinutes ? String(value.maxMinutes) : "");
+  const estimate = courierEstimate(from, to);
+  const invalid = !estimate && !!(from.trim() || to.trim());
+  const unchanged = estimate?.minMinutes === value?.minMinutes && estimate?.maxMinutes === value?.maxMinutes;
+  const single = estimate?.minMinutes === estimate?.maxMinutes;
+
+  return (
+    <section aria-labelledby={id} className="space-y-3 rounded-xl border p-4">
+      <h3 id={id} className="flex items-center gap-2 text-sm font-bold">
+        <Clock3 className="size-4 text-orange-500" aria-hidden />
+        {isAr ? "وقت التوصيل المتوقع" : "Estimated delivery time"}
+      </h3>
+      <p className="text-sm text-muted-foreground">
+        {isAr
+          ? "يظهر لعملاء المدينة في خدمات المندوب الخاص. لعرض مدة واحدة، اكتب عدد الدقائق في الخانة الأولى فقط."
+          : "Shown for private courier services in this city. For a single estimate, fill in only the first field."}
+      </p>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="space-y-2">
+          <Label htmlFor={id + "-from"}>{isAr ? "من (دقيقة)" : "From (minutes)"}</Label>
+          <Input id={id + "-from"} className="w-36" inputMode="numeric" placeholder="30"
+            value={from} disabled={saving} onChange={(e) => setFrom(e.target.value)} />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor={id + "-to"}>{isAr ? "إلى (اختياري)" : "To (optional)"}</Label>
+          <Input id={id + "-to"} className="w-36" inputMode="numeric" placeholder="45"
+            value={to} disabled={saving} onChange={(e) => setTo(e.target.value)} />
+        </div>
+        <Button type="button" disabled={saving || !estimate || unchanged} onClick={() => estimate && onSave(estimate)}>
+          {isAr ? "حفظ الوقت" : "Save time"}
+        </Button>
+        {value && (
+          <Button type="button" variant="outline" disabled={saving} onClick={() => onSave(null)}>
+            {isAr ? "إخفاء الوقت" : "Hide time"}
+          </Button>
+        )}
+      </div>
+      <p aria-live="polite" className={invalid ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>
+        {invalid ? (isAr ? "أدخل دقائق صحيحة من 1 إلى 1440، والنهاية لا تقل عن البداية." : "Use whole minutes from 1 to 1440, in ascending order.")
+          : estimate ? (isAr
+            ? (single ? `حوالي ${estimate.minMinutes} دقيقة` : `من ${estimate.minMinutes} إلى ${estimate.maxMinutes} دقيقة`)
+            : (single ? `About ${estimate.minMinutes} min` : `${estimate.minMinutes}–${estimate.maxMinutes} min`))
+          : value ? (isAr ? "اضغط إخفاء الوقت لإزالته." : "Choose Hide time to remove the estimate.")
+          : (isAr ? "الوقت غير ظاهر للعملاء حالياً." : "No estimate is shown.")}
+      </p>
+    </section>
   );
 }
