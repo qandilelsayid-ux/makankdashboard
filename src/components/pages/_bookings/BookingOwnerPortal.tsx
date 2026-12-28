@@ -143,7 +143,7 @@ function Workspace({grant:g,token}:{grant:Grant;token:string}){
         <span className="rounded-full bg-slate-100 px-3 py-1 text-sm">{r.status==="PENDING"&&r.ownerAcceptedAt?"تم قبول الموعد · مراجعة الإدارة":states[r.status]}</span>
         <button className="ms-auto underline" onClick={()=>setDetail(r.id===detail?0:r.id)}>التفاصيل</button></div>
         <p>{time(r.Slot.startAt)} – {time(r.endAt)} · {r.guestsCount??r.quantity} أفراد</p>
-        {g.payments&&<p>{r.totalAmount} جنيه · {r.awaitingReceipt?"انتظار الإيصال":states[r.paymentStatus]}</p>}
+        {g.payments&&<p>{r.totalAmount} جنيه · {r.bookingNumber?.startsWith("DEMO-")?"تجريبي · بدون تحصيل":r.awaitingReceipt?"انتظار الإيصال":states[r.paymentStatus]}</p>}
         {detail===r.id&&!selected.isError&&selected.data?.rows.map((d:any)=><div key={d.id} className="grid gap-2 border-t pt-3">
           <b>{d.customerName} · {d.quantity} وحدة</b><p>{d.notes}</p>
           {Object.entries(d.fieldValues??{}).map(([k,v])=><p key={k}>{k} · {String(v)}</p>)}

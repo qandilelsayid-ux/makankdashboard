@@ -28,6 +28,7 @@ const ACTION_KEY: Record<Action, string> = {
 };
 
 const fmt = (v?: string) => (v ? new Date(v).toLocaleString() : "-");
+const isDemo = (booking?: { bookingNumber?: string }) => booking?.bookingNumber?.startsWith("DEMO-");
 const awaitingReceipt = (booking: any) => Boolean(booking.paymentHoldExpiresAt && !booking.receiptImage);
 
 function StatusBadge({ value }: { value: string }) {
@@ -198,7 +199,9 @@ function BookingsQueue({ cityId, managed }: { cityId: number | null; managed: bo
                 <TableCell>{b.totalAmount}</TableCell>
                 <TableCell><StatusBadge value={b.status} /></TableCell>
                 <TableCell>
-                  {awaitingReceipt(b)
+                   {isDemo(b)
+                    ? <Badge variant="outline" className="border-amber-500 text-amber-600">{locale === "ar" ? "تجريبي · بدون تحصيل" : "Demo · No payment"}</Badge>
+                    : awaitingReceipt(b)
                     ? <Badge variant="outline">{locale === "ar" ? "الإيصال غير مرفق" : "Receipt not uploaded"}</Badge>
                     : <StatusBadge value={b.paymentStatus} />}
                 </TableCell>
@@ -233,7 +236,9 @@ function BookingsQueue({ cityId, managed }: { cityId: number | null; managed: bo
             <div className="space-y-4 text-sm">
               <div className="flex gap-2">
                 <StatusBadge value={detail.status} />
-                {awaitingReceipt(detail)
+                 {isDemo(detail)
+                    ? <Badge variant="outline" className="border-amber-500 text-amber-600">{locale === "ar" ? "تجريبي · بدون تحصيل" : "Demo · No payment"}</Badge>
+                    : awaitingReceipt(detail)
                   ? <Badge variant="outline">{locale === "ar" ? "الإيصال غير مرفق" : "Receipt not uploaded"}</Badge>
                   : <StatusBadge value={detail.paymentStatus} />}
                 {detail.paymentStatus === "REFUND_DUE" && <Badge variant="destructive">{t("Refund due: send the money back manually, then mark it refunded")}</Badge>}
@@ -271,7 +276,11 @@ function BookingsQueue({ cityId, managed }: { cityId: number | null; managed: bo
                   </ul>
                 </div>
               )}
-              <div>
+              {isDemo(detail) ? (
+                <p className="rounded-lg bg-muted p-3">
+                  {locale === "ar" ? "يمكنك تأكيد الحجز أو إلغاؤه للتجربة. لا يلزم إيصال أو دفع عند الوصول." : "Confirm or cancel this test booking. No receipt or payment is needed."}
+                </p>
+              ) : <div>
                 <b>{t("Payment receipt")}:</b>
                 {detail.reservationSnapshot?.offer && <div>{detail.reservationSnapshot.offer.name} · مكانك {detail.reservationSnapshot.offer.platformCents/100} ج.م · النشاط {detail.reservationSnapshot.offer.ownerCents/100} ج.م</div>}
                 {detail.paymentTerms && <div className="my-2 rounded-lg bg-muted p-3">
@@ -285,7 +294,7 @@ function BookingsQueue({ cityId, managed }: { cityId: number | null; managed: bo
                 ) : (
                   <span> -</span>
                 )}
-              </div>
+              </div>}
               {Array.isArray(detail.Logs) && detail.Logs.length > 0 && (
                 <div>
                   <b>{t("Status log")}:</b>

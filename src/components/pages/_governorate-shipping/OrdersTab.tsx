@@ -63,6 +63,8 @@ const defaultShippingSteps: Record<ShippingOrderStatus, ShippingOrderStatus[]> =
   CANCELLED: [],
 };
 
+const demoShipment = (order: { orderNumber: string }) => order.orderNumber.startsWith("DEMO-");
+
 const cashStatusLabels = {
   DUE: "بانتظار التحصيل",
   COLLECTED: "تم التحصيل • بانتظار التسوية",
@@ -424,7 +426,9 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                             </div>
                           )}
                           <span className="text-[11px] text-muted-foreground block">
-                            {order.paymentType === "CASH_ON_PICKUP"
+                            {demoShipment(order)
+                              ? <Badge variant="outline" className="border-amber-500 text-amber-600">تجريبي · بدون تحصيل</Badge>
+                              : order.paymentType === "CASH_ON_PICKUP"
                               ? "كاش عند الاستلام"
                               : "كاش عند التسليم"}
                           </span>
@@ -444,7 +448,7 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                                 </div>
                               </div>
                             </div>
-                          ) : <span className="text-xs text-muted-foreground">فريق الشحن</span>}
+                          ) : <span className="text-xs text-muted-foreground">{demoShipment(order) ? "بدون مندوب" : "فريق الشحن"}</span>}
                         </TableCell>
 
                         <TableCell>
@@ -688,7 +692,9 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                       )}
                     </dl>
                     <div className="text-xs text-gray-500 mt-0.5">
-                      {selectedOrder.paymentType === "CASH_ON_PICKUP"
+                      {demoShipment(selectedOrder)
+                        ? "شحنة تجريبية · غيّر حالتها من هنا بدون إرسال مندوب أو تحصيل"
+                        : selectedOrder.paymentType === "CASH_ON_PICKUP"
                         ? "كاش عند الاستلام (من الراسل)"
                         : "كاش عند التسليم (من المستلم)"}
                     </div>
