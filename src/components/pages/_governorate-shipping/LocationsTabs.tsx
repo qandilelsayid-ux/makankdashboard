@@ -565,7 +565,7 @@ export function VillagesTab({
           <div>
             <CardTitle className="text-base">القرى والمناطق التابعة للمدينة</CardTitle>
             <p className="text-xs text-muted-foreground mt-1">
-              تظهر هذه القرى والمناطق فقط لعملاء هذه المدينة عند اختيار «شحن قرى»
+              لإتاحة الطلب، أضف مسارًا من نقطة الاستلام للقرية وحدّد سعره وفعّله. تظهر القرية «غير متاح حاليًا» لو مفيش مسار متاح من النقطة المختارة.
             </p>
           </div>
           <Button onClick={openAdd} size="sm" className="gap-1.5 text-xs">

@@ -1,3 +1,4 @@
+import { resolveDashboardImageUrl } from "@/pages/dashboard/home-builder/homeBuilderUtils";
 import { fetchHelper } from "@/api/fetch";
 import CatalogImageField from "@/components/pages/CatalogImageField";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,24 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import type { ShippingType } from "./types";
+
+function BannerPreview({ banner }: { banner: Banner }) {
+  const image = resolveDashboardImageUrl(banner.image);
+  if (!image) return null;
+  const title = banner.title.trim();
+  const text = banner.description.trim();
+  return (
+    <figure className="max-w-sm overflow-hidden rounded-2xl border bg-white text-slate-900">
+      <img src={image} alt="معاينة بانر الشحن" className="aspect-[5/2] w-full bg-slate-900 object-contain" />
+      {(title || text) && (
+        <figcaption className="m-3 break-words border-s-[3px] border-orange-500 ps-3">
+          {title && <div className="text-[15px] font-extrabold leading-snug">{title}</div>}
+          {text && text !== title && <p className="whitespace-pre-line text-[13px] leading-relaxed text-slate-600">{text}</p>}
+        </figcaption>
+      )}
+    </figure>
+  );
+}
 
 const endpoint = ["governorateShipping", "govShippingAdmin", "govShippingForm"] as const;
 const fieldTypes = { TEXT: "نص قصير", PARAGRAPH: "نص طويل", NUMBER: "رقم", SELECT: "قائمة اختيارات", CHECKBOX: "مربع تأكيد" };
@@ -153,11 +172,13 @@ function ShippingFormEditor({ cityId, type }: { cityId: number; type: ShippingTy
             <EntryActions index={i} last={i === form.banners.length - 1} move={(delta) => edit({ banners: moveEntry(form.banners, i, delta) })}
               remove={() => edit({ banners: form.banners.filter((item) => item.id !== banner.id) })} />
           </div>
-          <CatalogImageField catalog="governorate-shipping" label="صورة البانر" value={banner.image}
+          <CatalogImageField showThumbnail={false} catalog="governorate-shipping" label="صورة البانر" value={banner.image}
             onUploadingChange={(active) => setUploading((count) => count + (active ? 1 : -1))}
             onChange={(image) => editBanner(banner.id, { image })} />
           <Input aria-label="عنوان البانر" maxLength={100} placeholder="العنوان (اختياري)" value={banner.title} onChange={(e) => editBanner(banner.id, { title: e.target.value })} />
           <Input aria-label="نص البانر" maxLength={180} placeholder="النص (اختياري)" value={banner.description} onChange={(e) => editBanner(banner.id, { description: e.target.value })} />
+          <p className="text-xs text-muted-foreground">العنوان والوصف بيظهروا تحت الصورة. لو التصميم فيه كتابة، ممكن تسيب الخانتين فاضيين.</p>
+          <BannerPreview banner={banner} />
         </div>)}
         <Button type="button" variant="outline" disabled={form.banners.length >= 10} onClick={() => edit({ banners: [...form.banners, {
           id: crypto.randomUUID(), image: "", title: "", description: "", enabled: true,

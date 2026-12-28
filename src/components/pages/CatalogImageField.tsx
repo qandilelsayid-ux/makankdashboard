@@ -10,12 +10,14 @@ export default function CatalogImageField({
   value,
   onChange,
   onUploadingChange,
+  showThumbnail = true,
 }: {
   catalog: "mart" | "kiosk" | "governorate-shipping";
   label: string;
   value: string;
   onChange: (path: string) => void;
   onUploadingChange?: (uploading: boolean) => void;
+  showThumbnail?: boolean;
 }) {
   const [uploading, setUploading] = useState(false);
   const preview = resolveDashboardImageUrl(value);
@@ -52,7 +54,7 @@ export default function CatalogImageField({
     <div className="space-y-2">
       <label className="text-xs font-bold">{label}</label>
       <div className="flex flex-wrap items-center gap-3">
-        {preview && <img src={preview} alt="" className="h-20 w-20 rounded-lg border object-cover" />}
+        {showThumbnail && preview && <img src={preview} alt="" className="h-20 w-20 rounded-lg border object-cover" />}
         <label className="inline-flex cursor-pointer rounded-md border px-3 py-2 text-xs font-semibold">
           {uploading ? "جاري الرفع…" : value ? "تغيير الصورة" : "رفع صورة"}
           <input type="file" accept="image/*" className="hidden" disabled={uploading} onChange={handleFile} />
