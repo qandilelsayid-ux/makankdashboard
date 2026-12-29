@@ -114,7 +114,7 @@ export default function GovernorateShippingClient(): JSX.Element {
     { id: "options", label: "الحمولة والأوزان", icon: Boxes },
     { id: "form", label: "بيلدر صفحة الشحن", icon: ClipboardList },
     { id: "villages", label: "قرى ومناطق المدينة", icon: MapPin },
-    { id: "governorates", label: "المحافظات ومراكزها", icon: Building2 },
+    { id: "governorates", label: "المدن ومراكزها", icon: Building2 },
   ];
 
   return (
@@ -133,7 +133,7 @@ export default function GovernorateShippingClient(): JSX.Element {
             </div>
             <p className="text-muted-foreground mt-0.5">
               {activeTab === "trips" ? "جدول الشحنات المنطلقة من المحلة إلى المدن والقرى." : isCityAdmin
-                ? "قرى مدينتك وأوبشنات الحمولة ومساراتك وطلباتك معزولة لمدينتك فقط، والمحافظات ومراكزها متاحة للتوصيل لأي مكان."
+                ? "قرى مدينتك وأوبشنات الحمولة ومساراتك وطلباتك معزولة لمدينتك فقط، والمدن ومراكزها متاحة للتوصيل لأي مكان."
                 : "اختر مدينة من القائمة لإدارة قراها وأوبشنات الحمولة والوزن ومساراتها، أو اعرض الكل."}
             </p>
           </div>

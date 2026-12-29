@@ -237,8 +237,8 @@ export function ShippingOptionsTab({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ALL">الكل (محافظات + قرى)</SelectItem>
-                <SelectItem value="GOVERNORATE">أوبشنات المحافظات</SelectItem>
+                <SelectItem value="ALL">الكل (مدن + قرى)</SelectItem>
+                <SelectItem value="GOVERNORATE">أوبشنات المدن</SelectItem>
                 <SelectItem value="VILLAGE">أوبشنات القرى</SelectItem>
               </SelectContent>
             </Select>
@@ -261,7 +261,7 @@ export function ShippingOptionsTab({
               <Boxes className="w-12 h-12 mx-auto mb-3 text-gray-300 dark:text-gray-700" />
               <p className="font-semibold">لم يتم إضافة أوبشنات حمولة ووزن لهذه المدينة بعد</p>
               <p className="text-xs mt-1">
-                اضغط «إضافة أوبشن حمولة ووزن» لتحديد الحمولات والأوزان المتاحة للعملاء في المحافظات والقرى
+                اضغط «إضافة أوبشن حمولة ووزن» لتحديد الحمولات والأوزان المتاحة للعملاء في المدن والقرى
               </p>
             </div>
           ) : (
@@ -383,7 +383,7 @@ export function ShippingOptionsTab({
                     : "border-gray-200 text-gray-600"
                 }`}
               >
-                لـ شحن المحافظات
+                لـ شحن المدن
               </button>
               <button
                 type="button"

@@ -68,7 +68,7 @@ type DriverPeriodAccount = {
   deliveryEarnings: number;
   dueFromPlatform: number;
   netSettlement?: number;
-  onlineOrdersTotal: number;
+  onlineProductsIncludingCommission?: number;
   platformCommission: number;
   payments: Array<{ method: string; orders: number; orderTotal: number; deliveryFees: number; tips: number; dueFromPlatform: number }>;
 };
@@ -189,8 +189,8 @@ function DriverPeriodFinance({ account, ar }: { account: DriverPeriodAccount; ar
       </dl>}
     </div>
     <dl className="grid gap-2 rounded-xl border p-3 sm:grid-cols-2">
-      <div className="flex justify-between gap-3 text-sm"><dt>{label("إجمالي الطلبات الأونلاين شامل التوصيل", "Online order total including delivery")}</dt>
-        <dd><PriceAmount value={account.onlineOrdersTotal} /></dd></div>
+      <div className="flex justify-between gap-3 text-sm"><dt>{label("منتجات الأونلاين بالعمولة دون التوصيل والإكرامية والرسوم", "Online products incl. commission, excluding delivery, tips and fees")}</dt>
+        <dd>{account.onlineProductsIncludingCommission == null ? "—" : <PriceAmount value={account.onlineProductsIncludingCommission} />}</dd></div>
       <div className="flex justify-between gap-3 text-sm"><dt>{label("عمولة المنصة للفترة", "Platform commission for this period")}</dt>
         <dd><PriceAmount value={account.platformCommission} /></dd></div>
     </dl>

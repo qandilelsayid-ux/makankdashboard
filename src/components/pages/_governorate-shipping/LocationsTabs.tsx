@@ -18,7 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { MapPin, Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -30,7 +30,7 @@ import {
 } from "./types";
 
 // =========================================================================
-// TAB A: Shared Governorates & Their Centers (لشحن المحافظات بمراكزها)
+// TAB A: Shared Governorates & Their Centers (لشحن المدن بمراكزها)
 // =========================================================================
 
 interface GovernoratesCentersTabProps {
@@ -48,7 +48,19 @@ export function GovernoratesCentersTab({
 }: GovernoratesCentersTabProps) {
   const [search, setSearch] = useState("");
 
-  // Add Gov (Super Admin)
+  const cache = useQueryClient();
+  const [editingGov, setEditingGov] = useState<ShippingGovernorate | null>(null);
+  const openCity = (city: ShippingGovernorate | null) => {
+    setEditingGov(city);
+    setGovNameAr(city?.nameAr ?? "");
+    setGovNameEn(city?.nameEn ?? "");
+    setIsAddGovOpen(true);
+  };
+  const refreshDirectory = () => {
+    refetchGovs();
+    void cache.invalidateQueries({ queryKey: ["governorateShippingRoutes"] });
+  };
+
   const [isAddGovOpen, setIsAddGovOpen] = useState(false);
   const [govNameAr, setGovNameAr] = useState("");
   const [govNameEn, setGovNameEn] = useState("");
@@ -76,23 +88,37 @@ export function GovernoratesCentersTab({
     });
   }, [govsList, search]);
 
+  const deleteGov = useMutation({
+    mutationFn: (id: number) => fetchHelper({
+      endPoint: ["governorateShipping", "govShippingAdmin", "govShippingGovs", id],
+      method: "DELETE",
+    }),
+    onSuccess: (res: any) => {
+      if (res?.success === false) return toast.error(res?.message || "تعذر حذف المدينة");
+      toast.success("تم حذف المدينة");
+      refreshDirectory();
+    },
+  });
+
   const addGovMutation = useMutation({
     mutationFn: async (body: { nameAr: string; nameEn: string }) =>
       fetchHelper({
-        endPoint: ["governorateShipping", "govShippingAdmin", "govShippingGovs"],
-        method: "POST",
+        endPoint: editingGov
+          ? ["governorateShipping", "govShippingAdmin", "govShippingGovs", editingGov.id]
+          : ["governorateShipping", "govShippingAdmin", "govShippingGovs"],
+        method: editingGov ? "PATCH" : "POST",
         body,
       }),
     onSuccess: (res: any) => {
       if (res?.success === false) {
-        toast.error(res?.message || "فشل إضافة المحافظة");
+        toast.error(res?.message || "فشل حفظ المدينة");
         return;
       }
-      toast.success("تمت إضافة المحافظة بنجاح");
+      toast.success("تم حفظ المدينة بنجاح");
       setIsAddGovOpen(false);
       setGovNameAr("");
       setGovNameEn("");
-      refetchGovs();
+      refreshDirectory();
     },
   });
 
@@ -130,7 +156,7 @@ export function GovernoratesCentersTab({
       }
       toast.success(editingCenter ? "تم تعديل المركز بنجاح" : "تمت إضافة المركز بنجاح");
       setIsCenterOpen(false);
-      refetchGovs();
+      refreshDirectory();
     },
   });
 
@@ -142,7 +168,7 @@ export function GovernoratesCentersTab({
     }),
     onSuccess: res => {
       if (!res.success) return toast.error(res.message || "تعذر تغيير الإتاحة");
-      refetchGovs();
+      refreshDirectory();
     },
   });
 
@@ -158,7 +184,7 @@ export function GovernoratesCentersTab({
         toast.error(res?.message || "فشل التعديل");
         return;
       }
-      refetchGovs();
+      refreshDirectory();
     },
   });
 
@@ -174,7 +200,7 @@ export function GovernoratesCentersTab({
         return;
       }
       toast.success("تم حذف المركز");
-      refetchGovs();
+      refreshDirectory();
     },
   });
 
@@ -183,9 +209,9 @@ export function GovernoratesCentersTab({
       <Card>
         <CardHeader className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <CardTitle className="text-base">المحافظات ومراكزها (مشتركة لكل المدن)</CardTitle>
+            <CardTitle className="text-base">المدن ومراكزها (مشتركة لكل المدن)</CardTitle>
             <p className="text-xs text-muted-foreground mt-1">
-              تعديل دليل المحافظات والمراكز متاح للإدارة الرئيسية ويسري على كل المدن. حدّد الاستلام والتسليم لكل مدينة من المسارات.
+              تعديل دليل المدن والمراكز متاح للإدارة الرئيسية ويسري على كل المدن. حدّد الاستلام والتسليم لكل مدينة من المسارات.
             </p>
           </div>
 
@@ -193,7 +219,7 @@ export function GovernoratesCentersTab({
             <div className="relative w-[220px]">
               <Search className="w-4 h-4 absolute right-3 top-2.5 text-gray-400" />
               <Input
-                placeholder="ابحث عن محافظة أو مركز..."
+                placeholder="ابحث عن مدينة أو مركز..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="pr-9 h-9 text-xs"
@@ -201,9 +227,9 @@ export function GovernoratesCentersTab({
             </div>
 
             {!isCityAdmin && (
-              <Button onClick={() => setIsAddGovOpen(true)} size="sm" className="gap-1.5 text-xs">
+              <Button onClick={() => openCity(null)} size="sm" className="gap-1.5 text-xs">
                 <Plus className="w-4 h-4" />
-                <span>إضافة محافظة</span>
+                <span>إضافة مدينة</span>
               </Button>
             )}
           </div>
@@ -213,7 +239,7 @@ export function GovernoratesCentersTab({
           {isLoading ? (
             <div className="py-12 text-center text-gray-500">
               <RefreshCw className="w-8 h-8 animate-spin mx-auto mb-2 text-primary" />
-              جاري تحميل المحافظات ومراكزها...
+              جاري تحميل المدن ومراكزها...
             </div>
           ) : (
             <>
@@ -236,6 +262,16 @@ export function GovernoratesCentersTab({
                         {isCityAdmin ? (
                           <Badge variant="outline">{gov.isActive ? "مفعّلة" : "متوقفة"}</Badge>
                         ) : (
+                          <div className="flex items-center gap-2">
+                            <Button variant="outline" size="icon" title="تعديل المدينة" aria-label={`تعديل ${gov.nameAr}`} onClick={() => openCity(gov)}>
+                              <Pencil className="size-4" />
+                            </Button>
+                            <Button variant="outline" size="icon" title="حذف المدينة" aria-label={`حذف ${gov.nameAr}`} disabled={deleteGov.isPending}
+                              onClick={() => {
+                                if (window.confirm(`حذف ${gov.nameAr} من دليل الشحن المشترك لكل المدن؟`)) deleteGov.mutate(gov.id);
+                              }}>
+                              <Trash2 className="size-4 text-destructive" />
+                            </Button>
                           <Switch
                             aria-label={`تفعيل ${gov.nameAr} لكل المدن`}
                             checked={gov.isActive}
@@ -246,6 +282,7 @@ export function GovernoratesCentersTab({
                               }
                             }}
                           />
+                          </div>
                         )}
 
                       </div>
@@ -275,7 +312,7 @@ export function GovernoratesCentersTab({
 
                         {centers.length === 0 ? (
                           <div className="text-[11px] text-muted-foreground">
-                            لا توجد مراكز مضافة بعد (الشحن متاح للمحافظة ككل)
+                            لا توجد مراكز مضافة بعد (الشحن متاح للمدينة ككل)
                           </div>
                         ) : (
                           <div className="flex flex-wrap gap-1.5">
@@ -349,11 +386,12 @@ export function GovernoratesCentersTab({
       <Dialog open={isAddGovOpen} onOpenChange={setIsAddGovOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>إضافة محافظة جديدة</DialogTitle>
+            <DialogTitle>{editingGov ? "تعديل مدينة الشحن" : "إضافة مدينة جديدة"}</DialogTitle>
+            <p className="text-sm text-muted-foreground">دليل مشترك لكل المدن. تحديث الاسم يشمل مسارات التسعير ويحتفظ ببيانات الطلبات السابقة.</p>
           </DialogHeader>
           <div className="space-y-3 py-2">
             <div className="space-y-1">
-              <label className="text-xs font-bold">اسم المحافظة بالعربية:</label>
+              <label className="text-xs font-bold">اسم المدينة بالعربية:</label>
               <Input
                 value={govNameAr}
                 onChange={(e) => setGovNameAr(e.target.value)}
@@ -361,7 +399,7 @@ export function GovernoratesCentersTab({
               />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-bold">اسم المحافظة بالإنجليزية:</label>
+              <label className="text-xs font-bold">اسم المدينة بالإنجليزية:</label>
               <Input
                 value={govNameEn}
                 onChange={(e) => setGovNameEn(e.target.value)}
@@ -377,7 +415,7 @@ export function GovernoratesCentersTab({
                 addGovMutation.mutate({ nameAr: govNameAr.trim(), nameEn: govNameEn.trim() })
               }
             >
-              إضافة
+              {editingGov ? "حفظ التعديل" : "إضافة"}
             </Button>
           </DialogFooter>
         </DialogContent>

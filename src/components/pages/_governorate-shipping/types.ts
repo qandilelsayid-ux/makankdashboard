@@ -132,6 +132,8 @@ export interface ShippingRoute {
 export interface ShippingOrder {
   id: number;
   tripId?: number | null;
+  Trip?: { id: number; status: string; departureAt: string; driverAcceptedAt?: string | null;
+    Driver: { id: number; name: string } } | null;
   orderNumber: string;
   customerId: number;
   cityId?: number | null;
@@ -237,7 +239,7 @@ export function formatCityLabel(city?: CityRef | null): string {
 }
 
 export function shippingTypeLabel(type?: ShippingType): string {
-  return type === "VILLAGE" ? "شحن قرى" : "شحن محافظات";
+  return type === "VILLAGE" ? "شحن قرى" : "شحن مدن";
 }
 
 export function deliveryModeLabel(mode?: DeliveryMode | string | null): string {

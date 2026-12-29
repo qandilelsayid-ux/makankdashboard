@@ -71,30 +71,59 @@ const acceptance = (trip: Trip) => trip.status !== "PLANNED" ? null : trip.drive
 const shipmentStop = (shipment: Shipment): Destination => ({ shippingType: shipment.shippingType,
   governorate: shipment.deliveryGovernorate, center: shipment.deliveryCenter });
 
-function TripEditor({ trip, day, onClose }: { trip?: TripDetail; day: string; onClose: () => void }) {
+export function AssignShipment({ orderNumber, id, onSaved }: { orderNumber: string; id: number; onSaved: () => void }) {
+  const options = useQuery({
+    queryKey: ["shipping-trip-options", "assign", id, orderNumber],
+    queryFn: async () => (await apiClient.get<{ data: { drivers: Driver[]; shipments: Shipment[] } }>(
+      `${tripsPath}/options`, { params: { search: orderNumber } },
+    )).data.data,
+    gcTime: 0,
+  });
+  if (options.isPending) return <p>جاري تحميل مناديب الشحن…</p>;
+  if (options.isError) return <p role="alert">{errorText(options.error)}</p>;
+  const shipment = options.data.shipments.find((item) => item.id === id);
+  if (!shipment) return <p role="alert">الشحنة غير متاحة للإسناد. تأكد من نقطة الاستلام في المحلة ومن عدم إسنادها بالفعل.</p>;
+  if (!options.data.drivers.length) return <p role="alert">لا يوجد مناديب نشطون في مدينة الانطلاق.</p>;
+  const today = cairoInput().slice(0, 10);
+  return <TripEditor day={shipment.dispatchDay && shipment.dispatchDay > today ? shipment.dispatchDay : today}
+    quick={shipment} drivers={options.data.drivers} onClose={onSaved} />;
+}
+
+function TripEditor({ trip, day, onClose, quick, drivers }: {
+  trip?: TripDetail; day: string; onClose: () => void; quick?: Shipment; drivers?: Driver[];
+}) {
+  const [start] = useState(() => quick && day === cairoInput().slice(0, 10)
+    ? cairoInput(new Date(Date.now() + 5 * 60_000)) : `${day}T10:00`);
   const [driverId, setDriverId] = useState(String(trip?.Driver.id ?? ""));
-  const [departure, setDeparture] = useState(trip ? cairoInput(new Date(trip.departureAt)) : `${day}T10:00`);
-  const [returnTime, setReturnTime] = useState(trip ? cairoInput(new Date(trip.expectedReturnAt)) : `${day}T13:00`);
-  const [capacity, setCapacity] = useState(String(trip?.plannedShipmentCount ?? ""));
-  const [commission, setCommission] = useState(String((trip?.commissionPiastres ?? 0) / 100));
+  const [departure, setDeparture] = useState(trip ? cairoInput(new Date(trip.departureAt)) : start);
+  const [returnTime, setReturnTime] = useState(trip ? cairoInput(new Date(trip.expectedReturnAt)) : quick ? "" : `${day}T13:00`);
+  const [capacity, setCapacity] = useState(String(trip?.plannedShipmentCount ?? (quick ? 1 : "")));
+  const [commission, setCommission] = useState(quick ? "" : String((trip?.commissionPiastres ?? 0) / 100));
   const [notes, setNotes] = useState(trip?.notes ?? "");
   const [exceptionReason, setExceptionReason] = useState(trip?.exceptionReason ?? "");
-  const [stops, setStops] = useState<Destination[]>(trip?.destinations ?? []);
-  const [selected, setSelected] = useState((trip?.shipments ?? []).filter((shipment) => shipment.status !== "CANCELLED"));
+  const [stops, setStops] = useState<Destination[]>(trip?.destinations ?? (quick ? [shipmentStop(quick)] : []));
+  const [selected, setSelected] = useState((trip?.shipments ?? (quick ? [quick] : [])).filter((shipment) => shipment.status !== "CANCELLED"));
   const [search, setSearch] = useState("");
   const [stopFilter, setStopFilter] = useState("");
   const cache = useQueryClient();
-  const options = useQuery({ queryKey: ["shipping-trip-options", search], queryFn: async () =>
+  const options = useQuery({ enabled: !quick, queryKey: ["shipping-trip-options", search], queryFn: async () =>
     (await apiClient.get<{ data: { drivers: Driver[]; shipments: Shipment[]; destinations: Destination[] } }>(`${tripsPath}/options`, { params: { search } })).data.data });
   const save = useMutation({ mutationFn: async () => {
     const departureAt = toInstant(departure);
     const expectedReturnAt = toInstant(returnTime);
+    if (quick && Date.parse(departureAt) < Date.now() - 60_000) {
+      throw new Error("موعد الانطلاق فات. اختار موعد جديد عشان الرحلة تظهر للمندوب في يومها.");
+    }
+    if (Date.parse(expectedReturnAt) <= Date.parse(departureAt)) {
+      throw new Error("موعد العودة لازم يكون بعد الانطلاق");
+    }
     const body = { driverId: Number(driverId), departureAt, expectedReturnAt, plannedShipmentCount: Number(capacity),
       commissionPiastres: Math.round(Number(commission) * 100), notes, exceptionReason,
       destinations: stops.map(({ shippingType, governorate, center }) => ({ shippingType, governorate, center })),
       shipmentIds: selected.map(({ id }) => id), expectedUpdatedAt: trip?.updatedAt };
     return trip ? apiClient.patch(`${tripsPath}/${trip.id}`, body) : apiClient.post(tripsPath, body);
   }, onSuccess: () => {
+    void cache.invalidateQueries({ queryKey: ["governorateShippingOrders"] });
     void cache.invalidateQueries({ queryKey: ["shipping-trips"] });
     void cache.invalidateQueries({ queryKey: ["shipping-trip-options"] });
     onClose();
@@ -122,14 +151,16 @@ function TripEditor({ trip, day, onClose }: { trip?: TripDetail; day: string; on
     <div className="grid gap-3 sm:grid-cols-2">
       <label className="space-y-1 text-sm">المندوب<select className={inputClass} value={driverId} onChange={(e) => setDriverId(e.target.value)} required>
         <option value="">اختار مندوب من المحلة</option>
-        {(options.data?.drivers ?? []).map((driver) => <option key={driver.id} value={driver.id}>{driver.name}</option>)}
+        {(drivers ?? options.data?.drivers ?? []).map((driver) => <option key={driver.id} value={driver.id}>{driver.name}</option>)}
       </select></label>
-      <label className="space-y-1 text-sm">عدد الشحنات المخطط<Input type="number" min="1" value={capacity} onChange={(e) => setCapacity(e.target.value)} required /></label>
+      {quick ? <div className="rounded-lg bg-muted p-2 text-sm">شحنة واحدة إلى {place(shipmentStop(quick))}</div> :
+      <label className="space-y-1 text-sm">عدد الشحنات المخطط<Input type="number" min="1" value={capacity} onChange={(e) => setCapacity(e.target.value)} required /></label>}
       <label className="space-y-1 text-sm">الانطلاق بتوقيت القاهرة<Input type="datetime-local" value={departure} onChange={(e) => setDeparture(e.target.value)} required /></label>
       <label className="space-y-1 text-sm">العودة المتوقعة بتوقيت القاهرة<Input type="datetime-local" value={returnTime} onChange={(e) => setReturnTime(e.target.value)} required /></label>
       <label className="space-y-1 text-sm">عمولة المندوب لكل شحنة مُسلّمة (ج.م)<Input type="number" min="0" max="1000000" step="0.01" value={commission} onChange={(e) => setCommission(e.target.value)} required /></label>
       <label className="space-y-1 text-sm">تعليمات للمندوب<Input value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} /></label>
     </div>
+    {!quick && <>
     <fieldset className="space-y-2 rounded-lg border p-3">
       <legend className="px-1 font-medium">خط السير من المحلة الكبرى</legend>
       <select aria-label="إضافة وجهة" className={inputClass} value="" onChange={(e) => {
@@ -170,12 +201,13 @@ function TripEditor({ trip, day, onClose }: { trip?: TripDetail; day: string; on
           </label>)}
       </div>
     </fieldset>
+    </>}
     <details open={exceptionReason ? true : undefined} className="rounded-lg border p-3">
       <summary className="cursor-pointer text-sm font-medium">استثناء تشغيلي معتمد</summary>
       <label className="mt-2 block space-y-1 text-sm">سبب الإسناد قبل إنهاء الرحلة السابقة<Input maxLength={500} value={exceptionReason} onChange={(e) => setExceptionReason(e.target.value)} /></label>
     </details>
     {save.isError && <p role="alert" className="text-sm text-destructive">{errorText(save.error)}</p>}
-    <Button type="submit" disabled={save.isPending || options.isError || !stops.length || selected.length > Number(capacity)}>{save.isPending ? "جاري الحفظ…" : "حفظ الجدول"}</Button>
+    <Button type="submit" disabled={save.isPending || (!quick && options.isError) || !stops.length || selected.length > Number(capacity)}>{save.isPending ? "جاري الحفظ…" : quick ? "إرسال الرحلة للمندوب" : "حفظ الجدول"}</Button>
   </form>;
 }
 

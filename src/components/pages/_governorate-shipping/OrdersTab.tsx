@@ -1,3 +1,4 @@
+import { AssignShipment } from "./TripsTab";
 import { fetchHelper } from "@/api/fetch";
 import { getEnv } from "@/lib/env";
 import { Badge } from "@/components/ui/badge";
@@ -83,14 +84,15 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
   const page = pageSelection.cityId === effectiveCityId ? pageSelection.page : 1;
   const setPage = (next: number) => setPageSelection({ cityId: effectiveCityId, page: next });
 
-  const [selectedOrder, setSelectedOrder] = useState<ShippingOrder | null>(null);
+  const [assignment, setAssignment] = useState<ShippingOrder | null>(null);
+  const [openedOrder, setSelectedOrder] = useState<ShippingOrder | null>(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const {
     data: ordersResponse,
     isLoading: isOrdersLoading,
     refetch: refetchOrders,
   } = useQuery({
-    refetchInterval: 30_000,
+    refetchInterval: 15_000,
     queryKey: [
       "governorateShippingOrders",
       page,
@@ -127,6 +129,20 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
     () => (Array.isArray(ordersResponse?.data) ? ordersResponse.data : []),
     [ordersResponse],
   );
+
+  const selectedOrder = ordersList.find((order) => order.id === openedOrder?.id) ?? openedOrder;
+  const counts = (ordersResponse as { statusCounts?: Record<string, number> } | undefined)?.statusCounts;
+  const summary = [
+    ["ALL", "كل الشحنات"], ["PENDING", "بانتظار الانطلاق"], ["ASSIGNED", "تم الإسناد"],
+    ["PICKED_UP", "تم الاستلام"], ["IN_TRANSIT", "في الطريق"], ["DELIVERED", "تم التسليم"], ["CANCELLED", "ملغاة"],
+  ];
+  const assignButton = (order: ShippingOrder) =>
+    order.status === "PENDING" && !order.tripId && !order.deliveryBoyId && !order.DeliveryBoy && !demoShipment(order)
+      ? <Button size="sm" className="text-xs" onClick={() => {
+          setIsDetailsOpen(false);
+          setAssignment(order);
+        }}>إسناد لمندوب</Button>
+      : null;
 
   const allowedStatuses = selectedOrder
     ? selectedOrder.allowedStatuses ?? defaultShippingSteps[selectedOrder.status]
@@ -205,6 +221,23 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-bold">طلبات الشحن الواردة</h2>
+        <span className="text-xs text-muted-foreground">تحديث تلقائي كل ١٥ ثانية</span>
+      </div>
+      {counts && <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
+        {summary.map(([key, label]) => (
+          <button type="button" key={key} aria-pressed={statusFilter === key}
+            onClick={() => { setStatusFilter(key); setPage(1); }}
+            className={`rounded-xl border p-3 text-start transition-colors hover:border-primary ${statusFilter === key ? "border-primary bg-primary/10" : "bg-card"}`}>
+            <span className="text-xs text-muted-foreground">{label}</span>
+            <strong className="mt-1 block text-xl tabular-nums">
+              {key === "ALL" ? Object.values(counts).reduce((sum, n) => sum + n, 0) : counts[key] ?? 0}
+            </strong>
+          </button>
+        ))}
+      </div>}
+      {ordersResponse?.success === false && <p role="alert" className="text-destructive">{ordersResponse.message || "تعذر تحميل الشحنات"}</p>}
       {/* Filters Bar */}
       <Card>
         <CardContent className="p-4 flex flex-col md:flex-row gap-3 items-center justify-between">
@@ -224,8 +257,8 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                 <SelectValue placeholder="نوع الشحن" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ALL">الكل (محافظات + قرى)</SelectItem>
-                <SelectItem value="GOVERNORATE">شحن محافظات</SelectItem>
+                <SelectItem value="ALL">الكل (مدن + قرى)</SelectItem>
+                <SelectItem value="GOVERNORATE">شحن مدن</SelectItem>
                 <SelectItem value="VILLAGE">شحن قرى</SelectItem>
               </SelectContent>
             </Select>
@@ -283,7 +316,7 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-base flex items-center justify-between">
-            <span>قائمة طلبات الشحن (محافظات وقرى)</span>
+            <span>قائمة طلبات الشحن (مدن وقرى)</span>
             <span className="text-xs text-muted-foreground font-normal">
               إجمالي: {totalOrders ?? ordersList.length} شحنة
             </span>
@@ -328,7 +361,8 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                     return (
                       <TableRow key={order.id}>
                         <TableCell>
-                          <div className="font-mono font-bold text-xs">{order.orderNumber}</div>
+                          <button type="button" className="font-mono font-bold text-xs text-primary hover:underline"
+                            onClick={() => { setSelectedOrder(order); setIsDetailsOpen(true); }}>{order.orderNumber}</button>
                           <div className="flex flex-wrap gap-1 mt-1">
                             <Badge
                               variant="outline"
@@ -448,7 +482,12 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                                 </div>
                               </div>
                             </div>
-                          ) : <span className="text-xs text-muted-foreground">{demoShipment(order) ? "بدون مندوب" : "فريق الشحن"}</span>}
+                          ) : order.Trip ? (
+                            <div className="text-xs">
+                              <strong>{order.Trip.Driver.name}</strong>
+                              <div>{order.Trip.driverAcceptedAt ? "قبل الرحلة" : "بانتظار قبول المندوب"}</div>
+                            </div>
+                          ) : assignButton(order) ?? <span className="text-xs text-muted-foreground">{demoShipment(order) ? "تجريبية بدون مندوب" : "فريق الشحن"}</span>}
                         </TableCell>
 
                         <TableCell>
@@ -490,6 +529,17 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
           )}
         </CardContent>
       </Card>
+
+      <Dialog open={!!assignment} onOpenChange={(open) => { if (!open) setAssignment(null); }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>إسناد الشحنة {assignment?.orderNumber}</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">هتظهر رحلة جديدة للمندوب في رحلات الشحن عشان يقبلها. لتجميع عدة شحنات استخدم جدولة الرحلات.</p>
+          {assignment && <AssignShipment key={assignment.id} id={assignment.id} orderNumber={assignment.orderNumber} onSaved={() => {
+            setAssignment(null);
+            toast.success("تم إسناد الرحلة وبانتظار قبول المندوب");
+          }} />}
+        </DialogContent>
+      </Dialog>
 
       {/* ORDER DETAILS MODAL */}
       <Dialog open={isDetailsOpen} onOpenChange={setIsDetailsOpen}>
@@ -546,7 +596,7 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                     <div className="text-sm font-semibold">{selectedOrder.senderName}</div>
                     <div className="text-xs text-muted-foreground">{selectedOrder.senderPhone}</div>
                     <div className="text-xs font-medium">
-                      {selectedOrder.shippingType === "VILLAGE" ? "القرية:" : "المحافظة:"}{" "}
+                      {selectedOrder.shippingType === "VILLAGE" ? "القرية:" : "المدينة:"}{" "}
                       {selectedOrder.pickupGovernorate}
                       {selectedOrder.pickupCenter ? ` — مركز: ${selectedOrder.pickupCenter}` : ""}
                     </div>
@@ -580,7 +630,7 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                       {selectedOrder.receiverPhone}
                     </div>
                     <div className="text-xs font-medium">
-                      {selectedOrder.shippingType === "VILLAGE" ? "القرية:" : "المحافظة:"}{" "}
+                      {selectedOrder.shippingType === "VILLAGE" ? "القرية:" : "المدينة:"}{" "}
                       {selectedOrder.deliveryGovernorate}
                       {selectedOrder.deliveryCenter
                         ? ` — مركز: ${selectedOrder.deliveryCenter}`
@@ -734,7 +784,11 @@ export function OrdersTab({ effectiveCityId }: OrdersTabProps) {
                       <div className="font-bold text-sm mt-1">
                         {selectedOrder.DeliveryBoy
                           ? selectedOrder.DeliveryBoy.name
-                          : "فريق الشحن"}
+                          : selectedOrder.Trip?.Driver.name ?? (demoShipment(selectedOrder) ? "تجريبية بدون مندوب" : "فريق الشحن")}
+                        {selectedOrder.Trip?.status === "PLANNED" && (
+                          <p className="my-1 text-xs">{selectedOrder.Trip.driverAcceptedAt ? "قبل الرحلة" : "بانتظار قبول المندوب"}</p>
+                        )}
+                        {assignButton(selectedOrder)}
                       </div>
                       {selectedOrder.DeliveryBoy && (
                         <div className="text-xs text-muted-foreground">

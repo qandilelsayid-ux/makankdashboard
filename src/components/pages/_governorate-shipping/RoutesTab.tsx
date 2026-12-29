@@ -438,7 +438,7 @@ export function RoutesTab({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="GOVERNORATE">شحن محافظات</SelectItem>
+                <SelectItem value="GOVERNORATE">شحن مدن</SelectItem>
                 <SelectItem value="VILLAGE">شحن قرى</SelectItem>
               </SelectContent>
             </Select>
@@ -565,7 +565,7 @@ export function RoutesTab({
       <Card>
         <CardHeader className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <CardTitle className="text-base">مصفوفة الأسعار والمسارات (محافظات وقرى)</CardTitle>
+            <CardTitle className="text-base">مصفوفة الأسعار والمسارات (مدن وقرى)</CardTitle>
             <p className="text-xs text-muted-foreground mt-1">
               حدّد أسعار المسارات لكل من الشحن الفوري والشحن بالحجز، مع أقصى وزن ونوع الحمولة لكل مسار
             </p>
@@ -584,14 +584,14 @@ export function RoutesTab({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">جميع المسارات</SelectItem>
-                <SelectItem value="GOVERNORATE">مسارات المحافظات</SelectItem>
+                <SelectItem value="GOVERNORATE">مسارات المدن</SelectItem>
                 <SelectItem value="VILLAGE">مسارات القرى</SelectItem>
               </SelectContent>
             </Select>
 
             <Button onClick={() => openCreateModal("GOVERNORATE")} size="sm" className="gap-1.5 text-xs">
               <Plus className="w-4 h-4" />
-              <span>مسار محافظات</span>
+              <span>مسار مدن</span>
             </Button>
 
             <Button
@@ -779,7 +779,7 @@ export function RoutesTab({
               <span>{editingRoute ? "تعديل مسار الشحن" : "إضافة مسار شحن جديد"}</span>
             </DialogTitle>
             <DialogDescription>
-              تحكم كامل في نوع الشحن (محافظات بمراكزها أو قرى المدينة) والأسعار والحمولة والوزن
+              تحكم كامل في نوع الشحن (مدن بمراكزها أو قرى المدينة) والأسعار والحمولة والوزن
             </DialogDescription>
           </DialogHeader>
 
@@ -801,7 +801,7 @@ export function RoutesTab({
                     : "border-gray-200 text-gray-600"
                 }`}
               >
-                شحن محافظات (مدن ومراكز)
+                شحن مدن (مدن ومراكز)
               </button>
               <button
                 type="button"
@@ -852,13 +852,13 @@ export function RoutesTab({
 
             <p className="text-xs text-muted-foreground">كل اتجاه له سعر مستقل. للعودة أضف مسارًا آخر بنقطتي استلام وتسليم معكوستين.</p>
             {sameGovernorate && invalidPair && (
-              <p role="alert" className="text-sm text-amber-600">للشحن داخل نفس المحافظة اختر مركزين أو منطقتين مختلفتين.</p>
+              <p role="alert" className="text-sm text-amber-600">للشحن داخل نفس المدينة اختر مركزين أو منطقتين مختلفتين.</p>
             )}
             {formType === "GOVERNORATE" ? (
               <>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-xs font-bold">من محافظة (الانطلاق):</label>
+                    <label className="text-xs font-bold">من مدينة (الانطلاق):</label>
                     <Select
                       value={fromLoc}
                       onValueChange={(val) => {
@@ -867,7 +867,7 @@ export function RoutesTab({
                       }}
                     >
                       <SelectTrigger>
-                        <SelectValue placeholder="اختر محافظة الانطلاق" />
+                        <SelectValue placeholder="اختر مدينة الانطلاق" />
                       </SelectTrigger>
                       <SelectContent>
                         {govsList.filter(g => g.isActive).map((g) => (
@@ -886,10 +886,10 @@ export function RoutesTab({
                       onValueChange={(v) => setFromCenter(v === "__all__" ? "" : v)}
                     >
                       <SelectTrigger>
-                        <SelectValue placeholder="المحافظة كلها" />
+                        <SelectValue placeholder="المدينة كلها" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__all__">كل المحافظة</SelectItem>
+                        <SelectItem value="__all__">كل المدينة</SelectItem>
                         {fromCenters.map((c) => (
                           <SelectItem key={c.id} value={c.nameAr}>
                             {c.nameAr}
@@ -902,7 +902,7 @@ export function RoutesTab({
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-xs font-bold">إلى محافظة (الوجهة):</label>
+                    <label className="text-xs font-bold">إلى مدينة (الوجهة):</label>
                     <Select
                       value={toLoc}
                       onValueChange={(val) => {
@@ -911,7 +911,7 @@ export function RoutesTab({
                       }}
                     >
                       <SelectTrigger>
-                        <SelectValue placeholder="اختر محافظة الوجهة" />
+                        <SelectValue placeholder="اختر مدينة الوجهة" />
                       </SelectTrigger>
                       <SelectContent>
                         {govsList.filter(g => g.isActive).map((g) => (
@@ -930,10 +930,10 @@ export function RoutesTab({
                       onValueChange={(v) => setToCenter(v === "__all__" ? "" : v)}
                     >
                       <SelectTrigger>
-                        <SelectValue placeholder="كل المحافظة (أو مركز محدد)" />
+                        <SelectValue placeholder="كل المدينة (أو مركز محدد)" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__all__">كل المحافظة (عام)</SelectItem>
+                        <SelectItem value="__all__">كل المدينة (عام)</SelectItem>
                         {toCenters.map((c) => (
                           <SelectItem key={c.id} value={c.nameAr}>
                             {c.nameAr}

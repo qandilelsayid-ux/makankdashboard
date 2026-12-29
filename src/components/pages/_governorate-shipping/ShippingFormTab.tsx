@@ -94,7 +94,7 @@ export function ShippingFormTab({ cityId }: { cityId: number | null }) {
       <CardTitle>بيلدر صفحة الشحن</CardTitle>
       <label className="flex items-center gap-2 text-sm">نوع الشحن
         <select className={selectClass} value={type} onChange={(e) => setType(e.target.value as ShippingType)}>
-          <option value="GOVERNORATE">المحافظات</option><option value="VILLAGE">القرى</option>
+          <option value="GOVERNORATE">المدن</option><option value="VILLAGE">القرى</option>
         </select>
       </label>
     </CardHeader>

@@ -1,3 +1,4 @@
+import { cupRequest } from "./cupForm";
 import { ImageCell } from "@/components/common/table/columns/img-cell";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -196,6 +197,7 @@ function Sports({ base }: { base: string }) {
   return (
     <div className={box}>
       <select
+        aria-label="الملعب المتعاقد معه"
         className={field}
         value={id}
         onChange={(e) => set(e.target.value)}
@@ -334,47 +336,45 @@ function EntryReview({
   );
 }
 function Cups({ path }: { path: string }) {
+  const [problem, setProblem] = useState("");
+  const [created, setCreated] = useState("");
   const [format, setFormat] = useState("MANUAL");
   const { data, run, busy, error } = useBoard(path);
   if (!data) return <p>{error ? "تعذر تحميل البطولات" : "جار التحميل"}</p>;
   return (
     <fieldset className="space-y-3" disabled={busy}>
       <form
-        className={row}
-        onSubmit={(e) => {
-          e.preventDefault();
-          const f = e.currentTarget;
-          const d = new FormData(f);
-          const teams = Number(d.get("limit"));
-          const groups = Number(d.get("groups"));
-          if (
-            format === "GROUPS" &&
-            (teams % groups || teams / groups < 3 || teams / groups > 8)
-          ) {
-            toast.error("وزّع الفرق بالتساوي، من ٣ إلى ٨ فرق في كل مجموعة");
-            return;
+        noValidate
+        className="grid gap-3 rounded-xl border bg-muted/20 p-4 sm:grid-cols-2 [&_label]:grid [&_label]:gap-1.5"
+        onChange={() => { setProblem(""); setCreated(""); }}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (busy) return;
+          const form = event.currentTarget;
+          setCreated("");
+          try {
+            const request = cupRequest(new FormData(form), format);
+            setProblem("");
+            run(request, {
+              onSuccess: () => {
+                form.reset();
+                setFormat("MANUAL");
+                setCreated(request.title);
+              },
+              onError: (e: any) => setProblem(String(e.response?.data?.message || "تعذّر إنشاء البطولة، راجع الاتصال وحاول مرة أخرى")),
+            });
+          } catch (e) {
+            setProblem(e instanceof Error ? e.message : "راجع بيانات البطولة");
           }
-          run(
-            {
-              op: "create",
-              format,
-              groupCount: Number(d.get("groups")),
-              title: d.get("title"),
-              prize: d.get("prize"),
-              teamLimit: Number(d.get("limit")),
-              feeCents: Math.round(Number(d.get("fee")) * 100),
-            },
-            { onSuccess: () => f.reset() },
-          );
         }}
       >
-        <input
-          className={field}
-          required
-          placeholder="اسم البطولة"
-          name="title"
-        />
-        <input required className={field} placeholder="الجوائز" name="prize" />
+        <label>اسم البطولة *
+          <input className={field} required maxLength={90} placeholder="مثال، دورة رمضان" name="title" />
+        </label>
+        <label>الجوائز (اختياري)
+          <input className={field} maxLength={90} placeholder="بدون جوائز" name="prize" />
+        </label>
+        <label>نظام البطولة
         <select
           aria-label="نظام البطولة"
           className={field}
@@ -385,6 +385,7 @@ function Cups({ path }: { path: string }) {
           <option value="GROUPS">مجموعات ثم خروج المغلوب</option>
           <option value="KNOCKOUT">خروج المغلوب مباشرة</option>
         </select>
+        </label>
         {format === "GROUPS" && (
           <label>
             عدد المجموعات{" "}
@@ -398,13 +399,11 @@ function Cups({ path }: { path: string }) {
           </label>
         )}
         <label>
-          الفرق{" "}
+          عدد الفرق *
           <input
-            type="number"
+            inputMode="numeric"
             name="limit"
             className={field}
-            min="2"
-            max="128"
             defaultValue="8"
             required
           />
@@ -412,19 +411,24 @@ function Cups({ path }: { path: string }) {
         <label>
           اشتراك الفريق بالجنيه{" "}
           <input
-            type="number"
+            inputMode="decimal"
             name="fee"
-            min="0"
             defaultValue="0"
-            step=".01"
             required
             className={field}
           />
         </label>
-        <label>
-          <input type="checkbox" required /> أؤكد التعاقد مع الملعب
+        <p className="self-center text-xs text-muted-foreground">
+          اترك الاشتراك صفرًا للبطولات المجانية. للبطولة المدفوعة فعّل إنستا باي في إعدادات حجز المدينة.
+        </p>
+        <label className="sm:col-span-2 grid-cols-[auto_1fr] items-center">
+          <input name="contract" type="checkbox" required /> أؤكد التعاقد مع الملعب *
         </label>
-        <button className={btn}>إنشاء بطولة</button>
+        {problem && <p role="alert" className="sm:col-span-2 text-sm font-semibold text-destructive">{problem}</p>}
+        {created && <p role="status" className="sm:col-span-2 text-sm font-semibold text-emerald-600">
+          تم إنشاء «{created}». هتلاقيها في التطبيق داخل الملعب في تبويب بطولات مكانك.
+        </p>}
+        <button type="submit" disabled={busy} className={btn + " sm:col-span-2"}>{busy ? "جاري الحفظ…" : "إنشاء بطولة وفتح التسجيل"}</button>
       </form>
       <p>طلبات المنافسة على الحجوزات المؤكدة ({data.challenges.length})</p>
       {data.challenges.map((c: any) => (
@@ -439,7 +443,7 @@ function Cups({ path }: { path: string }) {
         return (
           <section className={box} key={c.id}>
             <b>
-              {c.title} · {c.prize} · {cash(c.feeCents)} · {c.standings.length}{" "}
+              {c.title} · {c.closed ? "منتهية" : c.full ? "اكتمل العدد" : "تم الإنشاء"} · {c.prize} · {cash(c.feeCents)} · {c.standings.length}{" "}
               من {c.teamLimit} فرق
             </b>
             <p>

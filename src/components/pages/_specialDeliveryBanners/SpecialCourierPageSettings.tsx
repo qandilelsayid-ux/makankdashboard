@@ -36,6 +36,8 @@ type PageCircle = {
   text: string;
   image: string;
   expiresAt: string;
+  expired?: boolean;
+  effectiveEnabled?: boolean;
   pickup?: { branchId: number | null; name: unknown; branchName: unknown; address: string } | null;
 };
 type PageConfig = {
@@ -160,6 +162,18 @@ function CitySpecialCourierPageSettings({ cityId }: { cityId: number }) {
   });
 
   const config = load.data;
+  const cairoDay = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Africa/Cairo" });
+  const [today, setToday] = useState(cairoDay);
+  useEffect(() => {
+    const timer = window.setInterval(() => setToday(cairoDay()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const savedExpired = config?.circle.expired || (!!config?.circle.expiresAt && config.circle.expiresAt < today);
+  const draftExpired = !!circleDraft?.expiresAt && circleDraft.expiresAt < today;
+  const hiddenBlock = config?.blocks.some((block) => block.key === "circle" && !block.enabled);
+  const expiredMessage = isAr
+    ? "اختار تاريخ انتهاء جديد أو امسح التاريخ واحفظ بيانات الدايرة."
+    : "Choose a new last day or clear the date, then save the circle details.";
 
   useEffect(() => {
     if (config && !circleDraft) setCircleDraft(config.circle);
@@ -207,11 +221,13 @@ function CitySpecialCourierPageSettings({ cityId }: { cityId: number }) {
   const toggleCircle = (enabled: boolean) => {
     if (!config || !circleDraft) return;
     if (!enabled) return save.mutate({ circle: { enabled: false } });
+    if (draftExpired) return toast.error(expiredMessage);
     if (checkPickup(circleDraft)) commitCircle({ ...circleDraft, enabled });
   };
 
   const saveCircleDetails = () => {
     if (!config || !circleDraft) return;
+    if (circleDraft.enabled && draftExpired) return toast.error(expiredMessage);
     if ((circleDraft.enabled || circleDraft.manualPickup != null) && !checkPickup(circleDraft)) return;
     commitCircle(circleDraft);
   };
@@ -338,9 +354,22 @@ function CitySpecialCourierPageSettings({ cityId }: { cityId: number }) {
                 />
                 <Label htmlFor={`${fieldId}-circle`}>
                   {isAr
-                    ? "إظهار الدايرة الدوارة في التطبيق"
+                    ? "تفعيل عرض التوصيل المجاني في الدايرة"
                     : "Show the rotating circle in the app"}
                 </Label>
+              </div>
+              <div role="status" className="rounded-lg border bg-muted/40 p-3 text-sm">
+                {config?.circle.enabled && savedExpired ? (
+                  <p className="font-semibold text-amber-700 dark:text-amber-300">
+                    {isAr ? `العرض انتهى يوم ${config.circle.expiresAt} ومش ظاهر للعميل. ` : `Offer expired on ${config.circle.expiresAt}. `}
+                    {expiredMessage}
+                  </p>
+                ) : !config?.circle.enabled ? (
+                  <p>{isAr ? "العرض متوقف" : "Offer disabled"}</p>
+                ) : !hiddenBlock && config.circle.effectiveEnabled !== false ? (
+                  <p className="font-semibold text-emerald-600">{isAr ? "العرض متاح لعملاء المدينة" : "Available in this city"}</p>
+                ) : null}
+                {hiddenBlock && <p>{isAr ? "قسم الدايرة مخفي. فعّله من ترتيب الأقسام أعلى الصفحة." : "Enable the circle in the page sections above."}</p>}
               </div>
               <p className="text-xs text-muted-foreground">
                 {isAr
@@ -420,8 +449,13 @@ function CitySpecialCourierPageSettings({ cityId }: { cityId: number }) {
               <div className="grid gap-3 md:grid-cols-2">
                 <div className="space-y-1">
                   <Label htmlFor={`${fieldId}-expires`}>{isAr ? "آخر يوم للعرض بتوقيت القاهرة (اختياري)" : "Last offer day in Cairo time (optional)"}</Label>
-                  <Input id={`${fieldId}-expires`} type="date" value={circleDraft?.expiresAt ?? ""} disabled={saving || !circleDraft}
+                  <Input id={`${fieldId}-expires`} type="date" min={today} value={circleDraft?.expiresAt ?? ""} disabled={saving || !circleDraft}
                     onChange={(event) => setCircleDraft((prev) => prev ? { ...prev, expiresAt: event.target.value } : prev)} />
+                  {draftExpired && <p className="text-xs text-destructive">{expiredMessage}</p>}
+                  {circleDraft?.expiresAt && <Button type="button" variant="outline" size="sm" disabled={saving}
+                    onClick={() => setCircleDraft((prev) => prev && { ...prev, expiresAt: "" })}>
+                    {isAr ? "مسح التاريخ · بدون انتهاء" : "Clear expiry date"}
+                  </Button>}
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor={`${fieldId}-text`}>
