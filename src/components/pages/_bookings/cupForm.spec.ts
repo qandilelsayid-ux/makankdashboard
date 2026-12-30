@@ -16,6 +16,11 @@ it("shows only valid group sizes with Arabic or Latin numbers", () => {
   expect(() => cupRequest(form(), "INVALID")).toThrow(/نظام/);
 });
 
+it("submits a 30-team manual Ramadan tournament with the team fee in piastres", () => {
+  expect(cupRequest(form({ limit: "٣٠", fee: "١٠٠٠", prize: "٥٠٠٠٠ جنيه" }), "MANUAL"))
+    .toMatchObject({ title: "رمضان", teamLimit: 30, groupCount: 0, feeCents: 100000, prize: "٥٠٠٠٠ جنيه" });
+});
+
 it("sends a free eight-team tournament without a prize", () => {
   expect(cupRequest(form(), "MANUAL")).toEqual({
     op: "create", format: "MANUAL", title: "رمضان", prize: "بدون جوائز", teamLimit: 8, groupCount: 0, feeCents: 0,

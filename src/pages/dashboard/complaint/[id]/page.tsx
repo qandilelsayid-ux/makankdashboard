@@ -27,6 +27,8 @@ interface ComplaintData {
   userId: number;
   orderId: number;
   reason: string;
+  supportRating?: number | null;
+  supportFeedback?: string | null;
   status: string;
   createdAt: string;
   updatedAt: string;
@@ -89,6 +91,14 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
             <DetailRow label={t("userId")}>{complaint.userId}</DetailRow>
             <DetailRow label={t("Order")}>{complaint.orderId ? `#${complaint.orderId}` : t("General Inquiry")}</DetailRow>
             <DetailRow label={t("Status")}>{complaint.status}</DetailRow>
+            {complaint.supportRating != null && (
+              <div className="space-y-2 rounded-lg bg-amber-500/10 p-3">
+                <DetailRow label={t("Support rating")}>
+                  <span dir="ltr" className="font-bold">★ {complaint.supportRating} / 5</span>
+                </DetailRow>
+                {complaint.supportFeedback && <p dir="auto" className="whitespace-pre-wrap break-words text-sm">{complaint.supportFeedback}</p>}
+              </div>
+            )}
             <Separator />
             <DetailRow label={t("createdAt")}>
               <DateCol date={complaint.createdAt} />
@@ -139,6 +149,7 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
       </div>
 
       <ComplaintReplyChat
+        closed={["RESOLVED", "REJECTED"].includes(complaint.status)}
         endpoint={["complaint", complaint.id, "reply"]}
         replies={complaint.Replies}
       />

@@ -58,6 +58,8 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
     fetchData(["profile"]).catch(() => null),
   ]);
   const data = response?.data as ApiResponse;
+  const tender = data?.cashTenderedCents ?? 0;
+  const dueCents = Math.round(data?.totalPriceAfterDiscount * 100);
   if (!data)
     return <div className="p-8 text-center text-muted-foreground">{t("No Data Available")}</div>;
 
@@ -786,6 +788,16 @@ async function page({ params }: { params: Params }): Promise<JSX.Element> {
                 <Badge variant="secondary" className="font-normal capitalize mt-0.5">
                   {t(data?.paymentMethod) || data?.paymentMethod}
                 </Badge>
+                {data.paymentMethod === "CASH" && !data.paidWithWallet &&
+                  data.paymentStatus !== "PAID" && !["CANCELLED", "REJECTED", "DELIVERED"].includes(data.status) &&
+                  dueCents > 0 && tender > dueCents && (
+                    <p className="mt-1 text-sm font-semibold text-orange-600 dark:text-orange-400">
+                      {locale === "ar" ? "العميل هيدفع " : "Paying "}
+                      {formatMoneyVal(tender / 100)}
+                      {locale === "ar" ? " جنيه، الباقي " : " EGP, change "}
+                      {formatMoneyVal((tender - dueCents) / 100)} {locale === "ar" ? "جنيه" : "EGP"}
+                    </p>
+                  )}
               </div>
               {(data as any)?.scheduledAt && (
                 <div>

@@ -33,6 +33,13 @@ export default function ComplaintColumns(): ColumnDef<Record<string, unknown>>[]
       cell: ({ getValue }) => <span>{getValue() as string}</span>
     },
     {
+      accessorKey: "supportRating",
+      header: () => <IconHeader columnKey="Support rating" />,
+      cell: ({ getValue }) => getValue()
+        ? <span className="font-semibold" dir="ltr">★ {Number(getValue())} / 5</span>
+        : <span>—</span>
+    },
+    {
       accessorKey: "status",
       header: () => <IconHeader columnKey="Status" />,
       cell: ({ getValue }) => {

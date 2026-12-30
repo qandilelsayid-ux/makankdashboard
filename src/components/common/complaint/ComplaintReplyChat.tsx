@@ -25,6 +25,7 @@ export interface ComplaintReply {
 }
 
 interface ComplaintReplyChatProps {
+  closed?: boolean;
   endpoint: endpointType;
   replies?: ComplaintReply[] | ComplaintReply | null;
 }
@@ -34,6 +35,7 @@ interface ReplyFormValues {
 }
 
 export default function ComplaintReplyChat({
+  closed = false,
   endpoint,
   replies
 }: ComplaintReplyChatProps): JSX.Element {
@@ -137,6 +139,7 @@ export default function ComplaintReplyChat({
           </div>
         )}
 
+        {closed ? <p className="text-sm text-muted-foreground">{t("Support chat closed")}</p> :
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-3 rounded-xl border p-4">
           <div className="space-y-2">
             <Textarea
@@ -153,7 +156,7 @@ export default function ComplaintReplyChat({
               {t("Send Reply")}
             </Button>
           </div>
-        </form>
+        </form>}
       </CardContent>
     </Card>
   );

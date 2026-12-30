@@ -248,6 +248,7 @@ export interface ApiResponse {
   totalPriceAfterDiscount: number;
   discountAmount: number;
   paidWithWallet: boolean;
+  cashTenderedCents?: number | null;
   isPartnerStore?: boolean;
   adminCommission: number;
   globalCommission?: number;

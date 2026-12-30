@@ -100,6 +100,8 @@ export interface SelectPaginatedProps {
    // formatCreateLabel?: (inputValue: string) => string;
 }
 export interface Option {
+  availability?: string;
+  isDisabled?: boolean;
    label: string;
    value: string | number;
    icon?: React.ReactElement;

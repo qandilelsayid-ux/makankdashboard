@@ -19,6 +19,12 @@ import {
 
 // Rows per request; scrolling to the bottom loads the next page.
 const PAGE_SIZE = 1000;
+const driverStates: Record<string, [string, string, string]> = {
+  AVAILABLE: ["متاح", "Available", "bg-emerald-100 text-emerald-800"],
+  BUSY: ["معاه طلب", "On an order", "bg-rose-100 text-rose-800"],
+  BREAK: ["استراحة", "On break", "bg-orange-100 text-orange-800"],
+  OFF_SHIFT: ["خارج الشيفت", "Off shift", "bg-slate-100 text-slate-700"],
+};
 
 export default function SelectPaginated({
   isMulti = false,
@@ -194,6 +200,10 @@ export default function SelectPaginated({
               const opt = {
                 label: getOptionLabel(item),
                 value: String(item[idKey] || ""),
+                ...(assigningOrder && {
+                  availability: item.availability,
+                  isDisabled: item.canAssign === false,
+                }),
                 icon: item.icon ?? "",
                 group: groupBy ? item[groupBy] : undefined,
               };
@@ -325,6 +335,17 @@ export default function SelectPaginated({
   const SelectComponent = (allowNew ? CreatableSelect : Select) as any;
 
   const formatOptionLabel = (option: Option) => {
+    const status = assigningOrder && option.availability && driverStates[option.availability];
+    if (status) {
+      return (
+        <span className="flex w-full items-center justify-between gap-2 text-sm">
+          <bdi className="min-w-0 break-words">{option.label}</bdi>
+          <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-bold ${status[2]}`}>
+            {status[locale === "ar" ? 0 : 1]}
+          </span>
+        </span>
+      );
+    }
     return (
       <div className="flex items-center justify-between gap-2">
         <span>{option.label}</span>
@@ -446,6 +467,7 @@ export default function SelectPaginated({
         styles={customStyles(resolvedTheme === "dark")}
         className="w-full"
         formatOptionLabel={formatOptionLabel}
+        onMenuOpen={assigningOrder ? () => { if (!isLoading) void fetchOptions(true); } : undefined}
         formatCreateLabel={inputValue => `Create "${inputValue}"`}
         onMenuScrollToBottom={() => {
           if (!isLoading) {

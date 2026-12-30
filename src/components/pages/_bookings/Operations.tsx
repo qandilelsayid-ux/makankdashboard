@@ -37,8 +37,6 @@ function useBoard(path: string) {
       toast.success("تم الحفظ");
       await query.refetch();
     },
-    onError: (e: any) =>
-      toast.error(String(e.response?.data?.message || "تعذر الحفظ")),
   });
   return {
     data: query.data,
@@ -348,7 +346,8 @@ function Cups({ path, venue }: { path: string; venue: string }) {
     : <p role="status">جارٍ تحميل البطولات…</p>;
   return (
     <fieldset className="min-w-0 space-y-4" disabled={busy}>
-      <CreateCupForm venue={venue} busy={busy} submit={submit} hasCups={data.cups.length > 0} />
+      <CreateCupForm venue={venue} busy={busy} submit={submit} hasCups={data.cups.length > 0}
+        paidReady={data.paidCupsEnabled === true} refreshPayment={retry} />
       {error && <button className={field} onClick={() => retry()}>تعذّر تحديث القائمة، أعد المحاولة</button>}
       {data.challenges.length > 0 && <h3 className="font-bold">طلبات المنافسة على الحجوزات المؤكدة ({data.challenges.length})</h3>}
       {data.challenges.map((c: any) => (

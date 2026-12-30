@@ -1,11 +1,14 @@
 import { useState, type FormEvent } from "react";
 import { CheckCircle2, ChevronDown, Trophy } from "lucide-react";
 import { cupRequest, formats, groupOptions } from "./cupForm";
+import { useLocale } from "@/lib/i18n";
 
 type Props = {
   venue: string;
   busy: boolean;
   hasCups: boolean;
+  paidReady: boolean;
+  refreshPayment: () => void;
   submit: (request: ReturnType<typeof cupRequest>) => Promise<unknown>;
 };
 
@@ -13,7 +16,8 @@ const input = "w-full min-w-0 rounded-lg border bg-background px-3 py-2.5 font-n
 const label = "grid min-w-0 content-start gap-2 text-sm font-semibold";
 const section = "space-y-4 border-t p-4 md:p-5";
 
-export function CreateCupForm({ venue, submit, busy, hasCups }: Props) {
+export function CreateCupForm({ venue, submit, busy, hasCups, paidReady, refreshPayment }: Props) {
+  const locale = useLocale();
   const [open, setOpen] = useState(!hasCups);
   const [format, setFormat] = useState("MANUAL");
   const [limit, setLimit] = useState("8");
@@ -24,7 +28,7 @@ export function CreateCupForm({ venue, submit, busy, hasCups }: Props) {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || (paid && !paidReady)) return;
     const form = event.currentTarget;
     setCreated("");
     setProblem("");
@@ -45,7 +49,7 @@ export function CreateCupForm({ venue, submit, busy, hasCups }: Props) {
       setCreated(request.title);
       setOpen(false);
     } catch (e: any) {
-      setProblem(String(e.response?.data?.message || e.response?.data?.result?.message ||
+      setProblem(String(e.response?.data?.message || e.response?.data?.result?.message || e.message ||
         "تعذّر تأكيد الحفظ. راجع قائمة البطولات قبل المحاولة مرة أخرى."));
     }
   }
@@ -120,13 +124,21 @@ export function CreateCupForm({ venue, submit, busy, hasCups }: Props) {
               {["مجانية", "مدفوعة عبر إنستا باي"].map((title, i) =>
                 <label key={title} className="inline-flex cursor-pointer items-center gap-2 rounded-lg border px-4 py-2 text-sm">
                   <input name="payment" type="radio" className="accent-orange-600" checked={paid === Boolean(i)}
-                    onChange={() => setPaid(Boolean(i))} />{title}
+                    onChange={() => { setPaid(Boolean(i)); setProblem(""); }} />{title}
                 </label>)}
             </div>
             {paid ? <label className={label + " max-w-md"}>اشتراك الفريق بالجنيه
               <input key="paid" inputMode="decimal" name="fee" required className={input} placeholder="مثال، ١٥٠" />
-              <span className="font-normal text-muted-foreground">فعّل حساب إنستا باي في إعدادات دفع الحجوزات لهذه المدينة أولًا.</span>
             </label> : <input key="free" type="hidden" name="fee" value="0" />}
+            {paid && !paidReady && (
+              <div role="alert" className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+                <p>قبل فتح التسجيل المدفوع، فعّل حساب إنستا باي لمدينة الملعب وأضف رقم التحويل. تقدر تنشئ بطولة مجانية بدون حساب.</p>
+                <div className="flex flex-wrap gap-4 font-bold text-primary">
+                  <a target="_blank" rel="noopener noreferrer" href={`/${locale}/booking-payment-settings`}>إعدادات دفع الحجز</a>
+                  <button type="button" onClick={() => refreshPayment()}>إعادة التحقق بعد التفعيل</button>
+                </div>
+              </div>
+            )}
             <label className="flex cursor-pointer items-center gap-2 rounded-xl bg-muted/60 p-3 text-sm">
               <input className="size-4 shrink-0 accent-orange-600" name="contract" type="checkbox" required />
               أؤكد التعاقد مع الملعب المحدد لهذه البطولة
@@ -134,7 +146,7 @@ export function CreateCupForm({ venue, submit, busy, hasCups }: Props) {
             {problem && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm font-semibold text-destructive">{problem}</p>}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-muted-foreground">بعد الحفظ تظهر البطولة في أول صفحة الحجوزات في هذه المدينة.</p>
-              <button type="submit" disabled={busy} className="rounded-lg bg-orange-600 px-5 py-3 font-bold text-white hover:bg-orange-700 disabled:opacity-50">
+              <button type="submit" disabled={busy || (paid && !paidReady)} className="rounded-lg bg-orange-600 px-5 py-3 font-bold text-white hover:bg-orange-700 disabled:opacity-50">
                 {busy ? "جارٍ الحفظ…" : "إنشاء البطولة وفتح التسجيل"}
               </button>
             </div>

@@ -20,7 +20,10 @@ export default function AssignmentDriverSelect({
   disabled?: boolean;
 }) {
   const t = useTranslations();
-  const filters = useMemo(() => [{ key: "orderIds", value: orderIds }], [orderIds]);
+  const filters = useMemo(() => [
+    { key: "orderIds", value: orderIds },
+    { key: "includeAvailability", value: "1" },
+  ], [orderIds]);
 
   return (
     <SelectPaginated
