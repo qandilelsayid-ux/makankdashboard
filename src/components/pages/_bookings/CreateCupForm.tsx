@@ -2,12 +2,14 @@ import { useState, type FormEvent } from "react";
 import { CheckCircle2, ChevronDown, Trophy } from "lucide-react";
 import { cupRequest, formats, groupOptions } from "./cupForm";
 import { useLocale } from "@/lib/i18n";
+import { requestError } from "@/lib/requestError";
 
 type Props = {
   venue: string;
   busy: boolean;
   hasCups: boolean;
   paidReady: boolean;
+  paidIssue?: string | null;
   refreshPayment: () => void;
   submit: (request: ReturnType<typeof cupRequest>) => Promise<unknown>;
 };
@@ -16,7 +18,7 @@ const input = "w-full min-w-0 rounded-lg border bg-background px-3 py-2.5 font-n
 const label = "grid min-w-0 content-start gap-2 text-sm font-semibold";
 const section = "space-y-4 border-t p-4 md:p-5";
 
-export function CreateCupForm({ venue, submit, busy, hasCups, paidReady, refreshPayment }: Props) {
+export function CreateCupForm({ venue, submit, busy, hasCups, paidReady, paidIssue, refreshPayment }: Props) {
   const locale = useLocale();
   const [open, setOpen] = useState(!hasCups);
   const [format, setFormat] = useState("MANUAL");
@@ -48,9 +50,8 @@ export function CreateCupForm({ venue, submit, busy, hasCups, paidReady, refresh
       setLimit("8");
       setCreated(request.title);
       setOpen(false);
-    } catch (e: any) {
-      setProblem(String(e.response?.data?.message || e.response?.data?.result?.message || e.message ||
-        "تعذّر تأكيد الحفظ. راجع قائمة البطولات قبل المحاولة مرة أخرى."));
+    } catch (e) {
+      setProblem(requestError(e, locale));
     }
   }
 
@@ -132,7 +133,7 @@ export function CreateCupForm({ venue, submit, busy, hasCups, paidReady, refresh
             </label> : <input key="free" type="hidden" name="fee" value="0" />}
             {paid && !paidReady && (
               <div role="alert" className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-                <p>قبل فتح التسجيل المدفوع، فعّل حساب إنستا باي لمدينة الملعب وأضف رقم التحويل. تقدر تنشئ بطولة مجانية بدون حساب.</p>
+                <p>{paidIssue || "قبل فتح التسجيل المدفوع، فعّل حساب إنستا باي لمدينة الملعب وأضف رقم التحويل."} تقدر تنشئ بطولة مجانية بدون حساب.</p>
                 <div className="flex flex-wrap gap-4 font-bold text-primary">
                   <a target="_blank" rel="noopener noreferrer" href={`/${locale}/booking-payment-settings`}>إعدادات دفع الحجز</a>
                   <button type="button" onClick={() => refreshPayment()}>إعادة التحقق بعد التفعيل</button>

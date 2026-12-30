@@ -48,7 +48,7 @@ export async function fetchHelper<T = any>({
 
     return {
       success: false,
-      message: result?.message ?? axiosError.message ?? "Network request failed",
+      message: (axiosError as AxiosError & { userMessage?: string }).userMessage ?? result?.message ?? axiosError.message ?? "Network request failed",
       data: result?.data ?? null,
       total: result?.total ?? 0,
       code: axiosError.response?.status,

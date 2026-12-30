@@ -2,6 +2,7 @@ import axios from "axios";
 import { useState, useEffect, FormEvent } from "react";
 import { useQuery, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { getEnv } from "@/lib/env";
+import { requestError as msg } from "@/lib/requestError";
 import { toast } from "sonner";
 import { cairoToIso } from "./owner-time";
 import { answerLabel, loc } from "./booking-utils";
@@ -13,7 +14,6 @@ const panel="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-
 const time=(v:string)=>new Date(v).toLocaleString("ar-EG",{timeZone:"Africa/Cairo",dateStyle:"medium",timeStyle:"short"});
 const states:Record<string,string>={PENDING:"انتظار التأكيد",CONFIRMED:"مؤكد",REJECTED:"مرفوض",COMPLETED:"مكتمل",CANCELLED:"ملغي",EXPIRED:"منتهي",PAID:"مدفوع",REFUNDED:"تم الرد",REFUND_DUE:"مطلوب رد المبلغ",AWAITING_VERIFICATION:"مراجعة الدفع"};
 const auth=(token:string)=>({Authorization:"Bearer "+token});
-const msg=(e:any)=>String(e.response?.data?.message||"تعذر تنفيذ الطلب. حاول مرة أخرى");
 type Grant={placeId:number;cityId:number;decisions:boolean;pricing:boolean;schedule:boolean;payments:boolean;Place:{name:any;City:{name:any}}};
 const read=async(token:string,path:string)=>(await api.get("/api/booking-owner/"+path,{headers:auth(token)})).data.data;
 

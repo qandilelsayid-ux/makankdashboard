@@ -31,6 +31,7 @@ import {
   TableRow
 } from "@/components/ui/table";
 import { useLocale, useTranslations } from "@/lib/i18n";
+import { requestError } from "@/lib/requestError";
 import { useCityStore } from "@/store/cityStore";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
@@ -163,6 +164,7 @@ export default function BookingCrud({
   const [params, setParams] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<any | null>(null);
   const [creating, setCreating] = useState(false);
+  const [saveProblem, setSaveProblem] = useState("");
   const [values, setValues] = useState<Record<string, any>>({});
   const visibleFields = fields.filter(f => !(editing && f.hideOnEdit) &&
     (!f.visibleWhen || values[f.visibleWhen.field] === f.visibleWhen.value));
@@ -209,6 +211,7 @@ export default function BookingCrud({
         endPoint: isEdit ? [endpoint as any, editing.id] : [endpoint as any],
         method: isEdit ? "PATCH" : "POST",
         body,
+        silent: true,
         isLocalized: false
       });
     },
@@ -219,9 +222,10 @@ export default function BookingCrud({
         setEditing(null);
         reload();
       } else {
-        toast.error((res as any)?.message || t("Something went wrong"));
+        setSaveProblem(requestError({ ...res, config: { method: editing ? "PATCH" : "POST" } }, locale));
       }
-    }
+    },
+    onError: () => setSaveProblem(locale === "ar" ? "تعذّر تجهيز البيانات. راجع الحقول والملفات المرفقة." : "Check the fields and attached files.")
   });
 
   const deleteMutation = useMutation({
@@ -235,6 +239,7 @@ export default function BookingCrud({
   });
 
   const openCreate = () => {
+    setSaveProblem("");
     const init: Record<string, any> = {};
     fields.forEach(f => (init[f.name] = emptyValue(f)));
     prefillFromFilters.forEach(k => params[k] && (init[k] = params[k]));
@@ -245,6 +250,7 @@ export default function BookingCrud({
   };
 
   const openEdit = (row: any) => {
+    setSaveProblem("");
     const init: Record<string, any> = {};
     fields.forEach(f => {
       const v = row[f.name];
@@ -267,20 +273,22 @@ export default function BookingCrud({
   };
 
   const submit = () => {
+    setSaveProblem("");
     if(endpoint==="bookingItems" && Array.isArray(values.offerRules) && values.offerRules.some(r=>!r.name.trim())){
-      toast.error(t("Offer name required"));return;
+      setSaveProblem(t("Offer name required"));return;
     }
     for (const f of visibleFields) {
       const v = values[f.name];
       const empty =
         v === undefined ||
-        v === "" ||
+        v === null ||
+        (typeof v === "string" && !v.trim()) ||
         (f.type === "choices" && (!Array.isArray(v) || v.length === 0 || v.some(choice => !loc(choice.label, "ar").trim()))) ||
         (f.type === "localized" && !(v?.ar || v?.en)) ||
         (f.type === "localizedText" && !(v?.ar || v?.en));
       // An existing image stays when no new file is chosen.
       if (f.required && empty && !(editing && (f.type === "file" || f.type === "files"))) {
-        toast.error(`${t(f.label)}: ${t("Required")}`);
+        setSaveProblem(`${t(f.label)} ${t("Required")}`);
         return;
       }
     }
@@ -535,6 +543,7 @@ export default function BookingCrud({
                 </div>
               ))}
           </div>
+          {saveProblem && <p role="alert" className="whitespace-pre-line rounded-lg bg-destructive/10 p-3 text-sm font-semibold text-destructive">{saveProblem}</p>}
           <DialogFooter>
             <Button variant="outline" onClick={() => (setCreating(false), setEditing(null))}>{t("Cancel")}</Button>
             <Button onClick={submit} disabled={saveMutation.isPending}>{t("Save")}</Button>

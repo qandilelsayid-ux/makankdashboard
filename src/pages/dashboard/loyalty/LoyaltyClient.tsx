@@ -24,6 +24,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StorePicker } from "@/components/common/StorePicker";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { useLocale, useTranslations } from "@/lib/i18n";
+import { requestError } from "@/lib/requestError";
 import { Link } from "@/lib/navigation";
 import { Pencil, Plus, Power, Save, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -52,6 +53,8 @@ import {
 
 function SettingsTab() {
   const t = useTranslations();
+  const locale = useLocale();
+  const [problem, setProblem] = useState("");
   const { data, refetch } = useApiQuery({
     queryKey: ["loyaltySettings"],
     endPoint: ["loyalty", "loyaltySettings"],
@@ -79,10 +82,12 @@ function SettingsTab() {
   }, [enabled, pointsPerOrder, bonusEveryOrders, bonusPoints]);
 
   const save = async (next = form) => {
+    setProblem("");
     setSaving(true);
     const response = await fetchHelper({
       endPoint: ["loyalty", "loyaltySettings"],
       method: "PATCH",
+      silent: true,
       body: {
         enabled: next.enabled,
         pointsPerOrder: Math.max(0, Math.floor(Number(next.pointsPerOrder) || 0)),
@@ -95,6 +100,9 @@ function SettingsTab() {
     if (response?.success) {
       toast.success(t("Success"));
       refetch();
+    } else {
+      setProblem(requestError({ ...response, config: { method: "PATCH" } }, locale));
+      setForm(current => ({ ...current, enabled: Boolean(enabled) }));
     }
   };
 
@@ -116,7 +124,7 @@ function SettingsTab() {
           </div>
           <Switch
             checked={form.enabled}
-            disabled={saving}
+            disabled={saving || !settings}
             onCheckedChange={value => {
               const next = { ...form, enabled: value };
               setForm(next);
@@ -172,7 +180,8 @@ function SettingsTab() {
         </div>
 
         <div>
-          <Button onClick={() => save()} disabled={saving}>
+          {problem && <p role="alert" className="mb-3 whitespace-pre-line rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{problem}</p>}
+          <Button onClick={() => save()} disabled={saving || !settings}>
             <Save className="me-2 h-4 w-4" />
             {t("Save")}
           </Button>

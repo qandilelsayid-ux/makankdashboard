@@ -4,6 +4,7 @@ import { endpoints } from "@/utils/endpoints";
 import { getEnv } from "@/lib/env";
 import { localizePath } from "@/lib/navigation";
 import { toast } from "sonner";
+import { requestError } from "./requestError";
 
 export const apiClient = axios.create({
   baseURL: getEnv("VITE_API_URL"),
@@ -78,7 +79,8 @@ apiClient.interceptors.response.use(
   response => response,
   async error => {
     const status = error?.response?.status;
-    const message =
+    const guided = /\/api\/(?:booking|reservation|loyalty|complaint)/.test(error?.config?.url ?? "");
+    const message = guided ? requestError(error, error.config.headers?.Locale) :
       error?.response?.data?.message ||
       error?.response?.data?.result?.message ||
       error?.message ||
@@ -121,6 +123,11 @@ apiClient.interceptors.response.use(
       }
     }
 
+    if (guided) {
+      error.message = message;
+      error.userMessage = message;
+      return Promise.reject(error);
+    }
     return Promise.reject(new Error(message));
   }
 );

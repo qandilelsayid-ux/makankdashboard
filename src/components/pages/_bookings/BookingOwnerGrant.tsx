@@ -18,13 +18,13 @@ export function BookingOwnerGrant({placeId,name}:{placeId:number;name:string}) {
     if(method==="post" && !record && !window.confirm("منح "+grant.email+" حق الاطلاع على حجوزات "+name+" الجديدة؟"))return;
     setBusy(true);
     try{
-      const data=(await apiClient.request({method,url,data:method==="post"?grant:undefined})).data.data;
+      const data=(await apiClient.request({method,url,data:method==="post"?grant:undefined,skipErrorToast:true} as any)).data.data;
       const r=method==="delete"?null:data;
       setRecord(r);
       setGrant(r?{email:r.User.email,decisions:r.decisions,schedule:r.schedule,pricing:r.pricing,payments:r.payments}:initial);
       setOpen(true);
       if(method!=="get") toast.success("تم تحديث الوصول");
-    }catch(e:any){toast.error(e.response?.data?.message||"تعذر تحديث الوصول")}
+    }catch(e){toast.error(e instanceof Error ? e.message : "تعذّر تحديث الوصول. راجع صلاحياتك والمدينة المختارة.")}
     finally{setBusy(false)}
   }
   return <><Button disabled={busy} size="sm" variant="outline" onClick={()=>run("get")}>إدارة الوصول</Button>

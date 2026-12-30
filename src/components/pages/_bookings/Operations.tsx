@@ -7,6 +7,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiClient } from "@/lib/axios";
 import { useIsMainAdmin } from "@/hooks/useIsMainAdmin";
 import { toast } from "sonner";
+import { requestError } from "@/lib/requestError";
 const day = (d = new Date()) =>
   d.toLocaleDateString("sv-SE", { timeZone: "Africa/Cairo" });
 const time = (v: string) =>
@@ -32,7 +33,11 @@ function useBoard(path: string) {
     refetchInterval: 30000,
   });
   const save = useMutation({
-    mutationFn: (data: any) => apiClient.post(path.split("?")[0], data),
+    mutationFn: async (data: any) => {
+      const result = await apiClient.post(path.split("?")[0], data, { skipErrorToast: true } as any);
+      if (result.data?.success === false) throw new Error(requestError(result.data));
+      return result;
+    },
     onSuccess: async () => {
       toast.success("تم الحفظ");
       await query.refetch();
@@ -44,7 +49,8 @@ function useBoard(path: string) {
     submit: save.mutateAsync,
     retry: query.refetch,
     busy: save.isPending,
-    error: query.isError,
+    error: query.isError ? requestError(query.error) : null,
+    problem: save.isError && save.variables?.op !== "create" ? requestError(save.error) : null,
   };
 }
 const sections = [
@@ -104,9 +110,8 @@ function Records({ base, issues }: { base: string; issues: boolean }) {
       toast.success("تم إرسال الرد");
       q.refetch();
     },
-    onError: () => toast.error("تعذر تسجيل الرد"),
   });
-  if (!q.data) return <p>{q.isError ? "تعذر التحميل" : "جار التحميل"}</p>;
+  if (!q.data) return <p>{q.isError ? requestError(q.error) : "جار التحميل"}</p>;
   const labels: Record<string, string> = {
     booking_slots: "موعد",
     booking_places: "مكان",
@@ -207,7 +212,7 @@ function Sports({ base }: { base: string }) {
           <h2 className="font-bold">اختر الملعب المتعاقد معه</h2>
           <p className="text-sm text-muted-foreground">هنا تقدر تنشئ بطولة وتتابع الفرق والمباريات في الملعب المختار.</p>
         </div>
-        {pitches.isError ? <button className={field} onClick={() => pitches.refetch()}>تعذّر تحميل الملاعب، اضغط لإعادة المحاولة</button>
+        {pitches.isError ? <button className={field} onClick={() => pitches.refetch()}>{requestError(pitches.error)} اضغط لإعادة المحاولة</button>
           : pitches.isPending ? <p role="status">جارٍ تحميل الملاعب…</p>
           : pitches.data?.length ? (
             <select aria-label="الملعب المتعاقد معه" className={field + " w-full"} value={id} onChange={e => set(e.target.value)}>
@@ -340,15 +345,16 @@ function EntryReview({
   );
 }
 function Cups({ path, venue }: { path: string; venue: string }) {
-  const { data, run, busy, error, submit, retry } = useBoard(path);
+  const { data, run, busy, error, submit, retry, problem } = useBoard(path);
   if (!data) return error
-    ? <button className={field} onClick={() => retry()}>تعذّر تحميل البطولات، اضغط لإعادة المحاولة</button>
+    ? <button className={field} onClick={() => retry()}>{error} اضغط لإعادة المحاولة</button>
     : <p role="status">جارٍ تحميل البطولات…</p>;
   return (
     <fieldset className="min-w-0 space-y-4" disabled={busy}>
       <CreateCupForm venue={venue} busy={busy} submit={submit} hasCups={data.cups.length > 0}
-        paidReady={data.paidCupsEnabled === true} refreshPayment={retry} />
-      {error && <button className={field} onClick={() => retry()}>تعذّر تحديث القائمة، أعد المحاولة</button>}
+        paidReady={data.paidCupsEnabled === true} paidIssue={data.paidCupsIssue} refreshPayment={retry} />
+      {problem && <p role="alert" className="sticky top-2 z-10 rounded-lg border border-red-300 bg-background p-3 text-destructive">{problem}</p>}
+      {error && <button className={field} onClick={() => retry()}>{error} أعد المحاولة</button>}
       {data.challenges.length > 0 && <h3 className="font-bold">طلبات المنافسة على الحجوزات المؤكدة ({data.challenges.length})</h3>}
       {data.challenges.map((c: any) => (
         <p key={c.id}>
@@ -782,12 +788,13 @@ function Finance({ base }: { base: string }) {
   const [from, start] = useState(day()),
     [to, end] = useState(day()),
     [place, pick] = useState("");
-  const { data, run, busy, error } = useBoard(
+  const { data, run, busy, error, problem } = useBoard(
     base + "/finance?from=" + from + "&to=" + to + "&place=" + place,
   );
   const selected = data?.places.find((p: any) => String(p.id) === place);
   return (
     <fieldset disabled={busy} className={box}>
+      {problem && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-destructive">{problem}</p>}
       <div className={row}>
         من{" "}
         <input
@@ -846,7 +853,7 @@ function Finance({ base }: { base: string }) {
         </form>
       )}
       {error ? (
-        "تعذر التحميل، راجع الفترة (حتى ٩٣ يومًا)"
+        <p role="alert">{error} تأكد أن الفترة لا تتجاوز ٩٣ يومًا.</p>
       ) : !data ? (
         "جار التحميل"
       ) : (
