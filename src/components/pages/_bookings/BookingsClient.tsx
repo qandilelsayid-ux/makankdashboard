@@ -16,7 +16,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { BOOKING_STATUSES, isOk, loc, paginationOf, rowsOf, statusClass } from "./booking-utils";
+import { BOOKING_STATUSES, answerLabel, isOk, loc, paginationOf, rowsOf, statusClass } from "./booking-utils";
 
 type Action = "approve" | "reject" | "complete" | "cancel" | "refunded";
 const ACTION_KEY: Record<Action, string> = {
@@ -37,14 +37,27 @@ function StatusBadge({ value }: { value: string }) {
 }
 
 export default function BookingsClient() {
+  const t = useTranslations();
   const selectedCityId = useCityStore(s => s.selectedCityId);
   const { data: profile } = useQuery({ queryKey: ["profile"], queryFn: () => fetchHelper({ endPoint: ["profile"] }), staleTime: 60_000, retry: false });
   const managedCityId = Number(profile?.data?.user?.managedCityId) || null;
   const cityId = managedCityId ?? selectedCityId;
-  return <BookingsQueue key={cityId ?? "all"} cityId={cityId} managed={managedCityId != null} />;
+  return (
+    <Card>
+      <CardHeader className="flex flex-wrap items-start justify-between gap-3 sm:flex-row sm:items-center">
+        <CardTitle>{t("Bookings")}</CardTitle>
+        {!managedCityId && <CitySelector className="w-52" />}
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <Operations city={cityId} managed={managedCityId != null}>
+          <BookingsQueue key={cityId ?? "all"} cityId={cityId} />
+        </Operations>
+      </CardContent>
+    </Card>
+  );
 }
 
-function BookingsQueue({ cityId, managed }: { cityId: number | null; managed: boolean }) {
+function BookingsQueue({ cityId }: { cityId: number | null }) {
   const t = useTranslations();
   const locale = useLocale();
   const queryClient = useQueryClient();
@@ -143,13 +156,8 @@ function BookingsQueue({ cityId, managed }: { cityId: number | null; managed: bo
   };
 
   return (
-    <Card>
-      <CardHeader className="flex flex-wrap items-start justify-between gap-3 sm:flex-row sm:items-center">
-        <CardTitle>{t("Booking Requests")}</CardTitle>
-        {!managed && <CitySelector className="w-52" />}
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {!managed && <Operations city={cityId} />}
+    <>
+        <h2 className="font-bold">{t("Booking Requests")}</h2>
         <div className="flex flex-wrap gap-2">
           {["ALL", ...BOOKING_STATUSES, "REFUND_DUE"].map(s => (
             <Button key={s} size="sm" variant={status === s ? "default" : "outline"} onClick={() => { setStatus(s); setPage(1); }}>
@@ -157,10 +165,19 @@ function BookingsQueue({ cityId, managed }: { cityId: number | null; managed: bo
             </Button>
           ))}
         </div>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-          <Input placeholder={t("Search by number, name or phone")} value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} />
-          <Input type="date" value={fromDate} onChange={e => { setFromDate(e.target.value); setPage(1); }} />
-          <Input type="date" value={toDate} onChange={e => { setToDate(e.target.value); setPage(1); }} />
+        <div className="grid grid-cols-2 items-end gap-3 rounded-xl border bg-muted/20 p-3 text-sm md:grid-cols-5">
+          <label className="col-span-2 grid gap-1.5">{t("Search by number, name or phone")}
+            <Input type="search" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} />
+          </label>
+          <label className="grid min-w-0 gap-1.5">{t("From date")}
+            <Input type="date" max={toDate || undefined} value={fromDate} onChange={e => { setFromDate(e.target.value); setPage(1); }} />
+          </label>
+          <label className="grid min-w-0 gap-1.5">{t("To date")}
+            <Input type="date" min={fromDate || undefined} value={toDate} onChange={e => { setToDate(e.target.value); setPage(1); }} />
+          </label>
+          <Button variant="outline" onClick={() => { setFromDate(""); setToDate(""); setSearch(""); setStatus("ALL"); setPage(1); }}>
+            {t("Clear filters")}
+          </Button>
         </div>
 
         <Table>
@@ -180,7 +197,9 @@ function BookingsQueue({ cityId, managed }: { cityId: number | null; managed: bo
             {rows.length === 0 && (
               <TableRow>
                 <TableCell colSpan={8} className="text-center text-muted-foreground">
-                  {listQuery.isLoading ? `${t("Loading")}...` : t("No data")}
+                  {listQuery.isError ? <button onClick={() => listQuery.refetch()}>
+                    {locale === "ar" ? "تعذّر تحميل الحجوزات، اضغط لإعادة المحاولة" : "Could not load bookings. Retry"}
+                  </button> : listQuery.isLoading ? `${t("Loading")}...` : t("No data")}
                 </TableCell>
               </TableRow>
             )}
@@ -206,7 +225,7 @@ function BookingsQueue({ cityId, managed }: { cityId: number | null; managed: bo
                     : <StatusBadge value={b.paymentStatus} />}
                 </TableCell>
                 <TableCell>
-                  <Button size="icon" variant="ghost" onClick={() => setOpenId(b.id)}>
+                  <Button size="icon" variant="ghost" aria-label={t("Booking") + " " + b.bookingNumber} onClick={() => setOpenId(b.id)}>
                     <Eye className="h-4 w-4" />
                   </Button>
                 </TableCell>
@@ -222,8 +241,6 @@ function BookingsQueue({ cityId, managed }: { cityId: number | null; managed: bo
             <Button variant="outline" disabled={page >= pg.totalPages} onClick={() => setPage(p => p + 1)}>{t("Next")}</Button>
           </div>
         )}
-      </CardContent>
-
       {/* Details + receipt review */}
       <Dialog open={openId !== null} onOpenChange={o => !o && setOpenId(null)}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
@@ -271,7 +288,7 @@ function BookingsQueue({ cityId, managed }: { cityId: number | null; managed: bo
                   <b>{t("Extra answers")}:</b>
                   <ul className="list-disc ps-5">
                     {Object.entries(detail.fieldValues).map(([k, v]) => (
-                      <li key={k}>{k}: {String(v)}</li>
+                      <li key={k}>{answerLabel(k, locale)} · {String(v)}</li>
                     ))}
                   </ul>
                 </div>
@@ -343,6 +360,6 @@ function BookingsQueue({ cityId, managed }: { cityId: number | null; managed: bo
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </Card>
+    </>
   );
 }

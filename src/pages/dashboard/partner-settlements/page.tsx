@@ -29,6 +29,7 @@ interface SettlementSummary {
   totalPlatformCommission: number;
   totalStoreEarnings: number;
   totalCashCollectedByDrivers: number;
+  totalPickupCash: number;
   offlinePartnerTotal: number;
   onlinePartnerTotal: number;
 }
@@ -42,6 +43,7 @@ interface PartnerStoreSettlement {
   totalPlatformCommission: number;
   totalStoreEarnings: number;
   totalCashCollectedByDrivers: number;
+  totalPickupCash: number;
   offlinePartnerTotal: number;
   onlinePartnerTotal: number;
   storeWalletBalance: number;
@@ -85,6 +87,7 @@ export default function PartnerSettlementsPage() {
         totalPlatformCommission: Number(summaryData.totalPlatformCommission ?? summaryData.totalAdminCommission ?? 0),
         totalStoreEarnings: Number(summaryData.totalStoreEarnings ?? summaryData.netTotalPayableToStores ?? 0),
         totalCashCollectedByDrivers: Number(summaryData.totalCashCollectedByDrivers ?? 0),
+        totalPickupCash: Number(summaryData.totalPickupCash ?? 0),
         offlinePartnerTotal: Number(summaryData.offlinePartnerTotal ?? 0),
         onlinePartnerTotal: Number(summaryData.onlinePartnerTotal ?? 0),
       } : null;
@@ -98,6 +101,7 @@ export default function PartnerSettlementsPage() {
         totalPlatformCommission: Number(item.totalPlatformCommission ?? item.totalAdminCommission ?? 0),
         totalStoreEarnings: Number(item.totalStoreEarnings ?? item.netAmountDueToStore ?? 0),
         totalCashCollectedByDrivers: Number(item.totalCashCollectedByDrivers ?? 0),
+        totalPickupCash: Number(item.totalPickupCash ?? 0),
         offlinePartnerTotal: Number(item.offlinePartnerTotal ?? 0),
         onlinePartnerTotal: Number(item.onlinePartnerTotal ?? 0),
         storeWalletBalance: Number(item.storeWalletBalance ?? item.walletBalance ?? 0)
@@ -327,7 +331,7 @@ export default function PartnerSettlementsPage() {
                 {isLoading ? "—" : `${formatMoney(summary?.totalCashCollectedByDrivers ?? 0)} ج.م`}
               </p>
               <p className="text-[11px] text-muted-foreground">
-                عهدة الكاش لدى المندوبين للتسوية مع الشركاء
+                {t("pickupCashAtBranch")} {isLoading ? "—" : formatMoney(summary?.totalPickupCash ?? 0)} {t("EGP")}
               </p>
             </CardContent>
           </Card>
@@ -361,7 +365,7 @@ export default function PartnerSettlementsPage() {
                     <TableHead className="text-right py-3">{t("Total Sales") || "إجمالي المبيعات"}</TableHead>
                     <TableHead className="text-right py-3">{t("Platform Commission") || "عمولة المنصة"}</TableHead>
                     <TableHead className="text-right py-3 text-emerald-700 dark:text-emerald-400 font-bold">{t("Net Earnings") || "صافي المستحقات"}</TableHead>
-                    <TableHead className="text-right py-3">{t("Cash Collected") || "كاش مع المندوب"}</TableHead>
+                    <TableHead className="text-right py-3">{t("Cash With Drivers")}</TableHead>
                     <TableHead className="text-right py-3">{t("Offline / Online") || "كاش / أونلاين"}</TableHead>
                     <TableHead className="text-right py-3">{t("Wallet Balance") || "رصيد المحفظة"}</TableHead>
                     <TableHead className="text-center py-3">{t("Actions") || "إجراءات"}</TableHead>
@@ -449,6 +453,11 @@ export default function PartnerSettlementsPage() {
                               <span className="text-emerald-600 dark:text-emerald-400">
                                 💵 {formatMoney(store.offlinePartnerTotal)}
                               </span>
+                              {store.totalPickupCash > 0 && (
+                                <span className="mt-1 text-muted-foreground">
+                                  {t("pickupCashAtBranch")} {formatMoney(store.totalPickupCash)}
+                                </span>
+                              )}
                               <span className="text-blue-600 dark:text-blue-400">
                                 💳 {formatMoney(store.onlinePartnerTotal)}
                               </span>

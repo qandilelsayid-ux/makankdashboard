@@ -2,6 +2,17 @@ import { fetchHelper } from "@/api/fetch";
 
 export type Localized = { ar?: string; en?: string } | string | null | undefined;
 
+const activityFields = new Map([
+  ["occasion", { ar: "نوع المناسبة", en: "Event type" }],
+  ["extras", { ar: "خدمات إضافية", en: "Additional requests" }],
+  ["session", { ar: "نوع جلسة التصوير", en: "Photo session" }],
+  ["seating", { ar: "نوع الجلسة", en: "Seating" }],
+]);
+
+export function answerLabel(key: string, locale: string) {
+  return loc(activityFields.get(key), locale) || key;
+}
+
 // Name stored as { ar, en } (the API returns it raw when isLocalized is false).
 export function loc(value: Localized, locale: string): string {
   if (!value) return "";

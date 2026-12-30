@@ -21,7 +21,16 @@ import { useTranslations } from "@/lib/i18n";
 import { AlertTriangle } from "lucide-react";
 
 interface StoreDetailsPageProps {
-  data: stores & { editableRestaurantCouponId?: number | null };
+  data: stores & {
+    editableRestaurantCouponId?: number | null;
+    pickupEnabled?: boolean;
+    pickupGloballyEnabled?: boolean;
+    pickupBranchBalances?: {
+      id: number;
+      name?: string | Record<string, string>;
+      Wallet?: { currentBalance?: number } | null;
+    }[];
+  };
   branches: ApiResponse<any[]>;
   categories: ApiResponse<any[]>;
   orders: ApiResponse<any[]>;
@@ -101,16 +110,21 @@ export default function StoreDetailsPage({
           )}
         </div>
 
+        {!isMartOrKiosk && (isMainAdmin || isCityAdmin) && (
+          <StorePickupToggle
+            key={data.id}
+            storeId={Number(data.id)}
+            initialEnabled={data.pickupEnabled}
+            globallyEnabled={data.pickupGloballyEnabled}
+          />
+        )}
+
         {/* Action buttons — scrollable row on mobile */}
         <div className="flex items-center gap-2 px-1 overflow-x-auto pb-1 scrollbar-none">
           <div className="flex items-center gap-2 shrink-0">
             <StoreManagedByAdminToggle
               storeId={Number(data.id)}
               initialEnabled={(data as any).managedByAdmin}
-            />
-            <StorePickupToggle
-              storeId={Number(data.id)}
-              initialEnabled={(data as any).pickupEnabled}
             />
           </div>
           <div className="flex items-center gap-2 shrink-0 flex-nowrap">
@@ -172,7 +186,9 @@ export default function StoreDetailsPage({
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-8">
           <StoreStats data={data} />
-          <StorePickupWalletDebt storeId={Number(data.id)} branches={(data as any)?.branches ?? []} />
+          {isMainAdmin && (
+            <StorePickupWalletDebt storeId={Number(data.id)} branches={data.pickupBranchBalances ?? []} />
+          )}
           <StoreAbout data={data} />
         </div>
 

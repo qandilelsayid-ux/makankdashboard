@@ -120,6 +120,7 @@ export interface ShippingRoute {
   instantEnabled?: boolean;
   scheduledEnabled?: boolean;
   scheduledPrice?: number | null;
+  scheduledDispatchDays?: WeekdayKey[] | null;
   estimatedDelivery?: string | null;
   scheduledEstimatedDelivery?: string | null;
   cargoDescription?: string | null;

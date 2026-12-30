@@ -11,11 +11,13 @@ import { Store, Loader2 } from "lucide-react";
 interface StorePickupToggleProps {
   storeId: number;
   initialEnabled?: boolean;
+  globallyEnabled?: boolean;
 }
 
 export function StorePickupToggle({
   storeId,
-  initialEnabled = false
+  initialEnabled = false,
+  globallyEnabled = true
 }: StorePickupToggleProps) {
   const t = useTranslations();
   const [enabled, setEnabled] = useState<boolean>(initialEnabled);
@@ -27,16 +29,17 @@ export function StorePickupToggle({
 
   const handleToggle = async (checked: boolean) => {
     setIsToggling(true);
-    const res = await fetchHelper({
+    const res = await fetchHelper<{ pickupEnabled: boolean }>({
       endPoint: ["stores", storeId, "storePickupToggle"],
       method: "PATCH",
       body: { enabled: checked }
     });
 
     if (res?.success) {
-      setEnabled(checked);
+      const saved = res.data?.pickupEnabled ?? checked;
+      setEnabled(saved);
       toast.success(
-        checked ? t("storePickupEnabled") : t("storePickupDisabled")
+        saved ? t("storePickupEnabled") : t("storePickupDisabled")
       );
     } else {
       toast.error(res?.result?.message ?? t("error"));
@@ -45,20 +48,27 @@ export function StorePickupToggle({
   };
 
   return (
-    <div className="flex items-center gap-2.5 rounded-lg border bg-muted/30 px-3 py-1.5 hover:bg-muted/50 transition-colors">
+    <div className="mx-1 flex items-center gap-3 rounded-xl border bg-muted/30 p-3">
       {isToggling ? (
         <Loader2 className="h-4 w-4 animate-spin text-primary" />
       ) : (
-        <Store className={`h-4 w-4 ${enabled ? "text-primary" : "text-muted-foreground"}`} />
+        <Store className={`h-5 w-5 shrink-0 ${enabled && globallyEnabled ? "text-primary" : "text-muted-foreground"}`} />
       )}
       <Label
         htmlFor="store-pickup-toggle"
-        className="text-sm font-medium cursor-pointer flex flex-col items-start gap-0.5"
+        className="flex min-w-0 flex-1 cursor-pointer flex-col items-start gap-1 text-sm font-semibold"
       >
         <span>{t("storePickupLabel")}</span>
+        <span className="text-xs font-normal leading-5 text-muted-foreground">
+          {enabled ? t("storePickupOnHint") : t("storePickupOffHint")}
+        </span>
+        {!globallyEnabled && (
+          <span className="text-xs leading-5 text-amber-600 dark:text-amber-400">{t("storePickupPaused")}</span>
+        )}
       </Label>
       <Switch
         id="store-pickup-toggle"
+        aria-label={t("storePickupLabel")}
         checked={enabled}
         onCheckedChange={handleToggle}
         disabled={isToggling}

@@ -4,7 +4,7 @@ import { useQuery, QueryClient, QueryClientProvider, useQueryClient } from "@tan
 import { getEnv } from "@/lib/env";
 import { toast } from "sonner";
 import { cairoToIso } from "./owner-time";
-import { loc } from "./booking-utils";
+import { answerLabel, loc } from "./booking-utils";
 
 const api=axios.create({baseURL:getEnv("VITE_API_URL"),headers:{Locale:"ar",isLocalized:"false"}});
 const button="rounded-xl bg-orange-500 px-4 py-2 font-bold text-white disabled:opacity-50";
@@ -146,7 +146,7 @@ function Workspace({grant:g,token}:{grant:Grant;token:string}){
         {g.payments&&<p>{r.totalAmount} جنيه · {r.bookingNumber?.startsWith("DEMO-")?"تجريبي · بدون تحصيل":r.awaitingReceipt?"انتظار الإيصال":states[r.paymentStatus]}</p>}
         {detail===r.id&&!selected.isError&&selected.data?.rows.map((d:any)=><div key={d.id} className="grid gap-2 border-t pt-3">
           <b>{d.customerName} · {d.quantity} وحدة</b><p>{d.notes}</p>
-          {Object.entries(d.fieldValues??{}).map(([k,v])=><p key={k}>{k} · {String(v)}</p>)}
+          {Object.entries(d.fieldValues??{}).map(([k,v])=><p key={k}>{answerLabel(k,"ar")} · {String(v)}</p>)}
           {d.rejectReason&&<p>{d.rejectReason}</p>}
           {g.decisions&&d.status==="PENDING"&&!d.awaitingReceipt&&!d.ownerAcceptedAt&&new Date(d.Slot.startAt).getTime()>Date.now()&&<>
             <p>قبول الموعد يترك تأكيد التحويل لإدارة مكانك.</p>

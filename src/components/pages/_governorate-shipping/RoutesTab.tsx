@@ -169,6 +169,9 @@ export function RoutesTab({
   const [scheduledEnabled, setScheduledEnabled] = useState<boolean>(false);
   const [scheduledPrice, setScheduledPrice] = useState<string>("");
   const [scheduledEstimatedDelivery, setScheduledEstimatedDelivery] = useState("");
+  const [customDays, setCustomDays] = useState(false);
+  const [routeDays, setRouteDays] = useState<WeekdayKey[]>([]);
+  const missingDays = scheduledEnabled && customDays && !routeDays.length;
   const [cargoDescription, setCargoDescription] = useState("");
   const [maxWeightKg, setMaxWeightKg] = useState("");
   const [extraPricePerKg, setExtraPricePerKg] = useState("0");
@@ -252,6 +255,8 @@ export function RoutesTab({
     setScheduledEnabled(false);
     setScheduledPrice("");
     setScheduledEstimatedDelivery("");
+    setCustomDays(false);
+    setRouteDays([]);
     setCargoDescription("");
     setMaxWeightKg("");
     setExtraPricePerKg("0");
@@ -261,7 +266,7 @@ export function RoutesTab({
   const openEditModal = (route: ShippingRoute) => {
     setEditingRoute(route);
     setFormType(route.shippingType || "GOVERNORATE");
-    setFormCityId(route.cityId ? String(route.cityId) : "");
+    setFormCityId(String(route.cityId ?? effectiveCityId ?? ""));
     setFromLoc(route.fromGovernorate);
     setToLoc(route.toGovernorate);
     setFromCenter(route.fromCenter || "");
@@ -278,6 +283,8 @@ export function RoutesTab({
       route.scheduledPrice != null ? String(route.scheduledPrice) : "",
     );
     setScheduledEstimatedDelivery(route.scheduledEstimatedDelivery || "");
+    setCustomDays(Boolean(route.scheduledDispatchDays?.length));
+    setRouteDays(route.scheduledDispatchDays ?? []);
     setCargoDescription(route.cargoDescription || "");
     setMaxWeightKg(route.maxWeightKg != null ? String(route.maxWeightKg) : "");
     setExtraPricePerKg(
@@ -303,6 +310,7 @@ export function RoutesTab({
       if (scheduledEnabled && (!scheduledPrice.trim() || Number(scheduledPrice) < 0)) {
         throw new Error("يرجى إدخال سعر الشحن بالحجز");
       }
+      if (missingDays) throw new Error("اختار يوم إرسال واحد على الأقل");
 
       const rows: ShippingRoute[] = Array.isArray(routesResponse?.data) ? routesResponse.data : [];
       if (rows.some(r => r.id !== editingRoute?.id && r.cityId === Number(formCityId) &&
@@ -324,6 +332,7 @@ export function RoutesTab({
         addGlobalFee: routeServiceFee.trim() ? addGlobalFee : false,
         estimatedDelivery: estimatedDelivery.trim() || undefined,
         scheduledEnabled,
+        scheduledDispatchDays: customDays ? routeDays : [],
         scheduledPrice:
           scheduledEnabled && scheduledPrice.trim()
             ? Number(scheduledPrice)
@@ -418,10 +427,10 @@ export function RoutesTab({
           <div>
             <CardTitle className="text-base flex items-center gap-2 text-emerald-900 dark:text-emerald-200">
               <Calendar className="w-5 h-5 text-emerald-600" />
-              <span>جدول أيام الشحن بالحجز (تجميعي أسبوعي)</span>
+              <span>الجدول الأسبوعي الافتراضي للمدينة</span>
             </CardTitle>
             <p className="text-xs text-muted-foreground mt-1">
-              حدّد يوم أو يومين في الأسبوع لخروج طلبات «الشحن بالحجز» (مثل السبت والثلاثاء) وساعة إغلاق حجز نفس اليوم
+              تقدر تحدد أيام مختلفة لكل مسار من زر «تعديل». تشغيل الحجز ووقت إغلاقه هنا بيسري على كل مسارات النوع المختار في المدينة.
             </p>
           </div>
 
@@ -618,7 +627,7 @@ export function RoutesTab({
               <p className="font-semibold">{routeSearch.trim() ? "لا توجد مسارات مطابقة للبحث" : "لا توجد مسارات أسعار مضافة بعد"}</p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" dir="rtl">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -629,7 +638,7 @@ export function RoutesTab({
                     <TableHead>الحمولة والوزن</TableHead>
                     <TableHead>المدة</TableHead>
                     <TableHead>تفعيل</TableHead>
-                    <TableHead className="text-left">تحكم</TableHead>
+                    <TableHead className="text-left">حذف</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -655,6 +664,16 @@ export function RoutesTab({
                             <span className="text-[11px] text-muted-foreground">
                               {formatCityLabel(route.City)}
                             </span>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="w-fit gap-1 px-2 text-xs text-primary"
+                              aria-label={`تعديل مسار ${route.fromCenter || route.fromGovernorate} إلى ${route.toCenter || route.toGovernorate}`}
+                              onClick={() => openEditModal(route)}
+                            >
+                              <Pencil className="size-3.5" /> تعديل
+                            </Button>
                           </div>
                         </TableCell>
                         <TableCell>
@@ -698,6 +717,12 @@ export function RoutesTab({
                               {hasScheduled ? (
                                 <span className="font-bold text-emerald-700 dark:text-emerald-400">
                                   بالحجز: {route.scheduledPrice} ج.م
+                                  <span className="block text-xs font-normal">
+                                    {route.scheduledDispatchDays?.length
+                                      ? WEEKDAY_OPTIONS.filter(d => route.scheduledDispatchDays?.includes(d.key))
+                                          .map(d => d.label).join("، ")
+                                      : "حسب جدول المدينة"}
+                                  </span>
                                 </span>
                               ) : (
                                 <span className="text-[11px] text-muted-foreground">حجز غير مفعل</span>
@@ -739,14 +764,7 @@ export function RoutesTab({
                         <TableCell className="text-left">
                           <div className="flex items-center gap-1 justify-end">
                             <Button
-                              size="sm"
-                              variant="ghost"
-                              className="h-8 w-8 p-0 text-blue-600 hover:bg-blue-50"
-                              onClick={() => openEditModal(route)}
-                            >
-                              <Pencil className="w-4 h-4" />
-                            </Button>
-                            <Button
+                              aria-label="حذف المسار"
                               size="sm"
                               variant="ghost"
                               className="h-8 w-8 p-0 text-rose-500 hover:bg-rose-50"
@@ -772,7 +790,7 @@ export function RoutesTab({
 
       {/* ADD / EDIT ROUTE MODAL */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogContent dir="rtl" className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Truck className="w-5 h-5 text-primary" />
@@ -822,7 +840,7 @@ export function RoutesTab({
               </button>
             </div>
 
-            {!isCityAdmin && !editingRoute && (
+            {!isCityAdmin && !editingRoute?.cityId && (
               <div className="space-y-1">
                 <label className="text-xs font-bold">المدينة المقدمة للخدمة:</label>
                 <Select
@@ -1091,13 +1109,54 @@ export function RoutesTab({
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-bold">وصف موعد الحجز (اختياري):</label>
+                    <label className="text-xs font-bold">مدة التوصيل بعد الإرسال (اختياري)</label>
                     <Input
                       value={scheduledEstimatedDelivery}
                       onChange={(e) => setScheduledEstimatedDelivery(e.target.value)}
-                      placeholder="شحن مجمّع أيام السبت والثلاثاء"
+                      placeholder="مثال خلال ٢٤ ساعة"
                     />
                   </div>
+                  <fieldset className="col-span-2 min-w-0 space-y-2">
+                    <legend className="text-sm font-bold">أيام إرسال الشحنات على المسار ده</legend>
+                    <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
+                      {["حسب جدول المدينة", "أيام خاصة بالمسار"].map((label, index) => (
+                        <button
+                          key={label}
+                          type="button"
+                          aria-pressed={customDays === Boolean(index)}
+                          className="rounded-md px-1 py-2 text-xs aria-pressed:bg-background aria-pressed:font-bold aria-pressed:text-emerald-700 aria-pressed:shadow-sm dark:aria-pressed:text-emerald-400"
+                          onClick={() => setCustomDays(Boolean(index))}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    {customDays && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {WEEKDAY_OPTIONS.map(({ key, label }) => (
+                          <button
+                            key={key}
+                            type="button"
+                            aria-pressed={routeDays.includes(key)}
+                            className="rounded-full border bg-background px-3 py-2 text-xs aria-pressed:border-emerald-700 aria-pressed:bg-emerald-700 aria-pressed:text-white"
+                            onClick={() => setRouteDays(days => days.includes(key)
+                              ? days.filter(day => day !== key) : [...days, key])}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {missingDays && <p className="text-xs text-amber-700">اختار يوم إرسال واحد على الأقل.</p>}
+                    {scheduleData && scheduleType === formType && effectiveCityId === Number(formCityId) && (
+                      !scheduleData.isScheduledEnabled
+                        ? <p className="text-xs text-amber-700">الحجز متوقف للمدينة. فعّله من جدول المدينة عشان المواعيد تظهر للعميل.</p>
+                        : !customDays && <p className="text-xs text-muted-foreground">
+                            أيام المدينة الحالية {WEEKDAY_OPTIONS.filter(d => scheduleData.dispatchDays.includes(d.key))
+                              .map(d => d.label).join("، ")}
+                          </p>
+                    )}
+                  </fieldset>
                 </div>
               )}
             </div>
@@ -1139,13 +1198,14 @@ export function RoutesTab({
             </div>
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="sticky bottom-0 bg-background py-2">
             <Button
               className="w-full"
               disabled={
                 !fromLoc ||
                 !toLoc ||
                 invalidPair ||
+                missingDays ||
                 (!instantEnabled && !scheduledEnabled) ||
                 (scheduledEnabled && (!scheduledPrice.trim() || Number(scheduledPrice) < 0)) ||
                 saveMutation.isPending

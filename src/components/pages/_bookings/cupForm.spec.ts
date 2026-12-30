@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { cupRequest } from "./cupForm";
+import { cupRequest, groupOptions } from "./cupForm";
 
 function form(values: Record<string, string> = {}) {
   const data = new FormData();
@@ -7,6 +7,14 @@ function form(values: Record<string, string> = {}) {
     data.set(key, value);
   return data;
 }
+
+it("shows only valid group sizes with Arabic or Latin numbers", () => {
+  expect(groupOptions("٨")).toEqual([{ groups: 2, perGroup: 4 }]);
+  expect(groupOptions("16")).toEqual([{ groups: 2, perGroup: 8 }, { groups: 4, perGroup: 4 }]);
+  expect(groupOptions("7")).toEqual([]);
+  expect(groupOptions("256")).toEqual([]);
+  expect(() => cupRequest(form(), "INVALID")).toThrow(/نظام/);
+});
 
 it("sends a free eight-team tournament without a prize", () => {
   expect(cupRequest(form(), "MANUAL")).toEqual({

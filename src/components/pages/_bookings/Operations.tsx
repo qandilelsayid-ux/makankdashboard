@@ -1,4 +1,6 @@
-import { cupRequest } from "./cupForm";
+import { CreateCupForm } from "./CreateCupForm";
+import { ClipboardList, History, MessageCircle, PieChart, Trophy } from "lucide-react";
+import type { ReactNode } from "react";
 import { ImageCell } from "@/components/common/table/columns/img-cell";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -41,48 +43,52 @@ function useBoard(path: string) {
   return {
     data: query.data,
     run: save.mutate,
+    submit: save.mutateAsync,
+    retry: query.refetch,
     busy: save.isPending,
     error: query.isError,
   };
 }
-export default function Operations({ city }: { city: number | null }) {
+const sections = [
+  { id: "queue", title: "طلبات الحجز", icon: ClipboardList },
+  { id: "cups", title: "المنافسات والبطولات", icon: Trophy },
+  { id: "finance", title: "التقارير والتسويات", icon: PieChart },
+  { id: "history", title: "سجل التعديلات", icon: History },
+  { id: "issues", title: "شكاوى الحجوزات", icon: MessageCircle },
+];
+
+export default function Operations({ city, managed, children }: {
+  city: number | null; managed: boolean; children: ReactNode;
+}) {
   const root = useIsMainAdmin();
-  const [tab, set] = useState("");
-  if (!root) return null;
+  const [tab, set] = useState("queue");
+  if (!root || managed) return <>{children}</>;
   const base = "/api/booking-operations/" + city;
   return (
-    <div dir="rtl" className="space-y-3">
-      <div className={row}>
-        {[
-          "المنافسات والبطولات",
-          "التقارير والتسويات",
-          "سجل التعديلات",
-          "شكاوى الحجوزات",
-        ].map((t) => (
-          <button
-            key={t}
-            className={tab === t ? btn : field}
-            onClick={() => set(tab === t ? "" : t)}
-          >
-            {t}
+    <>
+      <nav dir="rtl" aria-label="إدارة الحجوزات" className="flex flex-wrap gap-1 rounded-xl border bg-muted/40 p-1.5">
+        {sections.map(({ id, title, icon: Icon }) => (
+          <button type="button" key={id} aria-pressed={tab === id} onClick={() => set(id)}
+            className={"inline-flex grow items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors " +
+              (tab === id ? "bg-slate-900 text-white shadow-sm dark:bg-slate-700" : "hover:bg-background")}>
+            <Icon size={17} className={tab === id ? "text-orange-400" : "text-muted-foreground"} />{title}
           </button>
         ))}
-      </div>
-      {tab &&
-        (!city ? (
-          <p>اختر المدينة أولًا</p>
-        ) : tab === "سجل التعديلات" || tab === "شكاوى الحجوزات" ? (
-          <Records
-            key={base + tab}
-            base={base}
-            issues={tab === "شكاوى الحجوزات"}
-          />
-        ) : tab.startsWith("التقارير") ? (
-          <Finance key={base} base={base} />
-        ) : (
-          <Sports key={base} base={base} />
-        ))}
-    </div>
+      </nav>
+      {tab === "queue" ? children : (
+        <div dir="rtl" className="min-w-0">
+          {!city ? (
+            <p role="status" className="rounded-xl border border-dashed p-6 text-center">اختر المدينة من أعلى الصفحة لعرض {sections.find(s => s.id === tab)?.title}.</p>
+          ) : tab === "history" || tab === "issues" ? (
+            <Records key={base + tab} base={base} issues={tab === "issues"} />
+          ) : tab === "finance" ? (
+            <Finance key={base} base={base} />
+          ) : (
+            <Sports key={base} base={base} />
+          )}
+        </div>
+      )}
+    </>
   );
 }
 function Records({ base, issues }: { base: string; issues: boolean }) {
@@ -193,28 +199,28 @@ function Sports({ base }: { base: string }) {
   const pitches = useQuery({
     queryKey: ["pitches", base],
     queryFn: () => get(base + "/pitches"),
+    retry: false,
   });
+  const pitch = pitches.data?.find((p: any) => String(p.id) === id);
   return (
-    <div className={box}>
-      <select
-        aria-label="الملعب المتعاقد معه"
-        className={field}
-        value={id}
-        onChange={(e) => set(e.target.value)}
-      >
-        <option value="">اختر الملعب المتعاقد معه</option>
-        {pitches.data?.map((p: any) => (
-          <option key={p.id} value={p.id}>
-            {name(p.Place.name)} · {name(p.name)}
-          </option>
-        ))}
-      </select>
-      {pitches.isError
-        ? "تعذر تحميل الملاعب"
-        : pitches.data?.length === 0
-          ? "لا توجد ملاعب مفعّلة بالحجز بالساعة"
-          : null}
-      {id && <Cups path={base + "/pitch/" + id} key={id} />}
+    <div className="space-y-4">
+      <section className="grid items-center gap-3 rounded-xl border p-4 lg:grid-cols-2">
+        <div className="space-y-1">
+          <h2 className="font-bold">اختر الملعب المتعاقد معه</h2>
+          <p className="text-sm text-muted-foreground">هنا تقدر تنشئ بطولة وتتابع الفرق والمباريات في الملعب المختار.</p>
+        </div>
+        {pitches.isError ? <button className={field} onClick={() => pitches.refetch()}>تعذّر تحميل الملاعب، اضغط لإعادة المحاولة</button>
+          : pitches.isPending ? <p role="status">جارٍ تحميل الملاعب…</p>
+          : pitches.data?.length ? (
+            <select aria-label="الملعب المتعاقد معه" className={field + " w-full"} value={id} onChange={e => set(e.target.value)}>
+              <option value="">اختر الملعب</option>
+              {pitches.data.map((p: any) => (
+                <option key={p.id} value={p.id}>{name(p.Place.name)} · {name(p.name)}</option>
+              ))}
+            </select>
+          ) : <p className="text-sm">لا توجد ملاعب متاحة. أضف ملعبًا مفعّلًا بنظام الحجز بالساعة في هذه المدينة أولًا.</p>}
+      </section>
+      {pitch && <Cups path={base + "/pitch/" + id} key={id} venue={name(pitch.Place.name) + " · " + name(pitch.name)} />}
     </div>
   );
 }
@@ -335,117 +341,37 @@ function EntryReview({
     </div>
   );
 }
-function Cups({ path }: { path: string }) {
-  const [problem, setProblem] = useState("");
-  const [created, setCreated] = useState("");
-  const [format, setFormat] = useState("MANUAL");
-  const { data, run, busy, error } = useBoard(path);
-  if (!data) return <p>{error ? "تعذر تحميل البطولات" : "جار التحميل"}</p>;
+function Cups({ path, venue }: { path: string; venue: string }) {
+  const { data, run, busy, error, submit, retry } = useBoard(path);
+  if (!data) return error
+    ? <button className={field} onClick={() => retry()}>تعذّر تحميل البطولات، اضغط لإعادة المحاولة</button>
+    : <p role="status">جارٍ تحميل البطولات…</p>;
   return (
-    <fieldset className="space-y-3" disabled={busy}>
-      <form
-        noValidate
-        className="grid gap-3 rounded-xl border bg-muted/20 p-4 sm:grid-cols-2 [&_label]:grid [&_label]:gap-1.5"
-        onChange={() => { setProblem(""); setCreated(""); }}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (busy) return;
-          const form = event.currentTarget;
-          setCreated("");
-          try {
-            const request = cupRequest(new FormData(form), format);
-            setProblem("");
-            run(request, {
-              onSuccess: () => {
-                form.reset();
-                setFormat("MANUAL");
-                setCreated(request.title);
-              },
-              onError: (e: any) => setProblem(String(e.response?.data?.message || "تعذّر إنشاء البطولة، راجع الاتصال وحاول مرة أخرى")),
-            });
-          } catch (e) {
-            setProblem(e instanceof Error ? e.message : "راجع بيانات البطولة");
-          }
-        }}
-      >
-        <label>اسم البطولة *
-          <input className={field} required maxLength={90} placeholder="مثال، دورة رمضان" name="title" />
-        </label>
-        <label>الجوائز (اختياري)
-          <input className={field} maxLength={90} placeholder="بدون جوائز" name="prize" />
-        </label>
-        <label>نظام البطولة
-        <select
-          aria-label="نظام البطولة"
-          className={field}
-          value={format}
-          onChange={(e) => setFormat(e.target.value)}
-        >
-          <option value="MANUAL">جدول يدوي</option>
-          <option value="GROUPS">مجموعات ثم خروج المغلوب</option>
-          <option value="KNOCKOUT">خروج المغلوب مباشرة</option>
-        </select>
-        </label>
-        {format === "GROUPS" && (
-          <label>
-            عدد المجموعات{" "}
-            <select className={field} name="groups" defaultValue="2">
-              {[2, 4, 8, 16, 32].map((n) => (
-                <option key={n}>{n}</option>
-              ))}
-            </select>{" "}
-            من ٣ إلى ٨ فرق بالتساوي، يتأهل أول فريقين. الترتيب بالنقاط ثم فارق
-            الأهداف ثم الأهداف المسجلة ثم أسبقية التسجيل.
-          </label>
-        )}
-        <label>
-          عدد الفرق *
-          <input
-            inputMode="numeric"
-            name="limit"
-            className={field}
-            defaultValue="8"
-            required
-          />
-        </label>
-        <label>
-          اشتراك الفريق بالجنيه{" "}
-          <input
-            inputMode="decimal"
-            name="fee"
-            defaultValue="0"
-            required
-            className={field}
-          />
-        </label>
-        <p className="self-center text-xs text-muted-foreground">
-          اترك الاشتراك صفرًا للبطولات المجانية. للبطولة المدفوعة فعّل إنستا باي في إعدادات حجز المدينة.
-        </p>
-        <label className="sm:col-span-2 grid-cols-[auto_1fr] items-center">
-          <input name="contract" type="checkbox" required /> أؤكد التعاقد مع الملعب *
-        </label>
-        {problem && <p role="alert" className="sm:col-span-2 text-sm font-semibold text-destructive">{problem}</p>}
-        {created && <p role="status" className="sm:col-span-2 text-sm font-semibold text-emerald-600">
-          تم إنشاء «{created}». هتلاقيها في التطبيق داخل الملعب في تبويب بطولات مكانك.
-        </p>}
-        <button type="submit" disabled={busy} className={btn + " sm:col-span-2"}>{busy ? "جاري الحفظ…" : "إنشاء بطولة وفتح التسجيل"}</button>
-      </form>
-      <p>طلبات المنافسة على الحجوزات المؤكدة ({data.challenges.length})</p>
+    <fieldset className="min-w-0 space-y-4" disabled={busy}>
+      <CreateCupForm venue={venue} busy={busy} submit={submit} hasCups={data.cups.length > 0} />
+      {error && <button className={field} onClick={() => retry()}>تعذّر تحديث القائمة، أعد المحاولة</button>}
+      {data.challenges.length > 0 && <h3 className="font-bold">طلبات المنافسة على الحجوزات المؤكدة ({data.challenges.length})</h3>}
       {data.challenges.map((c: any) => (
         <p key={c.id}>
           {time(c.startAt)} · {c.host} — {c.rival || "بانتظار منافس"}
         </p>
       ))}
+      <h3 className="flex items-center gap-2 font-bold"><Trophy size={18} className="text-orange-500" />بطولات الملعب ({data.cups.length})</h3>
+      {data.cups.length === 0 && <p className="text-sm text-muted-foreground">لا توجد بطولات لهذا الملعب حتى الآن.</p>}
       {data.cups.map((c: any) => {
         const send = (op: string, d = {}) => run({ cupId: c.id, op, ...d });
         const team = (id: number) =>
           c.teams.find((t: any) => t.id === id)?.name;
         return (
           <section className={box} key={c.id}>
-            <b>
-              {c.title} · {c.closed ? "منتهية" : c.full ? "اكتمل العدد" : "تم الإنشاء"} · {c.prize} · {cash(c.feeCents)} · {c.standings.length}{" "}
-              من {c.teamLimit} فرق
-            </b>
+            <div className="flex flex-wrap items-center gap-2">
+              <h4 className="break-words text-lg font-bold">{c.title}</h4>
+              <span className="rounded-full bg-muted px-3 py-1 text-xs font-semibold">
+                {c.closed ? "منتهية" : c.full ? "اكتمل العدد" : "التسجيل مفتوح"}
+              </span>
+              <span className="ms-auto text-sm font-semibold">الفرق المعتمدة {c.standings.length} من {c.teamLimit}</span>
+            </div>
+            <p className="text-sm text-muted-foreground">{c.prize} · {c.feeCents ? cash(c.feeCents) + " للفريق" : "اشتراك مجاني"}</p>
             <p>
               {c.format === "GROUPS"
                 ? "مجموعات ثم خروج المغلوب"
