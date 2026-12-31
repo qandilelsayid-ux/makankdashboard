@@ -38,6 +38,8 @@ export interface usersEntity {
   verified: boolean;
   Branch: usersBranch;
   roleKey: string;
+  Role?: { id: number; name: string | usersBranchName };
+  extraRoles?: { id: number; name: string | usersBranchName }[];
   active: boolean;
   image: string;
   Details?: null;

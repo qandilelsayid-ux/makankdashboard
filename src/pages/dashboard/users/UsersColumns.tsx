@@ -2,11 +2,14 @@ import PhoneDirectionCol from "@/components/common/table/columns/Phone.direction
 import DateCol from "@/components/common/table/columns/date.column";
 import { ImageCell } from "@/components/common/table/columns/img-cell";
 import { type ColumnDef } from "@tanstack/react-table";
-import { useTranslations } from "@/lib/i18n";
+import { useLocale, useTranslations } from "@/lib/i18n";
 import { usersEntity } from "./types";
 
 export default function UsersColumns(): ColumnDef<usersEntity>[] {
     const t = useTranslations();
+    const locale = useLocale() === "en" ? "en" : "ar";
+    const roleName = (role?: usersEntity["Role"]) => typeof role?.name === "string"
+        ? role.name : role?.name?.[locale] || role?.name?.ar || role?.name?.en;
 
     const columns = [
         {
@@ -34,7 +37,17 @@ export default function UsersColumns(): ColumnDef<usersEntity>[] {
         {
             accessorKey: "roleKey",
             header: t("RoleKey") || "RoleKey",
-            cell: ({ getValue }) => <span>{getValue() as string}</span>
+            cell: ({ row }) => {
+                const user = row.original as usersEntity;
+                return <div className="flex max-w-64 flex-wrap items-center gap-1 py-1 text-xs">
+                    <span className="font-semibold">{roleName(user.Role) || user.roleKey}</span>
+                    {user.extraRoles?.map(role => (
+                        <span key={role.id} title={t("extraRoleIds")} className="rounded-md bg-primary/10 px-2 py-1 text-primary">
+                            {roleName(role) || "#" + role.id}
+                        </span>
+                    ))}
+                </div>;
+            }
         },
 
         {

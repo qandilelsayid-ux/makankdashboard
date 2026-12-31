@@ -3530,7 +3530,7 @@
   "extraRoles": "Extra roles",
   "managedCity": "Managed city",
   "extraRoleIds": "Extra roles",
-  "extraRoleIdsTooltip": "More roles on top of the main one; the user gets the permissions of all of them.",
+  "extraRoleIdsTooltip": "Select all additional roles together before saving, e.g. Kiosk and Makanak Mart. The user gets all permissions of the selected roles.",
   "managedCityIdTooltip": "Pick a city to make this user an admin of that city only. Leave empty for the super admin team.",
   "cityAdminBadge": "City admin",
   "Bookings": "Bookings",

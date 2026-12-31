@@ -27,6 +27,7 @@ import {
   Link2,
 } from "lucide-react";
 import { fetchHelper } from "@/api/fetch";
+import { attachNotificationImage, notificationImageError, notificationImageTypes } from "./notificationImage";
 import { toast } from "sonner";
 import CitySelector from "@/components/shared/CitySelector";
 import { useIsCityAdmin } from "@/hooks/useIsMainAdmin";
@@ -96,6 +97,10 @@ export default function SendNotificationForm() {
   const [result, setResult] = useState<NotificationResult | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const imageError = imageFile ? notificationImageError(imageFile) : "";
+  useEffect(() => () => {
+    if (imagePreview) URL.revokeObjectURL(imagePreview);
+  }, [imagePreview]);
 
   // ── Image handling ──────────────────────────────────────────────────────────
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -128,6 +133,10 @@ export default function SendNotificationForm() {
   // ── Submit ──────────────────────────────────────────────────────────────────
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (imageError) {
+      toast.error(imageError);
+      return;
+    }
 
     if (!titleAr.trim() && !titleEn.trim()) {
       toast.error("يجب إدخال عنوان الإشعار");
@@ -193,7 +202,7 @@ export default function SendNotificationForm() {
             fd.append(clickIdFieldName, clickStoreId);
           }
         }
-        fd.append("image", imageFile);
+        attachNotificationImage(fd, imageFile);
         payload = fd as any;
       } else {
         // Build the correct click target fields for JSON
@@ -346,8 +355,9 @@ export default function SendNotificationForm() {
           {/* Image Upload */}
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold text-muted-foreground">
-              صورة مرفقة — اختياري
+              صورة مرفقة اختيارية (JPG، PNG، WebP حتى 10 ميجابايت)
             </Label>
+            {imageError && <p role="alert" className="text-xs text-destructive">{imageError}</p>}
             {imagePreview ? (
               <div className="relative inline-block">
                 <img
@@ -376,7 +386,7 @@ export default function SendNotificationForm() {
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept={notificationImageTypes}
               className="hidden"
               onChange={handleImageChange}
             />

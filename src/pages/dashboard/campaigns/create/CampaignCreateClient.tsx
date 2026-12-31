@@ -1,4 +1,5 @@
 import { fetchHelper } from "@/api/fetch";
+import { attachNotificationImage, notificationImageError, notificationImageTypes } from "@/components/pages/_notifications/notificationImage";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import SelectPaginated from "@/components/common/Inputs/select/SelectPaginatedInput";
@@ -313,6 +314,10 @@ export default function CampaignCreateClient({ data }: { data?: CampaignData | n
   };
 
   const validate = () => {
+    if (!isOffer && form.image) {
+      const error = notificationImageError(form.image, locale);
+      if (error) return error;
+    }
     if (!isOffer && (!form.titleAr.trim() || !form.titleEn.trim())) return t("campaignTitleRequired");
     if (requiresDescription && (!form.descriptionAr.trim() || !form.descriptionEn.trim())) return t("campaignDescriptionRequired");
     if (!isOffer && form.incentiveType === "discount" && (!form.discountValueAr.trim() || !form.discountValueEn.trim())) return t("campaignDiscountValueRequired");
@@ -359,7 +364,7 @@ export default function CampaignCreateClient({ data }: { data?: CampaignData | n
       if (form.clickTargetType === "URL" && form.clickUrl) {
         body.append("clickUrl", form.clickUrl);
       }
-      if (form.image) body.append("image", form.image);
+      if (form.image) attachNotificationImage(body, form.image);
 
       response = await fetchHelper({
         endPoint: isEdit && data?.id ? ["adminNotifications", data.id] : ["adminNotifications"],
@@ -548,7 +553,7 @@ export default function CampaignCreateClient({ data }: { data?: CampaignData | n
             <div className="grid gap-2">
               <Label>{isOffer ? `${t("Offer Image")} *` : t("Notification Image (optional)")}</Label>
               <div className="flex gap-2 items-center">
-                <Input id="campaign-image-input" type="file" accept="image/*" onChange={event => updateForm("image", event.target.files?.[0] ?? null)} />
+                <Input id="campaign-image-input" type="file" accept={isOffer ? "image/*" : notificationImageTypes} onChange={event => updateForm("image", event.target.files?.[0] ?? null)} />
                 {form.image && (
                   <Button
                     type="button"

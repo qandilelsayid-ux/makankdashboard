@@ -9,6 +9,7 @@ import { useForm } from "react-hook-form";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/axios";
 import { UsersInputs } from "./users.inputs";
+import { userRoleFields } from "./userRoles";
 import { UsersSchema, type UsersType } from "./users.schema";
 
 export default function useUsersLogic({ data }: { data?: UsersType }) {
@@ -34,26 +35,25 @@ export default function useUsersLogic({ data }: { data?: UsersType }) {
   } = useForm<UsersType>({
     mode: "onSubmit",
     resolver: zodResolver(UsersSchema(t, !!data)),
-    defaultValues: extractFormDefaultInputs(inputs, data) as UsersType
+    defaultValues: {
+      ...extractFormDefaultInputs(inputs, data),
+      extraRoleIds: data?.extraRoleIds ?? []
+    }
   });
 
   const onSubmit = async (formData: UsersType) => {
     const extracted = extractFormNameInputs({ inputs, data: formData });
-    const payload =
-      typeof extracted === "object" && !(extracted instanceof FormData) && (extracted as any)?.roleId
-        ? {
-            ...extracted,
-            roleId: Number((extracted as any).roleId),
-            // Empty clears the city (back to every city).
-            managedCityId: (formData as any).managedCityId ? Number((formData as any).managedCityId) : null,
-            // Always sent, so clearing every extra role removes them.
-            extraRoleIds: ((formData as any).extraRoleIds ?? []).map(Number).filter((n: number) => n > 0)
-          }
-        : extracted;
+    if (!(extracted instanceof FormData)) {
+      Object.assign(extracted, userRoleFields(formData.roleId, formData.extraRoleIds));
+      // The API fixes city admins' staff to their city. Only the main admin can clear it.
+      if (isCityAdmin) delete extracted.managedCityId;
+      else extracted.managedCityId = formData.managedCityId ? Number(formData.managedCityId) : null;
+      if (data) delete extracted.password;
+    }
 
     await formAction({
       data,
-      formData: payload,
+      formData: extracted,
       endpoint: ["users"],
       reset: reset,
       t

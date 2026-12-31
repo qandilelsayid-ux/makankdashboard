@@ -51,7 +51,7 @@ export const links = ({
         title: "stores",
         url: "/stores"
       },
-      (permissions?.Stores?.get || permissions?.stores?.get) && {
+      permissions?.kiosk?.get && {
         title: "Kiosk",
         url: "/kiosk"
       },

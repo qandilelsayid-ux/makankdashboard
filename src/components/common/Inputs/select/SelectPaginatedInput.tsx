@@ -52,6 +52,7 @@ export default function SelectPaginated({
   const assigningOrder = apiUrl?.[0] === "assignDrivers" &&
     searchFilters?.some(filter => filter.key === "orderIds");
   const pageSize = assigningOrder ? 50 : PAGE_SIZE;
+  const choosingExtraRoles = isMulti && apiUrl?.[0] === "allRoles";
   // Store lists read the light picker endpoint: every store can come back,
   // and its search matches any part of the name in any Arabic spelling.
   const usesStorePicker = apiUrl?.length === 1 && apiUrl[0] === "stores";
@@ -367,7 +368,9 @@ export default function SelectPaginated({
 
     // For multi select
     if (Array.isArray(value)) {
-      return value.map(v => allOptions.find((opt: Option) => String(opt.value) === String(v)) || knownOptionsRef.current.get(String(v))).filter(Boolean);
+      return value.map(v => allOptions.find((opt: Option) => String(opt.value) === String(v))
+        || knownOptionsRef.current.get(String(v))
+        || (choosingExtraRoles ? { value: String(v), label: "#" + v } : undefined)).filter(Boolean);
     }
 
     return null;
@@ -458,6 +461,7 @@ export default function SelectPaginated({
         isClearable
         isDisabled={disabled}
         isMulti={isMulti}
+        {...(choosingExtraRoles && { closeMenuOnSelect: false, hideSelectedOptions: false })}
         onChange={handleChange}
         onCreateOption={allowNew ? handleCreateOption : undefined}
         options={displayedOptions}
